@@ -69,7 +69,7 @@ Todas las decisiones de diseño (y por qué) están en [`NOTAS_DISENO.md`](NOTAS
 
 **Controles**: ratón para todo · `1`-`4` ataques · `Espacio` escudo (tócalo justo antes del golpe para la esquiva perfecta) · `V` activa/desactiva el aviso de esquiva · `Esc` volver.
 
-> ℹ️ La **música, la voz "You won!" y el vídeo de la intro** se generaron con servicios de IA de terceros y **no están en el repositorio** (estamos revisando su licencia). El juego funciona sin ellos: la intro se salta y esas pistas no suenan. Si quieres, pon tus propias pistas en `musica/` con los mismos nombres (ver `.gitignore`).
+> ℹ️ La **música, la voz "You won!", el vídeo de la intro y el fondo del menú** se generaron con herramientas de IA (ver [`LICENSE-ASSETS.md`](LICENSE-ASSETS.md)).
 
 ---
 
@@ -126,6 +126,7 @@ Toda ayuda es bienvenida: código, criaturas, animaciones, sonidos, música, ide
 
 - **Código** (GDScript y Python): [MIT](LICENSE).
 - **Criaturas, texturas, retratos y sonidos propios**: [CC BY 4.0](LICENSE-ASSETS.md) — úsalos citando el proyecto.
+- **Música, voz, vídeo de la intro y fondo del menú**: generados con herramientas de IA; se incluyen para que el juego esté completo (detalles en [`LICENSE-ASSETS.md`](LICENSE-ASSETS.md)).
 - Sonidos de partida: clips **CC0** de [Freesound](https://freesound.org/) (transformados).
 - Hecho con [Godot Engine](https://godotengine.org/) y [Blender](https://www.blender.org/); modelos base generados con IA y reelaborados a mano y por script.
 

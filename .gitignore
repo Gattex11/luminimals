@@ -20,26 +20,5 @@ criaturas/recuperadas/
 # Pruebas antiguas
 criaturas/_archivo/
 
-# --- Medios generados con servicios de IA de terceros (licencia por confirmar) ---
-# El juego funciona sin ellos: si faltan, se salta la intro y no suena esa música.
-musica/combate.mp3
-musica/combate.mp3.import
-musica/combate_lyria_v1.mp3
-musica/combate_lyria_v1.mp3.import
-musica/laboratorio.mp3
-musica/laboratorio.mp3.import
-musica/tienda.mp3
-musica/tienda.mp3.import
-musica/victoria.mp3
-musica/victoria.mp3.import
-musica/you_won.mp3
-musica/you_won.mp3.import
-intro/intro.ogv
-intro/intro.ogv.uid
-intro/fondo_menu.jpg
-intro/fondo_menu.jpg.import
-**/ladrido_seedance.wav
-**/ladrido_seedance.wav.import
-
 # --- Entradas pesadas de las herramientas (se pueden volver a bajar: sonidos CC0 de Freesound) ---
 herramientas/sonido/freesound_cc0/

@@ -7,10 +7,18 @@ efectos de sonido (`sfx/`) y `musica/prado.wav`— se publican bajo
 https://creativecommons.org/licenses/by/4.0/deed.es
 
 Puedes copiarlos, adaptarlos y usarlos (también comercialmente) siempre que cites
-"Lightdrog — https://github.com/DavidVilanova11/lightdrog".
+"Lightdrog — https://github.com/Gattex11/lightdrog".
 
 Notas:
 - Los modelos base se generaron con IA (Tripo) y después se reelaboraron (simetría, rig,
   animaciones, texturas) con los scripts de `herramientas/blender/`.
 - Algunos sonidos parten de clips CC0 de Freesound, transformados.
 - El código (GDScript y Python) tiene licencia MIT (ver `LICENSE`).
+
+## Medios generados con herramientas de IA
+
+La música (`musica/*.mp3`), la voz "You won!", el vídeo de la intro (`intro/intro.ogv`), el
+fondo del menú (`intro/fondo_menu.jpg`) y algún sonido puntual se crearon con herramientas de
+IA generativa (Artlist / Seedance y similares). Se incluyen para que el juego funcione completo;
+quedan **fuera de la licencia CC BY 4.0** y su uso está sujeto a las condiciones de esas
+herramientas. Si los reutilizas fuera de este proyecto, revisa esas condiciones o sustitúyelos.
