@@ -1,8 +1,12 @@
-# ⚡ Lightdrog — Cazadores de criaturas eléctricas
+# ⚡ Luminimals — Invizimals Fanmade
 
-Un juego **original** de caza y combate de criaturas eléctricas, hecho con **Godot 4** y un *pipeline* de **Blender** escrito en Python. Inspirado en los juegos de "cazar criaturas invisibles" de la época de la PSP, pero con criaturas, historia, música y mecánicas propias.
+**Luminimals** es un **fanmade de [Invizimals](https://es.wikipedia.org/wiki/Invizimals)**, la saga de PSP/PS Vita de cazar criaturas invisibles con la cámara y combatir con ellas. Está hecho por fans, desde cero, con **Godot 4** y un *pipeline* de **Blender** escrito en Python: criaturas, historia, música y mecánicas **propias**, con el espíritu de los Invizimals de siempre.
 
-> 🇬🇧 *An original creature-hunting & battling game made with Godot 4 and a Python-driven Blender pipeline. Inspired by the "hunt invisible creatures" handheld games of the PSP era, with its own creatures, story and mechanics. The project is in Spanish for now — issues and PRs in English are welcome too!*
+¿Buscas un **juego fanmade de Invizimals**, un **remake/homenaje de Invizimals** o un proyecto donde **contribuir**? **Estás en el sitio correcto** 🙌
+
+> 🇬🇧 ***Luminimals** is an **Invizimals fan game** (fanmade) — an unofficial, non-profit homage to the PSP/PS Vita creature-hunting series, built from scratch with Godot 4 and a Python-driven Blender pipeline, with original creatures, story and mechanics. Looking for an Invizimals fan project to play or contribute to? Welcome! The project is in Spanish for now — issues and PRs in English are welcome too.*
+
+> ⚠️ **Proyecto no oficial.** Luminimals es un fanmade sin ánimo de lucro: **no está afiliado ni respaldado** por Sony Interactive Entertainment, Novarama ni por los titulares de la marca *Invizimals*, que pertenece a sus respectivos propietarios. **No incluye ni distribuye ningún contenido de los juegos originales** (modelos, texturas, sonidos, música ni código): todo lo que hay aquí está hecho para este proyecto.
 
 Es mi **primer proyecto abierto**: si te apetece hacer un fork, proponer ideas, arreglar algo o añadir tu propia criatura, **¡bienvenidísimo!** 🙌
 
@@ -10,7 +14,7 @@ Es mi **primer proyecto abierto**: si te apetece hacer un fork, proponer ideas, 
 
 ---
 
-## 🐉 La criatura: Lightdrog
+## 🐉 El primer Luminimal: Lightdrog
 
 Un dragón-perro eléctrico con **tres fases de evolución**:
 
@@ -130,4 +134,4 @@ Toda ayuda es bienvenida: código, criaturas, animaciones, sonidos, música, ide
 - Sonidos de partida: clips **CC0** de [Freesound](https://freesound.org/) (transformados).
 - Hecho con [Godot Engine](https://godotengine.org/) y [Blender](https://www.blender.org/); modelos base generados con IA y reelaborados a mano y por script.
 
-*Proyecto de fans sin ánimo de lucro, sin relación con ninguna empresa ni marca comercial. No incluye ni distribuye contenido de ningún juego comercial.*
+*Luminimals es un fanmade de Invizimals sin ánimo de lucro. Invizimals es una marca de sus respectivos propietarios; este proyecto no está afiliado ni respaldado por ellos y no incluye ni distribuye contenido de los juegos originales.*

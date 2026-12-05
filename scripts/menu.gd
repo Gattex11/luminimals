@@ -34,14 +34,14 @@ func _ready() -> void:
 	caja.add_theme_constant_override("separation", 14)
 	add_child(caja)
 	var titulo := Label.new()
-	titulo.text = "LIGHTDROG"
+	titulo.text = "LUMINIMALS"
 	titulo.add_theme_font_size_override("font_size", 96)
 	titulo.add_theme_color_override("font_color", CIAN)
 	titulo.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.9))
 	titulo.add_theme_constant_override("outline_size", 18)
 	caja.add_child(titulo)
 	var sub := Label.new()
-	sub.text = "Cazadores de criaturas eléctricas"
+	sub.text = "Invizimals Fanmade  ·  Cazadores de criaturas"
 	sub.add_theme_font_size_override("font_size", 26)
 	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
 	caja.add_child(sub)

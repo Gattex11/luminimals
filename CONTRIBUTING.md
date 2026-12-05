@@ -1,4 +1,4 @@
-# 🤝 Cómo contribuir
+# 🤝 Cómo contribuir a Luminimals (Invizimals Fanmade)
 
 ¡Gracias por pasarte! Este es un proyecto pequeño y abierto: no hace falta ser experto para ayudar.
 
@@ -30,6 +30,6 @@ Mira `criaturas/propias/LEEME.txt`: un `.glb` con sus *Actions* exportadas, un `
 
 ## Muy importante: solo contenido propio o con licencia abierta
 
-No subas modelos, texturas, sonidos ni música **extraídos de juegos comerciales** ni nada cuya licencia no permita compartirlo. Todo lo que aportes se publicará bajo las licencias del proyecto (MIT para código, CC BY 4.0 para recursos).
+No subas modelos, texturas, sonidos ni música **extraídos de los juegos de Invizimals ni de ningún otro juego comercial** ni nada cuya licencia no permita compartirlo. Todo lo que aportes se publicará bajo las licencias del proyecto (MIT para código, CC BY 4.0 para recursos).
 
 ¡Gracias! ⚡
