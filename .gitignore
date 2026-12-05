@@ -5,7 +5,7 @@ export_presets.cfg
 /android/
 
 # --- Capturas de pruebas (se generan con --captura=...) ---
-capturas/
+/capturas/
 
 # --- Copias de seguridad y temporales ---
 *.bak_*
