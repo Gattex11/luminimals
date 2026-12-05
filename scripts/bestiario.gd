@@ -1,0 +1,537 @@
+extends Node3D
+## BESTIARIO (la base): fichas de nuestras criaturas. La seleccionada se ve en 3D sobre un pedestal.
+##   Lightdrog Pup (fase 1) · Lightdrog Colt (fase 2, bloqueado hasta evolucionar) · ??? (fase 3, Max)
+## Desde aqui se va al combate.
+
+const Luchador := preload("res://scripts/luchador.gd")
+const Glifo := preload("res://scripts/glifo.gd")
+const DatosCombate := preload("res://scripts/datos_combate.gd")
+const PROGRESO := "user://progreso.json"
+const ACCENT := Color("#5ad1a0")
+const AZUL := Color("#4fb3ff")
+const PANEL_BG := Color(0.06, 0.07, 0.1, 0.88)
+
+const FICHAS := [
+	{"id": "pup", "nombre": "Lightdrog Pup", "fase": "Fase 1", "glb": "criaturas/propias/perro_dragon1.glb",
+	 "retrato": "retratos/lightdrog_pup.png", "retrato_escala": 0.72, "tipo": "Eléctrico",
+	 "texto": "Un cachorro de dragón eléctrico, juguetón y algo asustadizo: a veces sus propias descargas le pillan por sorpresa. Lo que le falta de tamaño lo compensa con energía."},
+	{"id": "colt", "nombre": "Lightdrog Colt", "fase": "Fase 2", "glb": "criaturas/propias/lightdrog_colt.glb",
+	 "retrato": "retratos/lightdrog_colt.png", "tipo": "Eléctrico",
+	 "texto": "La evolución del Lightdrog. Fiero, enorme y arrogante: invoca el rayo sobre sí mismo y se ríe de sus rivales. Un aura de electricidad le corona la cabeza."},
+	{"id": "max", "nombre": "Lightdrog Max", "fase": "Fase 3", "glb": "criaturas/propias/lightdrog_max.glb",
+	 "retrato": "retratos/lightdrog_max.png", "tipo": "Eléctrico",
+	 "texto": "La forma definitiva del Lightdrog: una bestia colosal que domina el rayo por completo. Su cola acaba en una maza de pinchos cargada de electricidad y sus rugidos hacen temblar el suelo."},
+]
+
+var base_dir := ""
+var evolucionado := false
+var fase := 1
+var chispas := 0
+var mejoras: Dictionary = {}     # compradas en la tienda (cambian las stats de la ficha)
+var ficha_panel: PanelContainer
+var ficha_caja: VBoxContainer
+var capturado := true            # partida nueva: false hasta cazar el primer Lightdrog
+var cartas: Array = []
+var sel := 0
+var bicho = null
+var soporte: Node3D
+var _giro := 0.0                 # giro objetivo del pedestal (lo mueve el jugador arrastrando)
+var _arrastrando := false
+var _movido := 0.0               # pixeles arrastrados (si casi no se mueve, es un clic sobre la criatura)
+var nombre_lbl: Label
+var fase_lbl: Label
+var texto_lbl: Label
+var combatir: Button
+var cam: Camera3D
+var _capturas: Array = []
+var _t := 0.0
+var fundido: ColorRect
+var _tocar_en := -1.0
+
+
+func _ready() -> void:
+	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
+		else OS.get_executable_path().get_base_dir() + "/"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tocar="):
+			_tocar_en = float(a.get_slice("=", 1))
+		if a.begins_with("--captura="):
+			for x in a.get_slice("=", 1).split(","):
+				_capturas.append(float(x))
+	if FileAccess.file_exists(PROGRESO):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+		if d is Dictionary:
+			evolucionado = bool(d.get("evolucionado", false))
+			fase = int(d.get("fase", 2 if evolucionado else 1))
+			chispas = int(d.get("chispas", 0))
+			capturado = bool(d.get("capturado", true))
+			mejoras = d.get("mejoras", {})
+	# musica del menu (la misma que el menu de inicio y el laboratorio: sigue por donde iba)
+	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
+	_escena()
+	_ui()
+	_elegir(fase - 1)
+
+
+func _desbloqueada(i: int) -> bool:
+	return capturado and i < fase
+
+
+# ------------------------------------------------------------------ escena 3D ----
+func _escena() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#0d1220")
+	# cielo SOLO para los reflejos (escamas metalicas, ojos humedos); el fondo sigue siendo liso
+	var cielo_r := Sky.new()
+	var csm := ProceduralSkyMaterial.new()
+	csm.sky_top_color = Color("#6f8fc4"); csm.sky_horizon_color = Color("#d8c8b0")
+	csm.ground_bottom_color = Color("#1a1f2a"); csm.ground_horizon_color = Color("#8a8f99")
+	cielo_r.sky_material = csm
+	env.sky = cielo_r
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c8d4e8")
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-40, 30, 0)
+	sol.light_energy = 1.2
+	sol.shadow_enabled = true
+	add_child(sol)
+	var foco := SpotLight3D.new()
+	foco.position = Vector3(0, 5, 1.5)
+	foco.rotation_degrees = Vector3(-75, 0, 0)
+	foco.light_energy = 3.0
+	foco.spot_range = 9.0
+	foco.spot_angle = 30.0
+	foco.light_color = Color("#bfe8ff")
+	add_child(foco)
+	# pedestal con un circuito que late
+	var ped := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 2.2; cy.bottom_radius = 2.35; cy.height = 0.25; cy.radial_segments = 64
+	ped.mesh = cy
+	ped.position.y = -0.125
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+void fragment() {
+	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float r = length(w.xz);
+	float aro = smoothstep(0.46, 0.49, abs(fract(r / 0.7) - 0.5));
+	float pulso = 0.5 + 0.5 * sin(r * 4.0 - TIME * 2.0);
+	vec3 c = vec3(0.35, 0.82, 0.63);
+	ALBEDO = mix(vec3(0.08, 0.1, 0.14), c * 0.5, aro * 0.6);
+	EMISSION = c * aro * (0.3 + 0.9 * pulso);
+	ROUGHNESS = 0.6;
+}
+"""
+	var m := ShaderMaterial.new(); m.shader = sh
+	ped.material_override = m
+	add_child(ped)
+	soporte = Node3D.new()
+	add_child(soporte)
+	cam = Camera3D.new()
+	cam.fov = 38
+	add_child(cam)
+	cam.current = true
+	cam.position = Vector3(-1.9, 1.9, 6.2)
+	cam.look_at(Vector3(-1.9, 0.6, 0))            # la criatura queda a la derecha, libre de las fichas
+	if OS.get_cmdline_user_args().has("--cerca"):
+		cam.position = Vector3(0.6, 1.2, 2.6); cam.look_at(Vector3(0, 0.55, 0))
+
+
+func _poner_criatura(i: int) -> void:
+	if bicho:
+		bicho.queue_free()
+		bicho = null
+	var f: Dictionary = FICHAS[i]
+	if f.glb == "":
+		return                                   # el Max aun no existe: pedestal vacio con un "?"
+	bicho = Luchador.new()
+	soporte.add_child(bicho)
+	bicho.gain_db = -12.0
+	bicho.cargar(base_dir.path_join(f.glb))
+	# empieza DE CARA a la camara (el modelo mira a +Z); el jugador luego lo gira arrastrando
+	var a_cam := cam.global_position - soporte.global_position
+	bicho.rotation.y = atan2(a_cam.x, a_cam.z)
+	_giro = 0.0
+	soporte.rotation.y = 0.0
+	bicho.ap.animation_finished.connect(func(n):
+		if String(n) == "idle_action" and is_instance_valid(bicho):
+			bicho.reproducir("idle", 1.0, 0.3))
+	if not _desbloqueada(i):
+		# silueta: todo negro, sin rayos ni aura
+		for mi in bicho.model.find_children("*", "MeshInstance3D", true, false):
+			var negro := StandardMaterial3D.new()
+			negro.albedo_color = Color(0.02, 0.02, 0.04)
+			negro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			(mi as MeshInstance3D).material_override = negro
+		bicho.rayos.process_mode = Node.PROCESS_MODE_DISABLED
+		bicho.rayos.clear()
+
+
+# ------------------------------------------------------------------------- UI ----
+func _estilo(col: Color, radio := 10, borde := Color(0, 0, 0, 0), ancho := 0) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(radio)
+	sb.border_color = borde
+	sb.set_border_width_all(ancho)
+	sb.set_content_margin_all(12)
+	return sb
+
+
+func _ui() -> void:
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	var ui := Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa.add_child(ui)
+	var th := Theme.new()
+	th.default_font_size = 16
+	th.set_color("font_color", "Label", Color(0.93, 0.95, 0.98))
+	ui.theme = th
+
+	var titulo := Label.new()
+	titulo.text = "BESTIARIO"
+	titulo.add_theme_font_size_override("font_size", 40)
+	titulo.add_theme_color_override("font_color", ACCENT)
+	titulo.position = Vector2(36, 24)
+	ui.add_child(titulo)
+	var ch := Label.new()
+	ch.text = "✦ %d chispas" % chispas
+	ch.add_theme_font_size_override("font_size", 22)
+	ch.add_theme_color_override("font_color", Color("#ffe27a"))
+	ch.anchor_left = 1; ch.anchor_right = 1
+	ch.offset_left = -260; ch.offset_right = -36; ch.offset_top = 34
+	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ui.add_child(ch)
+	var pista := Label.new()
+	pista.text = "Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción"
+	pista.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	pista.add_theme_font_size_override("font_size", 15)
+	pista.anchor_top = 1; pista.anchor_bottom = 1
+	pista.offset_left = 36; pista.offset_top = -40
+	ui.add_child(pista)
+	# vuelta al menu de inicio (Continuar / Nueva partida)
+	var menu := Button.new()
+	menu.text = "☰  Menú"
+	menu.tooltip_text = "Menú de inicio (Continuar / Nueva partida)"
+	menu.anchor_left = 1; menu.anchor_right = 1
+	menu.offset_left = -400; menu.offset_right = -280; menu.offset_top = 28; menu.offset_bottom = 66
+	menu.pressed.connect(func(): get_tree().change_scene_to_file("res://menu.tscn"))
+	ui.add_child(menu)
+	var tienda := Button.new()
+	tienda.text = "✦  Tienda"
+	tienda.tooltip_text = "Gasta tus chispas en mejoras para tu Lightdrog"
+	tienda.anchor_left = 1; tienda.anchor_right = 1
+	tienda.offset_left = -540; tienda.offset_right = -410; tienda.offset_top = 28; tienda.offset_bottom = 66
+	tienda.add_theme_color_override("font_color", Color("#ffe27a"))
+	tienda.pressed.connect(func(): get_tree().change_scene_to_file("res://tienda.tscn"))
+	ui.add_child(tienda)
+
+	# FICHA DE COMBATE (stats y ataques de la criatura seleccionada), en el hueco central
+	ficha_panel = PanelContainer.new()
+	ficha_panel.position = Vector2(450, 100)
+	ficha_panel.custom_minimum_size = Vector2(440, 0)
+	ficha_panel.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(1, 1, 1, 0.08), 1))
+	ui.add_child(ficha_panel)
+	ficha_caja = VBoxContainer.new()
+	ficha_caja.add_theme_constant_override("separation", 8)
+	ficha_panel.add_child(ficha_caja)
+
+	# fichas (columna a la izquierda)
+	var col := VBoxContainer.new()
+	col.position = Vector2(36, 100)
+	col.add_theme_constant_override("separation", 14)
+	ui.add_child(col)
+	for i in FICHAS.size():
+		var f: Dictionary = FICHAS[i]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(380, 150)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): _elegir(i))
+		col.add_child(b)
+		var h := HBoxContainer.new()
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 12; h.offset_top = 10; h.offset_right = -12; h.offset_bottom = -10
+		h.add_theme_constant_override("separation", 14)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(h)
+		var marco := PanelContainer.new()
+		marco.custom_minimum_size = Vector2(130, 130)
+		marco.add_theme_stylebox_override("panel", _estilo(Color(0.05, 0.07, 0.11), 10, Color(1, 1, 1, 0.1), 1))   # retratos recortados: fondo oscuro
+		marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(marco)
+		var desbloq := _desbloqueada(i)
+		if f.retrato != "":
+			var tr := TextureRect.new()
+			var img := Image.load_from_file(base_dir.path_join(f.retrato))
+			img.generate_mipmaps()                       # al reducir a ficha, sin dientes de sierra
+			tr.texture = ImageTexture.create_from_image(img)
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			# tamano del retrato dentro del marco (el Pup, mas pequeno: es el cachorro)
+			var m_ := 65.0 * (1.0 - float(f.get("retrato_escala", 1.0)))
+			var hueco := MarginContainer.new()
+			hueco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for lado in ["left", "right", "top", "bottom"]:
+				hueco.add_theme_constant_override("margin_" + lado, int(m_))
+			marco.add_child(hueco)
+			if not desbloq:
+				tr.modulate = Color(0, 0, 0, 1)          # silueta negra
+			hueco.add_child(tr)
+		if f.retrato == "" or not desbloq:
+			var q := Label.new()
+			q.text = "?"
+			q.add_theme_font_size_override("font_size", 84)
+			q.add_theme_color_override("font_color", AZUL if f.retrato == "" else Color(1, 1, 1, 0.9))
+			q.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+			q.add_theme_constant_override("outline_size", 8)
+			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			marco.add_child(q)
+			if f.retrato == "":
+				marco.add_theme_stylebox_override("panel", _estilo(Color(0.08, 0.1, 0.16), 10, AZUL, 2))
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(v)
+		var n := Label.new()
+		n.text = f.nombre if desbloq else "???"
+		n.add_theme_font_size_override("font_size", 22)
+		v.add_child(n)
+		var fa := Label.new()
+		fa.text = f.fase + ("" if desbloq else "  ·  Bloqueado")
+		fa.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+		v.add_child(fa)
+		cartas.append(b)
+
+	# ficha seleccionada (abajo a la derecha)
+	var info := PanelContainer.new()
+	info.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(ACCENT, 0.4), 2))
+	info.anchor_left = 1; info.anchor_right = 1; info.anchor_top = 1; info.anchor_bottom = 1
+	info.offset_left = -560; info.offset_right = -36; info.offset_top = -250; info.offset_bottom = -36
+	ui.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 8)
+	info.add_child(iv)
+	nombre_lbl = Label.new(); nombre_lbl.add_theme_font_size_override("font_size", 28); iv.add_child(nombre_lbl)
+	fase_lbl = Label.new(); fase_lbl.add_theme_color_override("font_color", ACCENT); iv.add_child(fase_lbl)
+	texto_lbl = Label.new(); texto_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD; texto_lbl.custom_minimum_size.x = 490
+	texto_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.8)); iv.add_child(texto_lbl)
+	var botones := HBoxContainer.new()
+	botones.add_theme_constant_override("separation", 10)
+	iv.add_child(botones)
+	combatir = Button.new()
+	combatir.text = "⚔  Combatir"
+	combatir.custom_minimum_size = Vector2(220, 48)
+	combatir.add_theme_font_size_override("font_size", 20)
+	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
+	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
+	combatir.pressed.connect(_ir_combate)
+	botones.add_child(combatir)
+	var lab := Button.new()
+	lab.text = "Laboratorio"
+	lab.custom_minimum_size = Vector2(150, 48)
+	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
+	botones.add_child(lab)
+
+	fundido = ColorRect.new()
+	fundido.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundido.color = Color(0, 0, 0, 1)
+	fundido.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(fundido)
+	create_tween().tween_property(fundido, "color:a", 0.0, 0.8)
+
+
+func _elegir(i: int) -> void:
+	sel = i
+	var f: Dictionary = FICHAS[i]
+	var desbloq := _desbloqueada(i)
+	for k in cartas.size():
+		var b: Button = cartas[k]
+		var on := k == i
+		var sb := _estilo(Color(0.1, 0.14, 0.2, 0.95) if on else Color(0.07, 0.08, 0.12, 0.9), 14,
+			ACCENT if on else Color(1, 1, 1, 0.08), 3 if on else 1)
+		for est in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(est, sb)
+	nombre_lbl.text = f.nombre if desbloq else "???"
+	fase_lbl.text = "%s  ·  Tipo %s" % [f.fase, f.tipo if desbloq else "???"]
+	texto_lbl.text = f.texto if desbloq or f.glb == "" else "Todavía no lo has visto. Quizá algún día tu Lightdrog..."
+	# se combate con la forma actual de tu Lightdrog
+	combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
+	if not capturado:
+		combatir.text = "◎  Cazar un Lightdrog"
+	_poner_criatura(i)
+	_ficha_combate(desbloq and f.glb != "")
+
+
+func _ir_combate() -> void:
+	var tw := create_tween()
+	tw.tween_property(fundido, "color:a", 1.0, 0.8)
+	# sin Lightdrog todavia: primero hay que cazarlo
+	tw.tween_callback(func(): get_tree().change_scene_to_file("res://combate.tscn" if capturado else "res://caza.tscn"))
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	# el pedestal NO gira solo: sigue (suave) el giro que le da el jugador
+	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+		_giro -= delta * 2.2
+	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+		_giro += delta * 2.2
+	soporte.rotation.y = lerp_angle(soporte.rotation.y, _giro, clampf(delta * 12.0, 0.0, 1.0))
+	if _tocar_en > 0.0 and _t >= _tocar_en:
+		_tocar_en = -1.0
+		var c := _caja_criatura().get_center()
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = cam.unproject_position(c)
+		_unhandled_input(ev)
+		var ev2 := ev.duplicate() as InputEventMouseButton
+		ev2.pressed = false
+		_unhandled_input(ev2)
+	if not _capturas.is_empty() and _t >= _capturas[0]:
+		var dir := base_dir.path_join("capturas")
+		DirAccess.make_dir_recursive_absolute(dir)
+		get_viewport().get_texture().get_image().save_png(dir.path_join("best_%05.1f.png" % _capturas[0]))
+		_capturas.pop_front()
+		if OS.get_cmdline_user_args().has("--recorrer") and _capturas.size() > 0:
+			_elegir((sel + 1) % FICHAS.size())
+
+
+## Clic sobre la criatura del pedestal: hace su idle action (solo si esta desbloqueada)
+func _caja_criatura() -> AABB:
+	var caja := AABB()
+	var primera := true
+	for mi in bicho.model.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		caja = b if primera else caja.merge(b)
+		primera = false
+	return caja
+
+
+func _tocar_criatura() -> void:
+	if bicho == null or not _desbloqueada(sel) or not bicho.ap.has_animation("idle_action"):
+		return
+	if bicho.ap.current_animation == "idle_action":
+		return                                         # ya la esta haciendo
+	bicho.reproducir("idle_action", 1.0, 0.2)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# ARRASTRAR (izquierdo o derecho) = girar el pedestal; un clic sin arrastrar sobre la criatura = idle action
+	var mm := event as InputEventMouseMotion
+	if mm and _arrastrando:
+		_giro += mm.relative.x * 0.01
+		_movido += absf(mm.relative.x) + absf(mm.relative.y)
+		return
+	var mb := event as InputEventMouseButton
+	if mb == null or not (mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]):
+		return
+	if mb.pressed:
+		_arrastrando = true
+		_movido = 0.0
+		return
+	_arrastrando = false
+	if mb.button_index != MOUSE_BUTTON_LEFT or _movido > 6.0 or bicho == null:
+		return
+	var o := cam.project_ray_origin(mb.position)
+	var d := cam.project_ray_normal(mb.position)
+	if _caja_criatura().grow(0.1).intersects_ray(o, d) != null:
+		_tocar_criatura()
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k and k.pressed and not k.echo:
+		if k.keycode == KEY_UP:
+			_elegir((sel + FICHAS.size() - 1) % FICHAS.size())
+		elif k.keycode == KEY_DOWN:
+			_elegir((sel + 1) % FICHAS.size())
+		elif k.keycode == KEY_ENTER:
+			_ir_combate()
+
+
+# --------------------------------------------------------- ficha de combate ----
+func _lbl(t: String, tam: int, col: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+## Stats y ataques (con las mejoras de la tienda ya aplicadas): lo mismo que usa el duelo
+func _ficha_combate(visible_: bool) -> void:
+	for c in ficha_caja.get_children():
+		c.queue_free()
+	ficha_caja.add_child(_lbl("FICHA DE COMBATE", 18, ACCENT))
+	if not visible_:
+		ficha_caja.add_child(_lbl("???  Captura o evoluciona a esta criatura para ver sus ataques.", 15, Color(1, 1, 1, 0.5)))
+		return
+	var n_vida := int(mejoras.get("vida", 0))
+	var n_ene := int(mejoras.get("energia", 0))
+	var n_dano := int(mejoras.get("dano", 0))
+	var n_ref := int(mejoras.get("reflejos", 0))
+	var vida := DatosCombate.VIDA_BASE + 12.0 * n_vida
+	var regen := Luchador.REGEN_BASE * (1.0 + 0.15 * n_ene)
+	var mult := 1.0 + 0.10 * n_dano
+	var ventana := 0.3 + 0.05 * n_ref
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", 26)
+	stats.add_theme_constant_override("v_separation", 4)
+	var filas := [
+		["♥  Vida", "%d%s" % [int(vida), "  (+%d)" % (12 * n_vida) if n_vida > 0 else ""], Color("#ff7a8a")],
+		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(DatosCombate.ENERGIA_MAX), regen], Color("#7fe8ff")],
+		["✦  Daño", "×%.1f%s" % [mult, "  (mejora)" if n_dano > 0 else ""], Color("#ffb347")],
+		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), ventana], Color("#b58cff")],
+	]
+	for fila in filas:
+		stats.add_child(_lbl(fila[0], 15, fila[2]))
+		stats.add_child(_lbl(fila[1], 15, Color(1, 1, 1, 0.85)))
+	ficha_caja.add_child(stats)
+	var sep := HSeparator.new()
+	ficha_caja.add_child(sep)
+	ficha_caja.add_child(_lbl("ATAQUES", 16, ACCENT))
+	for atk in DatosCombate.ATAQUES:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		var g = Glifo.new()
+		g.tipo = atk.tipo
+		g.pips = atk.pips
+		g.tecla = OS.get_keycode_string(atk.tecla)
+		g.custom_minimum_size = Vector2(54, 54)
+		h.add_child(g)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(_lbl(atk.nombre, 17, Color.WHITE))
+		var d := _lbl(atk.desc, 12, Color(1, 1, 1, 0.55))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 230
+		v.add_child(d)
+		h.add_child(v)
+		var num := VBoxContainer.new()
+		num.add_theme_constant_override("separation", 0)
+		var dl := _lbl("%d daño" % roundi(float(atk.dano) * mult), 17, Color("#ffd24d"))
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		num.add_child(dl)
+		var cl := _lbl("%d energía" % int(atk.coste), 14, Color("#7fe8ff"))
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		num.add_child(cl)
+		h.add_child(num)
+		ficha_caja.add_child(h)

@@ -1,0 +1,109 @@
+# Notas de diseño — Duelo de Lightdrog
+
+Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
+(`scripts/combate.gd`, `scripts/luchador.gd`), comprueba que se siguen cumpliendo estas reglas.
+
+## Regla de oro: el golpe manda
+
+- **Cuando un ataque conecta, el que lo recibe queda aturdido (hit-stun) COMO MÍNIMO hasta
+  que el atacante termina su ataque y vuelve a su sitio.** Nunca puede actuar antes que quien
+  le ha golpeado: ni atacar, ni levantar el escudo, ni esquivar.
+- Si el rival estaba a mitad de su propio ataque, el golpe se lo **interrumpe**: ese ataque ya
+  no conecta.
+- La animación de encajar el golpe (`impact`) se estira o encoge para durar justo ese tiempo, así
+  que nunca se ve al herido quieto esperando ni recuperándose antes de tiempo.
+- No cuenta como golpe un ataque **bloqueado** (escudo) ni **esquivado** (esquiva perfecta): en
+  esos casos no hay aturdimiento.
+- Aturdimiento mínimo de 0,6 s aunque el ataque ya estuviera acabando.
+
+## Recursos
+
+- **Sin recarga (cooldown) en los ataques.** El límite es la **estamina**: cada ataque cuesta
+  estamina y la estamina se regenera sola. Mientras el escudo está levantado no se regenera y
+  además se gasta.
+- **Vida**: 100. Al llegar a 0, animación `defeat` (se tambalea y se derrumba).
+- Al terminar `defeat` el **cuerpo entero** pasa a **ragdoll** (`scripts/ragdoll.gd`): torso rígido,
+  cuello+cabeza, cola y las cuatro patas caen por su peso (gravedad, suelo, codos/rodillas/cuello con
+  ángulo máximo) y se asientan en ~1 s. Un tono muscular que se apaga en 1,6 s evita posturas imposibles.
+
+## Ataques (solo glifos en pantalla, sin nombres ni emojis)
+
+| Tecla | Tipo | Animación | Coste | Daño |
+|---|---|---|---|---|
+| 1 | Básico | `attack0` (mordisco) | 14 | 10 |
+| 2 | Distancia | `ataque_latido` (rayo del pecho / boca) | 34 | 19 |
+| 3 | Rápido | `ataque_pisoton` ×1,45 | 10 | 7 |
+| 4 | Fuerte | `ataque_sobrecarga` | 65 | 30 |
+
+- El daño entra en el instante del chasquido del mordisco o de la primera descarga de rayos.
+- Los rayos del cielo caen **encima del rival**.
+- **Sin cámara lenta** en ningún momento (ni en ataques fuertes ni en la esquiva perfecta).
+
+## Defensa
+
+- **Escudo de energía**: mantener Espacio o el botón redondo. Bloquea el 70 % del daño.
+  Animación `shield` y cúpula hexagonal eléctrica.
+- **Esquiva perfecta**: tocar el escudo en los **0,3 s** antes del golpe. Animación `dodge`
+  (corre hacia atrás y vuelve), invulnerable, devuelve 10 de estamina.
+- Aviso en pantalla: anillo naranja que se cierra sobre el botón de escudo y bordes de pantalla;
+  en la ventana justa, todo parpadea en cian.
+
+## Interfaz
+
+- Sin emojis dentro de la batalla. Solo glifos, números y textos cortos.
+- El HUD del jugador va a la **derecha** (su Lightdrog está a la derecha de la pantalla) y el del
+  rival a la **izquierda**.
+
+## Chispas (moneda)
+
+- El rival suelta **chispas 3D** (`scripts/chispa3d.gd`): cristales dorados facetados de diseño propio, con
+  núcleo que late y halo. Salen disparadas, rebotan y se quedan **flotando en la arena**.
+- **Hay que recogerlas a mano**: basta con **pasar el ratón por encima** (sin clic), durante o después del
+  combate. Vuelan al contador de arriba.
+- Cantidad: más cuanto más daño haces (1 si te bloquea); al derrotarlo suelta 30. Los cristales grandes
+  valen 2 o 3.
+- Las que no recojas **se pierden al pedir la revancha**.
+- Se guardan en `user://progreso.json` para la futura tienda.
+
+## Música y voz
+
+- Combate: `musica/combate.mp3` («Ancient vs», en bucle, -1 dB). Efectos -7 dB (rival -10 dB).
+- **Al ganar**: se corta la música de combate, el locutor dice **"You won!"** (`musica/you_won.mp3`, voz IA
+  generada con Artlist) y a los 0,9 s suena `musica/victoria.mp3` («¡Has Ganado!», una vez).
+- Al perder: la música de combate baja a -10 dB. En la revancha vuelve la de combate.
+
+- **Aviso de esquiva opcional**: el anillo del botón de escudo y el brillo de los bordes se pueden encender (botón abajo a la izquierda o tecla V; por defecto van APAGADOS; se recuerda en user://ajustes.json). La mecánica no cambia: la ventana de esquiva perfecta sigue siendo la misma, solo deja de verse.
+
+## Inicio del juego y caza del primer Lightdrog
+- **Menú de inicio** (`menu.tscn`, lo abre el .bat): *Iniciar juego* / *Nueva partida* (pide confirmar si hay progreso), *Continuar*, *Laboratorio*, *Salir*.
+- **Nueva partida**: progreso a cero (`capturado: false`) → vídeo de la Dra. Solé → **caza** (`caza.tscn`) → Bestiario.
+- **Caza en 3 fases**, en primera persona por el visor:
+  1. **Rastreo**: el Lightdrog es invisible. Ratón para mirar; barras de señal + pitidos cada vez más rápidos. Con señal fuerte, mantener clic 1,4 s para escanearlo y que aparezca.
+  2. **Debilitar**: salta de sitio y ataca. Clic sobre él solo cuando su anillo brilla en cian (3 descargas). Si ataca (bordes rojos), mantener ESPACIO; si no, el visor pierde 25 % de batería. Batería a 0 → se escapa y vuelta a rastrear.
+  3. **Captura**: mantener el clic sobre él 3 s mientras forcejea (si te sales, el anillo baja).
+- Al capturarlo: +25 chispas y `capturado: true`. Sin capturar, el Bestiario muestra todo bloqueado y el botón lleva a la caza.
+
+## Tienda (chispas)
+- Desde el Bestiario (botón «✦ Tienda»). Música: `musica/tienda.mp3`.
+- **Mejoras permanentes** (solo para tu Lightdrog, se aplican al cargar el duelo):
+  - Coraza de escamas: +12 vida máx./nivel (3 niveles: 40 / 90 / 150).
+  - Batería de alto voltaje: +15 % recarga de energía/nivel (3: 40 / 90 / 150).
+  - Colmillos cargados: +10 % daño/nivel (3: 50 / 110 / 180).
+  - Reflejos felinos: +0,05 s de ventana de esquiva perfecta/nivel (2: 60 / 130).
+- **Consumible**: Pila de reserva (20, máx. 9): en el siguiente duelo (o revancha) la energía se recarga un 50 % más rápido.
+- Se guarda en `progreso.json`: `mejoras` {id: nivel} y `consumibles` {id: cantidad}.
+- **Primera caza = tutorial obligatorio**: al empezar cada fase (rastreo, debilitar, captura) sale una tarjeta con sus mecánicas y la caza queda en pausa. El botón «¡Entendido!» se activa a los 4 s (cuenta atrás «Léelo bien…»). Al capturarlo se guarda `tutorial_caza: true` y las siguientes cazas ya no paran.
+- **Ritmo del combate**: la energía se recarga a 6/s (antes 9/s) para unos duelos más pausados. Se ajusta en `luchador.gd` → `REGEN_BASE` (vale para los dos luchadores; la mejora de la tienda suma un 15 % por nivel sobre esa base).
+- **Energía**: todos los combates (y revanchas) empiezan con la energía AL MÁXIMO; luego se recarga despacio (6/s). Así el inicio es explosivo y después hay que dosificar.
+
+## La energía es un recurso precioso
+- Recarga **lenta: 3,5/s** (`REGEN_BASE`). Empiezas cada duelo con 100: el ataque fuerte (65) no se puede encadenar; tras usarlo tardas ~19 s en tenerlo otra vez.
+- **Escudo**: gasta 8/s mantenido y cada golpe parado cuesta 6 + 60 % del daño. Si no llega la energía, **GUARDIA ROTA**: el golpe entra entero y te aturde.
+- **Esquiva perfecta**: cuesta 6 (barata a propósito: esquivar bien no debe dejarte sin energía para contraatacar). Sin energía no hay esquiva.
+- Con ≤ 5 de energía el glifo del escudo se apaga y la barra de energía parpadea al intentarlo. Vale igual para el rival.
+- **Costes de los ataques** (energía / daño): Básico 14 / 10 (el más barato y eficiente) · Rápido 22 / 11 (sale casi sin preparación: se paga la velocidad) · Distancia 34 / 19 · Fuerte 65 / 30.
+- **Escudo vs esquiva perfecta**: si tienes el escudo subido (y hasta 0,5 s después de bajarlo) NO puedes hacer esquiva perfecta; tocar el escudo fuera de tiempo también la bloquea 0,5 s. Así no se puede aporrear el escudo para forzarla: hay que elegir entre cubrirse o arriesgar a la esquiva (`BLOQUEO_ESQUIVA` en combate.gd).
+- **Escudo con retardo al soltar**: tras soltar, el escudo sigue activo 0,3 s (cubre y gasta energía). Bajar la guardia también tiene su compromiso (`ESCUDO_RETARDO` en combate.gd).
+- **Reparto de animaciones** (pedido): 1 Básico = **pisotón** (14 / 8, el más flojo) · 3 Rápido = **salto encima del rival** (attack0 acelerado, 22 / 14) · 2 Distancia = latido (34 / 19) · 4 Fuerte = sobrecarga (65 / 30).
+- **Tabla de ataques compartida** en `scripts/datos_combate.gd` (nombre, descripción, coste, daño, animación): la usan el duelo y la **ficha de combate del Bestiario** (stats + ataques con las mejoras de la tienda ya aplicadas). Ataques: Pisotón (básico) · Latido eléctrico (distancia) · Salto relámpago (rápido, con rayos al caer) · Sobrecarga (fuerte).
+- **Reequilibrio (lo rápido se paga, lo lento se premia)**: Pisotón 12 energía / 8 daño · Salto relámpago 22 / 12 (rápido: peor rendimiento) · Latido eléctrico 28 / 20 (lento y telegrafiado: mejor rendimiento) · Sobrecarga 55 / 34. Valores en `datos_combate.gd`.

@@ -1,0 +1,185 @@
+extends Node
+## Rayos de nuestras criaturas propias: lee <modelo>.rayos.json y, sincronizado con la
+## animacion, sube el brillo de las venas (emision), suelta chispas por el cuerpo y un
+## estallido en la descarga.  {"anim": {"brillo": [[t, x]], "chispas": [[t, 0..1]], "estallido": [t]}}
+
+var data: Dictionary = {}
+var mats: Array = []            # [[material, energia_base]]
+var tintes: Array = []          # materiales que se tinen de azul (cuernos, pinchos, ojos)
+var _sh: Shader
+
+
+func _shader_tinte() -> Shader:
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float t = 0.0;
+uniform bool solo_blanco = false;
+const vec3 AZUL = vec3(0.10, 0.45, 1.0);
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	float w = 1.0;
+	if (solo_blanco) { w = smoothstep(0.62, 0.80, min(c.r, min(c.g, c.b))); }
+	float k = smoothstep(0.0, 0.55, t) * w;
+	float lum = dot(c, vec3(0.3, 0.55, 0.15));
+	ALBEDO = mix(c, AZUL * (0.12 + 0.3 * lum), k);
+	EMISSION = AZUL * k * (0.35 + 0.25 * t);
+	ROUGHNESS = 1.0;
+}
+"""
+	return _sh
+var chispas: CPUParticles3D
+var estallido: CPUParticles3D
+var _last_anim := ""
+var _last_pos := 0.0
+
+
+func clear() -> void:
+	_restore()
+	data = {}
+	mats.clear()
+	tintes.clear()
+	chispas = null
+	estallido = null
+	_last_anim = ""
+
+
+func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
+	clear()
+	if not FileAccess.file_exists(path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	data = d
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for s in m.mesh.get_surface_count():
+			var mat := m.get_active_material(s) as StandardMaterial3D
+			if mat and mat.emission_enabled:
+				mats.append([mat, mat.emission_energy_multiplier])
+			elif mat and ("hueso" in mat.resource_name or "ojo" in mat.resource_name):
+				# tinte por shader: tine el color (no lo satura a blanco); en el ojo solo la parte blanca
+				var sm := ShaderMaterial.new()
+				sm.shader = _shader_tinte()
+				sm.set_shader_parameter("tex", mat.albedo_texture)
+				sm.set_shader_parameter("solo_blanco", "ojo" in mat.resource_name)
+				sm.set_shader_parameter("t", 0.0)
+				m.set_surface_override_material(s, sm)
+				tintes.append(sm)
+	if skeleton == null:
+		return
+	var att := BoneAttachment3D.new()
+	skeleton.add_child(att)
+	var bi := skeleton.find_bone("spine")
+	att.bone_name = skeleton.get_bone_name(bi if bi >= 0 else 0)
+	chispas = _particulas(60, 0.28, false)
+	att.add_child(chispas)
+	estallido = _particulas(110, 0.45, true)
+	att.add_child(estallido)
+
+
+func _particulas(n: int, vida: float, burst: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.lifetime = vida
+	p.one_shot = burst
+	p.explosiveness = 1.0 if burst else 0.0
+	p.emitting = false
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.40 if not burst else 0.30
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.6 if not burst else 2.0
+	p.initial_velocity_max = 1.5 if not burst else 4.0
+	p.damping_min = 2.0
+	p.damping_max = 4.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 1)); sc.add_point(Vector2(1, 0))
+	p.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(0.3, 0.9, 1.0, 0.0))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(2.2, 2.8, 3.2)        # HDR: chispas que brillan de verdad
+	var gt := GradientTexture2D.new()          # punto de luz redondo
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gg := Gradient.new()
+	gg.set_color(0, Color(1, 1, 1, 1))
+	gg.set_color(1, Color(0.4, 0.95, 1.0, 0.0))
+	gt.gradient = gg
+	m.albedo_texture = gt
+	q.material = m
+	p.mesh = q
+	return p
+
+
+func _sample(keys: Array, t: float) -> float:
+	if keys.is_empty():
+		return 0.0
+	if t <= keys[0][0]:
+		return keys[0][1]
+	var lo := 0
+	var hi := keys.size() - 1
+	while hi - lo > 1:                          # busqueda binaria (claves cada 0.04 s)
+		var mid := (lo + hi) / 2
+		if keys[mid][0] <= t:
+			lo = mid
+		else:
+			hi = mid
+	var a = keys[lo]
+	var b = keys[hi]
+	return lerp(float(a[1]), float(b[1]), clamp((t - a[0]) / max(b[0] - a[0], 0.0001), 0.0, 1.0))
+
+
+func _restore() -> void:
+	for e in mats:
+		if is_instance_valid(e[0]):
+			e[0].emission_energy_multiplier = e[1]
+	if chispas and is_instance_valid(chispas):
+		chispas.emitting = false
+	for m in tintes:
+		if is_instance_valid(m):
+			m.set_shader_parameter("t", 0.0)
+
+
+func tick(anim: String, pos: float, playing: bool) -> void:
+	if not data.has(anim):
+		if _last_anim != "":
+			_restore()
+		_last_anim = ""
+		return
+	var d: Dictionary = data[anim]
+	var br := _sample(d.get("brillo", []), pos) if d.has("brillo") else 1.0
+	for e in mats:
+		e[0].emission_energy_multiplier = e[1] * br
+	var ti := _sample(d.get("tinte", []), pos)
+	for m in tintes:
+		m.set_shader_parameter("t", ti)
+	if chispas:
+		chispas.emitting = playing and _sample(d.get("chispas", []), pos) > 0.15
+	if estallido and playing and anim == _last_anim:
+		for t in d.get("estallido", []):
+			var hit: bool = (_last_pos < t and t <= pos) or (pos < _last_pos and (t > _last_pos or t <= pos))
+			if hit:
+				estallido.restart()
+				estallido.emitting = true
+	_last_anim = anim
+	_last_pos = pos

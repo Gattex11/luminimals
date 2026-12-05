@@ -1,0 +1,1026 @@
+extends Node3D
+## DUELO DE CRIATURAS (demo): nuestro Lightdrog contra otro igual, en tiempo real.
+##   1-4 / clic   ataques (cuestan energía y tienen recarga)
+##   Espacio      guardia (mantener): bloquea el 70 % del daño, gasta energía
+##   Espacio (toque justo antes del golpe): ESQUIVA PERFECTA (corre hacia atras y vuelve)
+##   R            revancha      ·   Esc   volver al visor
+
+const Luchador := preload("res://scripts/luchador.gd")
+const Glifo := preload("res://scripts/glifo.gd")
+const Hud := preload("res://scripts/hud_luchador.gd")
+const ChispaUI := preload("res://scripts/chispa_ui.gd")
+const Chispa3D := preload("res://scripts/chispa3d.gd")
+const PROGRESO := "user://progreso.json"
+const CRIATURA := "criaturas/propias/perro_dragon1.glb"
+const CRIATURA_COLT := "criaturas/propias/lightdrog_colt.glb"
+const CRIATURA_MAX := "criaturas/propias/lightdrog_max.glb"
+
+var ventana_perfecta := 0.3       # s antes del golpe en que un toque de escudo es esquiva perfecta (+ mejora "reflejos")
+var _mult_dano := 1.0             # mejora "dano" de la tienda
+const BLOQUEO_ESQUIVA := 0.5      # s sin poder hacer esquiva perfecta tras usar el escudo o fallar un toque (anti-spam)
+var _sin_esquiva_hasta := 0.0
+const ESCUDO_RETARDO := 0.3       # s que el escudo sigue arriba despues de soltar (no se baja de golpe)
+var _escudo_hasta := 0.0
+const ACCENT := Color("#5ad1a0")
+const AZUL := Color("#4fb3ff")
+const ROJO := Color("#ff6b5a")
+const PANEL_BG := Color(0.06, 0.07, 0.1, 0.86)
+
+const DatosCombate := preload("res://scripts/datos_combate.gd")
+const ATAQUES := DatosCombate.ATAQUES      # tabla compartida con el bestiario (datos_combate.gd)
+
+var base_dir := ""
+var jugador
+var rival
+var cam: Camera3D
+var _cam_base := Transform3D()
+var _temblor := 0.0
+var estado := "cuenta"        # cuenta -> lucha -> fin
+var _cuenta := 3.6
+var _rng := RandomNumberGenerator.new()
+
+# IA del rival
+var _ia_t := 1.5
+var _ia_guardia_hasta := 0.0
+var _reloj := 0.0
+var _auto := false              # --autojuego: el jugador tambien lo lleva la IA (pruebas)
+var _auto_t := 1.0
+var _auto_guardia_hasta := 0.0
+var _auto_reacciono := false
+var _vida_rival := -1.0         # --vida_rival=N: el rival empieza con esa vida (pruebas)
+var _fin_reloj := -1.0          # en autojuego: revancha automatica tras el ragdoll (pruebas)
+var _solo := -1                 # --solo=N: en autojuego usa solo el ataque N (pruebas)
+var _capturas: Array = []       # --captura=4,9.5,...: segundos en los que guardar una captura
+
+# UI
+var ui: Control
+var barras: Dictionary = {}   # "jugador"/"rival" -> {vida, energia, vida_lbl}
+var cartas: Array = []        # Button por ataque
+var cartel: Label
+var subcartel: Label
+var ayuda: Label
+var musica: AudioStreamPlayer
+var musica_victoria: AudioStreamPlayer   # musica al ganar (sin bucle)
+var voz_ganaste: AudioStreamPlayer       # locutor: "You won!"
+var glifos: Array = []        # Glifo por ataque
+var huds: Dictionary = {}     # "jugador"/"rival" -> HUD
+var chispas_total := 0        # moneda guardada (para la tienda)
+var evolucionado := false     # tras la escena de evolucion, el jugador lucha con el Colt
+var fase := 1                 # 1 Pup, 2 Colt, 3 Max
+var _progreso: Dictionary = {}
+var chispas_lbl: Label
+var chispas_icono: Control
+var chispas_suelo: Array = []   # chispas 3D en la arena esperando a que las recojas
+var _chispa_hover = null
+var _falta_energia_t := 0.0
+var glifo_escudo
+var boton_escudo: Button
+var _escudo_ui := false       # el boton de escudo esta pulsado
+var borde: ColorRect          # resplandor en los bordes de la pantalla (aviso de esquiva)
+const AJUSTES := "user://ajustes.json"
+var aviso_esquiva := false     # mostrar los AVISOS visuales de esquiva (anillo + bordes). La mecanica no cambia
+var boton_aviso: Button
+var _lento_hasta := 0         # ms (tiempo real) hasta los que dura la camara lenta de la esquiva
+
+
+func _ready() -> void:
+	_rng.randomize()
+	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
+		else OS.get_executable_path().get_base_dir() + "/"
+	_mundo()
+	var path := base_dir.path_join(CRIATURA)
+	_cargar_progreso()
+	jugador = Luchador.new()
+	jugador.nombre = ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
+	jugador.position = Vector3(0, 0, -1.75)
+	add_child(jugador)
+	rival = Luchador.new()
+	rival.nombre = "Lightdrog salvaje"
+	rival.position = Vector3(0, 0, 1.75)
+	rival.rotation_degrees.y = 180.0
+	rival.gain_db = -10.0
+	add_child(rival)
+	if not jugador.cargar(base_dir.path_join([CRIATURA, CRIATURA_COLT, CRIATURA_MAX][fase - 1])) or not rival.cargar(path):
+		push_error("No se pudo cargar " + path)
+	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
+	_aplicar_mejoras()
+	rival.rayos.objetivo = jugador
+	_aro(jugador, AZUL)
+	_aro(rival, ROJO)
+	for l in [jugador, rival]:
+		l.golpe.connect(_on_golpe)
+		l.empieza_ataque.connect(_on_empieza_ataque)
+	_leer_ajustes()
+	_ui()
+	_musica()
+	for a in OS.get_cmdline_user_args():
+		if a == "--sin_aviso":
+			_poner_aviso(false, false)
+		elif a == "--autojuego":
+			_auto = true
+		elif a.begins_with("--vida_rival="):
+			_vida_rival = float(a.get_slice("=", 1))
+		elif a.begins_with("--solo="):
+			_solo = int(a.get_slice("=", 1))
+		elif a.begins_with("--captura="):
+			for x in a.get_slice("=", 1).split(","):
+				_capturas.append(float(x))
+	_empezar()
+
+
+# ------------------------------------------------------------------ mundo ----
+func _mundo() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("#0b1020")
+	sm.sky_horizon_color = Color("#1d2a44")
+	sm.ground_bottom_color = Color("#07090f")
+	sm.ground_horizon_color = Color("#1d2a44")
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c8ccd4")
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.fog_enabled = true
+	env.fog_light_color = Color("#1d2a44")
+	env.fog_density = 0.02
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-52, -30, 0)
+	sol.light_energy = 1.2
+	sol.shadow_enabled = true
+	add_child(sol)
+	var contra := DirectionalLight3D.new()
+	contra.rotation_degrees = Vector3(-18, 150, 0)
+	contra.light_energy = 0.35
+	contra.light_color = Color("#bfe0ff")
+	add_child(contra)
+
+	# arena: disco con un circuito electrico que late
+	var suelo := MeshInstance3D.new()
+	var disco := CylinderMesh.new()
+	disco.top_radius = 4.2
+	disco.bottom_radius = 4.4
+	disco.height = 0.12
+	disco.radial_segments = 96
+	suelo.mesh = disco
+	suelo.position.y = -0.06
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+uniform vec3 base_col : source_color = vec3(0.09, 0.11, 0.15);
+uniform vec3 linea_col : source_color = vec3(0.35, 0.82, 0.63);
+void fragment() {
+	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float r = length(w.xz);
+	float ang = atan(w.z, w.x);
+	float aros = smoothstep(0.465, 0.495, abs(fract(r / 1.4) - 0.5));
+	float radios = smoothstep(0.475, 0.497, abs(fract(ang * 12.0 / 6.2832) - 0.5)) * step(1.2, r);
+	float pulso = 0.5 + 0.5 * sin(r * 3.0 - TIME * 2.5);
+	float borde = smoothstep(3.9, 4.15, r);
+	float centro = (1.0 - smoothstep(0.0, 0.02, abs(w.x))) * step(r, 3.6) * 0.5;
+	float l = max(max(aros, radios), centro) * (0.35 + 0.65 * pulso);
+	ALBEDO = mix(base_col, linea_col * 0.6, l * 0.5 + borde * 0.4);
+	EMISSION = linea_col * (l * 0.9 + borde * 0.6);
+	ROUGHNESS = 0.85;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	suelo.material_override = mat
+	add_child(suelo)
+
+	cam = Camera3D.new()
+	cam.fov = 42.0
+	cam.near = 0.05
+	add_child(cam)
+	cam.current = true
+	cam.position = Vector3(3.6, 1.7, -3.3)
+	cam.look_at(Vector3(0, 0.3, 0.35))
+	if OS.get_cmdline_user_args().has("--cam_rival"):      # pruebas: camara de lado mirando al rival
+		cam.position = Vector3(2.6, 1.0, 1.9)
+		cam.look_at(Vector3(0, 0.25, 1.6))
+	_cam_base = cam.transform
+
+
+func _aro(l: Node3D, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.62
+	t.outer_radius = 0.68
+	t.rings = 48
+	mi.mesh = t
+	mi.position.y = 0.01
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	mi.material_override = m
+	mi.scale = Vector3(1, 0.15, 1)
+	l.add_child(mi)
+
+
+# --------------------------------------------------------------------- UI ----
+func _estilo(col: Color, radio := 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(radio)
+	return sb
+
+
+func _barra(col: Color, alto: int) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, alto)
+	b.add_theme_stylebox_override("background", _estilo(Color(1, 1, 1, 0.08), 5))
+	b.add_theme_stylebox_override("fill", _estilo(col, 5))
+	b.max_value = 100
+	b.value = 100
+	return b
+
+
+func _panel_luchador(quien: String, l, col: Color, derecha: bool) -> void:
+	var p := PanelContainer.new()
+	var sb := _estilo(PANEL_BG, 12)
+	sb.set_content_margin_all(14)
+	sb.border_color = Color(col, 0.55)
+	sb.set_border_width_all(2)
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(430, 0)
+	if derecha:
+		p.anchor_left = 1; p.anchor_right = 1
+		p.offset_left = -18 - 430; p.offset_right = -18
+	else:
+		p.offset_left = 18; p.offset_right = 18 + 430
+	p.offset_top = 18
+	ui.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var n := Label.new()
+	n.text = l.nombre + ("   (tú)" if quien == "jugador" else "")
+	n.add_theme_font_size_override("font_size", 20)
+	n.add_theme_color_override("font_color", col.lightened(0.35))
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(n)
+	var vl := Label.new()
+	vl.add_theme_font_size_override("font_size", 16)
+	h.add_child(vl)
+	var vida := _barra(Color("#57d977"), 18)
+	v.add_child(vida)
+	var e := _barra(Color("#5bc8ff"), 8)
+	v.add_child(e)
+	barras[quien] = {"vida": vida, "energia": e, "lbl": vl}
+
+
+func _ui() -> void:
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var th := Theme.new()
+	th.default_font_size = 15
+	th.set_color("font_color", "Label", Color(0.93, 0.95, 0.98))
+	ui.theme = th
+	capa.add_child(ui)
+	# el jugador esta a la derecha de la pantalla y el rival a la izquierda: sus HUD igual
+	for quien in ["jugador", "rival"]:
+		var h = Hud.new()
+		var l = jugador if quien == "jugador" else rival
+		h.nombre = l.nombre
+		h.color = AZUL if quien == "jugador" else ROJO
+		h.derecha = quien == "jugador"
+		if h.derecha:
+			h.anchor_left = 1; h.anchor_right = 1
+			h.offset_left = -18 - 470; h.offset_right = -18
+		else:
+			h.offset_left = 18; h.offset_right = 18 + 470
+		h.offset_top = 14; h.offset_bottom = 14 + 104
+		ui.add_child(h)
+		huds[quien] = h
+	# contador de chispas (arriba, en el centro)
+	var caja := HBoxContainer.new()
+	caja.anchor_left = 0.5; caja.anchor_right = 0.5
+	caja.offset_top = 22
+	caja.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	caja.alignment = BoxContainer.ALIGNMENT_CENTER
+	caja.add_theme_constant_override("separation", 6)
+	ui.add_child(caja)
+	chispas_icono = ChispaUI.new()
+	chispas_icono.custom_minimum_size = Vector2(40, 40)
+	chispas_icono.radio = 13.0
+	caja.add_child(chispas_icono)
+	chispas_lbl = Label.new()
+	chispas_lbl.add_theme_font_size_override("font_size", 28)
+	chispas_lbl.add_theme_color_override("font_color", Color("#ffe27a"))
+	chispas_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.0, 0.9))
+	chispas_lbl.add_theme_constant_override("outline_size", 8)
+	caja.add_child(chispas_lbl)
+	_cargar_progreso()
+
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	fila.anchor_left = 0.5; fila.anchor_right = 0.5; fila.anchor_top = 1; fila.anchor_bottom = 1
+	fila.offset_top = -132; fila.offset_bottom = -22
+	fila.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ui.add_child(fila)
+	for i in ATAQUES.size():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(118, 118)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_stylebox_override("normal", _carta(Color(0.1, 0.13, 0.19, 0.92), AZUL))
+		b.add_theme_stylebox_override("hover", _carta(Color(0.14, 0.2, 0.3, 0.95), ACCENT))
+		b.add_theme_stylebox_override("pressed", _carta(Color(0.2, 0.3, 0.42, 0.95), ACCENT))
+		b.add_theme_stylebox_override("disabled", _carta(Color(0.07, 0.08, 0.1, 0.85), Color(1, 1, 1, 0.1)))
+		b.pressed.connect(func(): _jugador_ataca(i))
+		fila.add_child(b)
+		cartas.append(b)
+		var g := Glifo.new()
+		g.tipo = ATAQUES[i].tipo
+		g.pips = ATAQUES[i].pips
+		g.tecla = str(i + 1)
+		g.set_anchors_preset(Control.PRESET_FULL_RECT)
+		b.add_child(g)
+		glifos.append(g)
+
+	# boton de ESCUDO (mantener = escudo; toque justo antes del golpe = esquiva perfecta)
+	boton_escudo = Button.new()
+	boton_escudo.focus_mode = Control.FOCUS_NONE
+	boton_escudo.anchor_left = 1; boton_escudo.anchor_right = 1; boton_escudo.anchor_top = 1; boton_escudo.anchor_bottom = 1
+	boton_escudo.offset_left = -40 - 150; boton_escudo.offset_right = -40
+	boton_escudo.offset_top = -40 - 150; boton_escudo.offset_bottom = -40
+	var redondo := func(fondo: Color, bc: Color) -> StyleBoxFlat:
+		var sb := _estilo(fondo, 75)
+		sb.border_color = bc
+		sb.set_border_width_all(3)
+		return sb
+	boton_escudo.add_theme_stylebox_override("normal", redondo.call(Color(0.08, 0.14, 0.22, 0.92), AZUL))
+	boton_escudo.add_theme_stylebox_override("hover", redondo.call(Color(0.1, 0.2, 0.3, 0.95), Color("#7fe8ff")))
+	boton_escudo.add_theme_stylebox_override("pressed", redondo.call(Color(0.15, 0.35, 0.5, 0.95), Color("#bff3ff")))
+	boton_escudo.button_down.connect(func():
+		_escudo_ui = true
+		_escudo_toque())
+	boton_escudo.button_up.connect(func(): _escudo_ui = false)
+	ui.add_child(boton_escudo)
+	glifo_escudo = Glifo.new()
+	glifo_escudo.tipo = "escudo"
+	glifo_escudo.tecla = "ESP"
+	glifo_escudo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	boton_escudo.add_child(glifo_escudo)
+
+	# resplandor de bordes: avisa de que llega un golpe y de la ventana de esquiva perfecta
+	borde = ColorRect.new()
+	borde.set_anchors_preset(Control.PRESET_FULL_RECT)
+	borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bsh := Shader.new()
+	bsh.code = """
+shader_type canvas_item;
+uniform float k = 0.0;
+uniform vec4 col : source_color = vec4(0.5, 0.9, 1.0, 1.0);
+void fragment() {
+	vec2 d = min(UV, 1.0 - UV);
+	float e = 1.0 - smoothstep(0.0, 0.09, min(d.x, d.y * 1.6));
+	COLOR = vec4(col.rgb, e * k);
+}
+"""
+	var bm := ShaderMaterial.new()
+	bm.shader = bsh
+	borde.material = bm
+	ui.add_child(borde)
+	ui.move_child(borde, 0)
+
+	cartel = Label.new()
+	cartel.anchor_left = 0.5; cartel.anchor_right = 0.5; cartel.anchor_top = 0.36; cartel.anchor_bottom = 0.36
+	cartel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cartel.add_theme_font_size_override("font_size", 78)
+	cartel.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	cartel.add_theme_constant_override("outline_size", 14)
+	ui.add_child(cartel)
+	subcartel = Label.new()
+	subcartel.anchor_left = 0.5; subcartel.anchor_right = 0.5; subcartel.anchor_top = 0.36; subcartel.anchor_bottom = 0.36
+	subcartel.offset_top = 100
+	subcartel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	subcartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subcartel.add_theme_font_size_override("font_size", 22)
+	subcartel.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	subcartel.add_theme_constant_override("outline_size", 8)
+	ui.add_child(subcartel)
+
+	ayuda = Label.new()
+	ayuda.text = "1-4 atacar   ·   Espacio o botón de escudo: mantener = escudo, tocar justo antes del golpe = esquiva perfecta   ·   V aviso de esquiva   ·   Esc salir al bestiario"
+	ayuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
+	ayuda.add_theme_font_size_override("font_size", 13)
+	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
+	ayuda.offset_top = -158
+	ayuda.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(ayuda)
+
+	# AVISO DE ESQUIVA opcional (tecla V): sin el, la esquiva perfecta se hace a ojo, mirando al rival
+	boton_aviso = Button.new()
+	boton_aviso.focus_mode = Control.FOCUS_NONE
+	boton_aviso.anchor_left = 0; boton_aviso.anchor_right = 0; boton_aviso.anchor_top = 1; boton_aviso.anchor_bottom = 1
+	boton_aviso.offset_left = 24; boton_aviso.offset_right = 24 + 230
+	boton_aviso.offset_top = -24 - 34; boton_aviso.offset_bottom = -24
+	boton_aviso.add_theme_font_size_override("font_size", 14)
+	boton_aviso.add_theme_stylebox_override("normal", _estilo(Color(0.06, 0.1, 0.16, 0.8), 10))
+	boton_aviso.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.16, 0.24, 0.9), 10))
+	boton_aviso.add_theme_stylebox_override("pressed", _estilo(Color(0.1, 0.16, 0.24, 0.9), 10))
+	boton_aviso.pressed.connect(func(): _poner_aviso(not aviso_esquiva))
+	ui.add_child(boton_aviso)
+	_poner_aviso(aviso_esquiva, false)
+
+
+func _carta(fondo: Color, borde: Color) -> StyleBoxFlat:
+	var sb := _estilo(fondo, 12)
+	sb.border_color = borde
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(10)
+	return sb
+
+
+func _actualizar_ui() -> void:
+	for quien in ["jugador", "rival"]:
+		var l = jugador if quien == "jugador" else rival
+		var h = huds[quien]
+		h.vida = l.vida
+		h.vida_max = l.vida_max
+		h.energia = l.energia
+		h.energia_max = l.energia_max
+	huds["jugador"].falta_energia = _falta_energia_t > 0.0
+	_falta_energia_t = maxf(0.0, _falta_energia_t - get_process_delta_time())
+	chispas_lbl.text = str(chispas_total)
+	for i in ATAQUES.size():
+		var a: Dictionary = ATAQUES[i]
+		var b: Button = cartas[i]
+		var g = glifos[i]
+		g.recarga = 0.0
+		g.energia_ok = jugador.energia >= a.coste
+		g.activo = estado == "lucha" and jugador.puede_atacar(a)
+		b.disabled = not g.activo
+	# aviso de esquiva perfecta: anillo que se cierra sobre el boton de escudo + bordes de pantalla
+	var falta: float = rival.tiempo_hasta_golpe() if estado == "lucha" else INF
+	var aviso := 0.0 if falta == INF else clampf(1.0 - falta / 1.2, 0.0, 1.0)
+	var ventana := falta != INF and falta >= 0.0 and falta <= ventana_perfecta
+	if not aviso_esquiva:                           # sin avisos: la ventana sigue ahi, pero no se ve
+		aviso = 0.0
+		ventana = false
+	glifo_escudo.aviso = aviso
+	glifo_escudo.en_ventana = ventana
+	glifo_escudo.pulsado = jugador.guardia
+	glifo_escudo.activo = jugador.energia > 5.0          # sin energia: el escudo se apaga (ni bloqueo ni esquiva)
+	var bm := borde.material as ShaderMaterial
+	if ventana:
+		bm.set_shader_parameter("col", Color(0.5, 0.92, 1.0))
+		bm.set_shader_parameter("k", 0.55 + 0.25 * sin(_reloj * 40.0))
+	else:
+		bm.set_shader_parameter("col", Color(1.0, 0.55, 0.3))
+		bm.set_shader_parameter("k", 0.28 * aviso * aviso)
+
+
+# ---------------------------------------------------------------- partida ----
+func _empezar() -> void:
+	for c in chispas_suelo:
+		if is_instance_valid(c):
+			c.queue_free()
+	chispas_suelo.clear()
+	if musica_victoria:
+		musica_victoria.stop()
+	if musica:
+		musica.volume_db = -1.0
+		if not musica.playing:
+			musica.play()
+	jugador.reiniciar()
+	rival.reiniciar()
+	if _vida_rival > 0.0:
+		rival.vida = _vida_rival
+	estado = "cuenta"
+	_cuenta = 3.6
+	_ia_t = 1.8
+	subcartel.text = ""
+	_usar_pila()
+
+
+func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
+	var t := Label3D.new()
+	t.text = texto
+	t.modulate = col
+	t.outline_modulate = Color(0, 0, 0, 0.85)
+	t.outline_size = 14
+	t.font_size = 96 if grande else 64
+	t.pixel_size = 0.0035
+	t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	t.no_depth_test = true
+	add_child(t)
+	t.global_position = l.global_position + Vector3(_rng.randf_range(-0.2, 0.2), 1.05, 0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(t, "global_position:y", t.global_position.y + 0.55, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(t, "modulate:a", 0.0, 0.45).set_delay(0.5)
+	tw.chain().tween_callback(t.queue_free)
+
+
+func _on_empieza_ataque(quien, atk: Dictionary) -> void:
+	if quien == jugador:
+		_ia_reacciona(atk)
+
+
+func _on_golpe(quien, atk: Dictionary) -> void:
+	if estado != "lucha":
+		return
+	var objetivo = rival if quien == jugador else jugador
+	var r: Array = objetivo.recibir(atk.dano * (_mult_dano if quien == jugador else 1.0))
+	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
+		# REGLA DE ORO (NOTAS_DISENO.md): el golpeado no se recupera antes de que el atacante
+		# termine su ataque y vuelva a su sitio.
+		objetivo.aturdir(maxf(quien.tiempo_hasta_libre() + 0.1, 0.6))
+	match r[0]:
+		"esquiva":
+			pass                                   # ya lo anuncia la esquiva perfecta
+		"bloqueo":
+			_texto_flotante(objetivo, "Bloqueo  -%d" % int(r[1]), Color("#7fc8ff"))
+			_temblor = 0.12
+		"rotura":
+			_texto_flotante(objetivo, "¡GUARDIA ROTA!  -%d" % int(r[1]), Color("#ff7a5a"), true)
+			_temblor = 0.4
+			if objetivo == jugador:
+				_falta_energia_t = 1.0
+		_:
+			var critico: bool = atk.dano >= 20.0
+			_texto_flotante(objetivo, "-%d" % int(r[1]), Color("#ffd24d") if critico else Color.WHITE, critico)
+			_temblor = 0.35 if critico else 0.2
+	if objetivo == rival and r[0] != "esquiva":
+		_soltar_chispas(1 if r[0] == "bloqueo" else 2 + int(float(r[1]) / 6.0))
+	if objetivo.muerto:
+		if objetivo == rival:
+			_soltar_chispas(30, 1.4)
+		_fin(quien)
+
+
+func _fin(ganador_l) -> void:
+	estado = "fin"
+	_fin_reloj = -1.0
+	Engine.time_scale = 1.0
+	# PRIMERO SE CAE el derrotado (se tambalea y se derrumba): la musica baja y nadie celebra todavia.
+	# Cuando ya esta en el suelo, una pausa y entonces el «You won!», la musica y la celebracion.
+	var perdedor = rival if ganador_l == jugador else jugador
+	var caida: float = perdedor.duracion("defeat") if perdedor.ap and perdedor.ap.has_animation("defeat") else 1.6
+	if musica:
+		create_tween().tween_property(musica, "volume_db", -16.0, 1.0)
+	get_tree().create_timer(caida + 0.9).timeout.connect(_celebrar.bind(ganador_l))
+
+
+func _celebrar(ganador_l) -> void:
+	if estado != "fin":
+		return
+	_fin_reloj = _reloj
+	if ganador_l == jugador and musica_victoria:
+		# GANAMOS: corta la musica de combate, el locutor grita "You won!" y entra la musica de victoria
+		var tw := create_tween()
+		tw.tween_property(musica, "volume_db", -40.0, 0.45)
+		tw.tween_callback(musica.stop)
+		if voz_ganaste:
+			voz_ganaste.play()
+		get_tree().create_timer(0.9).timeout.connect(func():
+			if estado == "fin":
+				musica_victoria.play())
+	elif musica:
+		create_tween().tween_property(musica, "volume_db", -10.0, 1.2)
+	ganador_l.celebrar()
+	_guardar_progreso()
+	var probar := OS.get_cmdline_user_args().has("--probar_evolucion")
+	if ganador_l == jugador and fase < 3 and (not _auto or probar):
+		get_tree().create_timer(7.5).timeout.connect(_algo_ocurre)
+	elif not _auto or OS.get_cmdline_user_args().has("--probar_base"):
+		get_tree().create_timer(10.0).timeout.connect(_volver_base)     # el juego sigue unos segundos y volvemos solos
+	if ganador_l == jugador:
+		cartel.text = "¡VICTORIA!"
+		cartel.add_theme_color_override("font_color", ACCENT)
+	else:
+		cartel.text = "DERROTA"
+		cartel.add_theme_color_override("font_color", ROJO)
+	cartel.scale = Vector2(0.6, 0.6)
+	cartel.pivot_offset = cartel.size * 0.5
+	create_tween().tween_property(cartel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	subcartel.text = "Volviendo al bestiario..."
+
+
+func _jugador_ataca(i: int) -> void:
+	if estado == "lucha" and not jugador.atacar(ATAQUES[i]) and jugador.energia < ATAQUES[i].coste:
+		_falta_energia_t = 0.5
+
+
+# --------------------------------------------------------------------- IA ----
+func _ia_reacciona(atk: Dictionary) -> void:
+	if rival.ocupado or rival.muerto:
+		return
+	var t_golpe: float = jugador.tiempo_golpe(atk.anim)
+	var dado := _rng.randf()
+	if dado < 0.2:
+		# esquiva perfecta justo antes de que llegue el golpe
+		get_tree().create_timer(max(0.05, t_golpe - _rng.randf_range(0.06, 0.22))).timeout.connect(func():
+			if estado == "lucha" and not rival.ocupado and rival.esquiva_perfecta():
+				_texto_flotante(rival, "Esquiva perfecta", Color("#bfe8ff")))
+	elif dado < 0.55 and rival.energia > 12.0:
+		get_tree().create_timer(max(0.05, t_golpe - 0.45)).timeout.connect(func():
+			_ia_guardia_hasta = _reloj + 0.7)
+
+
+func _ia(delta: float) -> void:
+	rival.poner_guardia(_reloj < _ia_guardia_hasta)
+	if rival.guardia:
+		return
+	_ia_t -= delta
+	if _ia_t > 0.0 or rival.ocupado:
+		return
+	_ia_t = _rng.randf_range(0.5, 1.3)
+	# el ataque mas fuerte que pueda pagar, con algo de azar
+	var opciones: Array = []
+	for a in ATAQUES:
+		if rival.puede_atacar(a):
+			opciones.append(a)
+	if opciones.is_empty():
+		return
+	var elegido: Dictionary = opciones[-1] if _rng.randf() < 0.6 else opciones[_rng.randi() % opciones.size()]
+	# a veces se guarda la energia para algo mas gordo
+	if elegido.tipo == "basico" and rival.energia < 60.0 and _rng.randf() < 0.35:
+		return
+	rival.atacar(elegido)
+
+
+# ------------------------------------------------------------------- bucle ----
+func _process(delta: float) -> void:
+	_reloj += delta
+	match estado:
+		"cuenta":
+			_cuenta -= delta
+			if _cuenta > 0.6:
+				cartel.text = str(ceili(_cuenta - 0.6))
+				cartel.add_theme_color_override("font_color", Color.WHITE)
+			elif _cuenta > 0.0:
+				cartel.text = "¡A LUCHAR!"
+				cartel.add_theme_color_override("font_color", ACCENT)
+			else:
+				cartel.text = ""
+				estado = "lucha"
+		"lucha":
+			var quiere := Input.is_key_pressed(KEY_SPACE) or _escudo_ui or _reloj < _auto_guardia_hasta
+			if quiere:
+				_escudo_hasta = _reloj + ESCUDO_RETARDO
+			# al soltar, el escudo aguanta un momento mas (sigue cubriendo y gastando energia)
+			jugador.poner_guardia(quiere or (jugador.guardia and _reloj < _escudo_hasta))
+			if jugador.guardia:
+				# con el escudo subido (y un rato despues de bajarlo) no hay esquiva perfecta:
+				# asi no compensa ir aporreando el escudo para forzarla
+				_sin_esquiva_hasta = _reloj + BLOQUEO_ESQUIVA
+			_ia(delta)
+			if _auto:
+				var falta: float = rival.tiempo_hasta_golpe()
+				if falta == INF:
+					_auto_reacciono = false
+				elif not _auto_reacciono and falta < 0.5:
+					_auto_reacciono = true
+					if _rng.randf() < 0.5:
+						var espera := maxf(0.0, falta - _rng.randf_range(0.08, 0.2))
+						get_tree().create_timer(espera).timeout.connect(func():
+							if jugador.esquiva_perfecta():
+								_esquiva_perfecta_fx())
+					else:
+						_auto_guardia_hasta = _reloj + falta + 0.4
+				_auto_t -= delta
+				if _auto_t <= 0.0:
+					_auto_t = _rng.randf_range(0.6, 1.6)
+					var ops: Array = []
+					for i in ATAQUES.size():
+						if jugador.puede_atacar(ATAQUES[i]):
+							ops.append(i)
+					if _solo >= 0:
+						ops = [_solo] if jugador.puede_atacar(ATAQUES[_solo]) else []
+					if not ops.is_empty():
+						_jugador_ataca(ops[-1] if _rng.randf() < 0.5 else ops[_rng.randi() % ops.size()])
+	_camara_lenta()
+	_recoger_bajo_raton()
+	if _auto:
+		for c in chispas_suelo.duplicate():
+			if is_instance_valid(c) and c.en_suelo and c._t > 1.5:
+				_recoger(c)
+				break
+	if _auto and estado == "fin" and _fin_reloj >= 0.0 and _reloj - _fin_reloj > 8.5:
+		_fin_reloj = -1.0
+		_empezar()                 # revancha automatica (despues de que el perdedor quede en ragdoll)
+		cartel.text = ""
+	# temblor de camara
+	_temblor = max(0.0, _temblor - delta)
+	var k := _temblor * 0.12
+	cam.transform = _cam_base
+	if k > 0.0:
+		cam.position += Vector3(_rng.randf_range(-k, k), _rng.randf_range(-k, k), 0)
+	_actualizar_ui()
+	if not _capturas.is_empty() and _reloj >= _capturas[0]:
+		var dir := base_dir.path_join("capturas")
+		DirAccess.make_dir_recursive_absolute(dir)
+		get_viewport().get_texture().get_image().save_png(dir.path_join("combate_%05.1f.png" % _capturas[0]))
+		_capturas.pop_front()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	if k.keycode == KEY_ESCAPE:
+		_volver_base()
+		return
+	if k.keycode == KEY_V:
+		_poner_aviso(not aviso_esquiva)
+		return
+	if estado != "lucha":
+		return
+	for i in ATAQUES.size():
+		if k.keycode == ATAQUES[i].tecla:
+			_jugador_ataca(i)
+			return
+	if k.keycode == KEY_SPACE:
+		_escudo_toque()
+
+
+## Toque de escudo (tecla o boton): en la ventana justa es esquiva perfecta; si no, se levanta el escudo
+func _escudo_toque() -> void:
+	if estado != "lucha":
+		return
+	var falta: float = rival.tiempo_hasta_golpe()
+	if _reloj < _sin_esquiva_hasta:
+		return                                  # venia de usar el escudo (o de fallar): solo se cubre
+	if falta < 0.0 or falta > ventana_perfecta:
+		_sin_esquiva_hasta = _reloj + BLOQUEO_ESQUIVA   # toque fuera de tiempo: penaliza el spam
+	if falta >= 0.0 and falta <= ventana_perfecta:
+		if jugador.esquiva_perfecta():
+			_esquiva_perfecta_fx()
+		elif jugador.energia < jugador.COSTE_ESQUIVA:
+			_falta_energia_t = 0.6
+			_texto_flotante(jugador, "Sin energía", Color("#ff9a7a"))
+	elif jugador.energia <= 5.0:
+		_falta_energia_t = 0.6
+		_texto_flotante(jugador, "Sin energía para el escudo", Color("#ff9a7a"))
+
+
+func _esquiva_perfecta_fx() -> void:
+	# aviso centrado en pantalla (crece y se desvanece)
+	var l := Label.new()
+	l.text = "ESQUIVA PERFECTA"
+	l.add_theme_font_size_override("font_size", 54)
+	l.add_theme_color_override("font_color", Color("#9ff0ff"))
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.1, 0.2, 0.9))
+	l.add_theme_constant_override("outline_size", 12)
+	l.anchor_left = 0.5; l.anchor_right = 0.5; l.anchor_top = 0.24; l.anchor_bottom = 0.24
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.pivot_offset = Vector2(260, 35)
+	ui.add_child(l)
+	l.scale = Vector2(0.6, 0.6)
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.45)
+	tw.tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(l.queue_free)
+
+
+func _mp3(nombre: String, bucle: bool, db: float) -> AudioStreamPlayer:
+	var path := base_dir.path_join("musica/" + nombre)
+	if not FileAccess.file_exists(path):
+		return null
+	var st := AudioStreamMP3.new()
+	st.data = FileAccess.get_file_as_bytes(path)
+	st.loop = bucle
+	var pl := AudioStreamPlayer.new()
+	pl.stream = st
+	pl.volume_db = db
+	add_child(pl)
+	return pl
+
+
+func _musica() -> void:
+	musica_victoria = _mp3("victoria.mp3", false, -1.0)
+	voz_ganaste = _mp3("you_won.mp3", false, 2.0)
+	var path := base_dir.path_join("musica/combate.mp3")
+	if not FileAccess.file_exists(path):
+		return
+	var st := AudioStreamMP3.new()
+	st.data = FileAccess.get_file_as_bytes(path)
+	st.loop = true
+	musica = AudioStreamPlayer.new()
+	musica.stream = st
+	musica.volume_db = -1.0
+	add_child(musica)
+	musica.play()
+
+
+## Sin camara lenta (decision de diseno): el tiempo siempre va a velocidad normal.
+func _camara_lenta() -> void:
+	Engine.time_scale = 1.0
+
+
+# ---------------------------------------------------------------- chispas ----
+## El rival suelta CHISPAS 3D: salen disparadas de su cuerpo, rebotan y se quedan flotando en la arena
+## hasta que el jugador las recoge haciendo clic (durante o despues del combate).
+## 'valor' es el total; se reparte en cristales (los grandes valen mas).
+func _soltar_chispas(valor: int, fuerza := 1.0) -> void:
+	var desde: Vector3 = rival.global_position + Vector3(0, 0.55, 0)
+	var resto := valor
+	while resto > 0:
+		var v := 1
+		if resto >= 6 and randf() < 0.5:
+			v = 3
+		elif resto >= 3 and randf() < 0.5:
+			v = 2
+		v = mini(v, resto)
+		resto -= v
+		var c = Chispa3D.new()
+		c.valor = v
+		add_child(c)
+		c.lanzar(desde, fuerza)
+		chispas_suelo.append(c)
+	jugador._sfx("chispazo_suave", -14.0)
+
+
+## Chispa 3D bajo el raton (la mas cercana en pantalla, con margen generoso para que sea facil)
+func _chispa_en(pos_pantalla: Vector2):
+	var mejor = null
+	var dmin := 46.0
+	for c in chispas_suelo:
+		if not is_instance_valid(c) or c.recogida:
+			continue
+		if cam.is_position_behind(c.global_position):
+			continue
+		var d := cam.unproject_position(c.global_position).distance_to(pos_pantalla)
+		if d < dmin:
+			dmin = d
+			mejor = c
+	return mejor
+
+
+func _recoger(c) -> void:
+	var origen := cam.unproject_position(c.global_position)
+	var v: int = c.recoger()
+	chispas_suelo.erase(c)
+	if v > 0:
+		jugador._sfx("chispa_idle", -10.0)
+		_volar_al_contador(origen, v)
+
+
+## Una chispita de interfaz vuela del punto de la pantalla al contador y suma 'valor'
+func _volar_al_contador(origen: Vector2, valor: int) -> void:
+	var destino := chispas_icono.global_position + chispas_icono.size * 0.5
+	var c = ChispaUI.new()
+	c.size = Vector2(34, 34)
+	c.radio = 9.0 + 2.0 * valor
+	c.position = origen - c.size * 0.5
+	ui.add_child(c)
+	var tw := create_tween()
+	tw.tween_property(c, "position", origen - c.size * 0.5 + Vector2(0, -40), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "position", destino - c.size * 0.5, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		chispas_total += valor
+		chispas_icono.scale = Vector2(1.35, 1.35)
+		create_tween().tween_property(chispas_icono, "scale", Vector2.ONE, 0.15)
+		_guardar_progreso()
+		c.queue_free())
+
+
+## Las chispas se recogen solo con pasar el raton por encima (tambien si la chispa pasa bajo el raton quieto)
+func _recoger_bajo_raton() -> void:
+	var c = _chispa_en(get_viewport().get_mouse_position())
+	while c:
+		_recoger(c)
+		c = _chispa_en(get_viewport().get_mouse_position())
+
+
+func _cargar_progreso() -> void:
+	if FileAccess.file_exists(PROGRESO):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+		if d is Dictionary:
+			_progreso = d
+			chispas_total = int(d.get("chispas", 0))
+			evolucionado = bool(d.get("evolucionado", false))
+			fase = int(d.get("fase", 2 if evolucionado else 1))
+
+
+func _guardar_progreso() -> void:
+	_progreso["chispas"] = chispas_total                 # conserva el resto (p. ej. "evolucionado")
+	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(_progreso))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		_guardar_progreso()
+
+
+## Tras ganar el primer combate: aviso misterioso, fundido y escena de evolucion
+func _algo_ocurre() -> void:
+	if estado != "fin":
+		return
+	estado = "evolucion"
+	cartel.text = "Algo está ocurriendo..."
+	cartel.add_theme_color_override("font_color", Color("#9ff0ff"))
+	cartel.add_theme_font_size_override("font_size", 56)
+	subcartel.text = ""
+	var negro := ColorRect.new()
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	negro.color = Color(0, 0, 0, 0)
+	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(negro)
+	ui.move_child(negro, ui.get_child_count() - 2)          # por debajo del cartel
+	var tw := create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(negro, "color:a", 1.0, 1.4)
+	if musica_victoria:
+		tw.parallel().tween_property(musica_victoria, "volume_db", -40.0, 1.4)
+	tw.tween_callback(func(): get_tree().change_scene_to_file("res://evolucion.tscn"))
+
+
+## Vuelta a la base (el bestiario) con fundido a negro
+func _volver_base() -> void:
+	if estado == "evolucion" or estado == "saliendo":
+		return
+	estado = "saliendo"
+	_guardar_progreso()
+	var negro := ColorRect.new()
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	negro.color = Color(0, 0, 0, 0)
+	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(negro)
+	var tw := create_tween()
+	tw.tween_property(negro, "color:a", 1.0, 1.2)
+	if musica:
+		tw.parallel().tween_property(musica, "volume_db", -40.0, 1.2)
+	if musica_victoria:
+		tw.parallel().tween_property(musica_victoria, "volume_db", -40.0, 1.2)
+	tw.tween_callback(func(): get_tree().change_scene_to_file("res://bestiario.tscn"))
+
+
+# ------------------------------------------------------- aviso de esquiva ----
+func _leer_ajustes() -> void:
+	if FileAccess.file_exists(AJUSTES):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(AJUSTES))
+		if d is Dictionary:
+			aviso_esquiva = bool(d.get("aviso_esquiva", false))   # por defecto, SIN ayuda
+
+
+## Enciende/apaga los avisos visuales de esquiva perfecta (y lo recuerda para la proxima vez)
+func _poner_aviso(si: bool, guardar := true) -> void:
+	aviso_esquiva = si
+	if boton_aviso:
+		boton_aviso.text = "Aviso de esquiva: " + ("SÍ" if si else "NO") + "   (V)"
+		boton_aviso.add_theme_color_override("font_color", Color("#7fe8ff") if si else Color(1, 1, 1, 0.55))
+	if guardar:
+		var d := {}
+		if FileAccess.file_exists(AJUSTES):
+			var p = JSON.parse_string(FileAccess.get_file_as_string(AJUSTES))
+			if p is Dictionary:
+				d = p
+		d["aviso_esquiva"] = si
+		var f := FileAccess.open(AJUSTES, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(d))
+
+
+# ----------------------------------------------------------- mejoras tienda ----
+## Mejoras compradas en la tienda (user://progreso.json "mejoras"): solo para TU Lightdrog
+func _aplicar_mejoras() -> void:
+	var m: Dictionary = _progreso.get("mejoras", {})
+	jugador.vida_max = 100.0 + 12.0 * int(m.get("vida", 0))
+	jugador.vida = jugador.vida_max
+	jugador.regen = jugador.REGEN_BASE * (1.0 + 0.15 * int(m.get("energia", 0)))
+	_mult_dano = 1.0 + 0.10 * int(m.get("dano", 0))
+	ventana_perfecta = 0.3 + 0.05 * int(m.get("reflejos", 0))
+
+
+## Pila de reserva (consumible): durante ESTE duelo la energia se recarga un 50 % mas rapido
+## (cada duelo ya empieza con la energia llena; la pila ayuda a aguantar el ritmo)
+func _usar_pila() -> void:
+	var m: Dictionary = _progreso.get("mejoras", {})
+	jugador.regen = jugador.REGEN_BASE * (1.0 + 0.15 * int(m.get("energia", 0)))
+	var c: Dictionary = _progreso.get("consumibles", {})
+	if int(c.get("pila", 0)) <= 0:
+		return
+	c["pila"] = int(c["pila"]) - 1
+	_progreso["consumibles"] = c
+	jugador.regen *= 1.5
+	_guardar_progreso()
+	subcartel.text = "Pila de reserva: ¡recarga de energía +50 % en este duelo!"
+	get_tree().create_timer(2.5).timeout.connect(func():
+		if subcartel.text.begins_with("Pila"):
+			subcartel.text = "")

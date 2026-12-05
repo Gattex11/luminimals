@@ -1,0 +1,132 @@
+# ⚡ Lightdrog — Cazadores de criaturas eléctricas
+
+Un juego **original** de caza y combate de criaturas eléctricas, hecho con **Godot 4** y un *pipeline* de **Blender** escrito en Python. Inspirado en los juegos de "cazar criaturas invisibles" de la época de la PSP, pero con criaturas, historia, música y mecánicas propias.
+
+> 🇬🇧 *An original creature-hunting & battling game made with Godot 4 and a Python-driven Blender pipeline. Inspired by the "hunt invisible creatures" handheld games of the PSP era, with its own creatures, story and mechanics. The project is in Spanish for now — issues and PRs in English are welcome too!*
+
+Es mi **primer proyecto abierto**: si te apetece hacer un fork, proponer ideas, arreglar algo o añadir tu propia criatura, **¡bienvenidísimo!** 🙌
+
+![Combate: el Lightdrog Max cae encima del rival con el Salto relámpago](docs/capturas/combate_salto_relampago.jpg)
+
+---
+
+## 🐉 La criatura: Lightdrog
+
+Un dragón-perro eléctrico con **tres fases de evolución**:
+
+| Fase | Nombre | Cómo es |
+|---|---|---|
+| 1 | **Lightdrog Pup** | Cachorro juguetón y algo asustadizo: a veces sus propias descargas le pillan por sorpresa. |
+| 2 | **Lightdrog Colt** | Fiero y arrogante: invoca el rayo sobre sí mismo y se ríe de sus rivales. |
+| 3 | **Lightdrog Max** | Una bestia colosal con una maza de pinchos en la cola y un aura de tormenta. |
+
+Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escudo, esquiva, victoria, derrota, *idle action*…), sonidos propios, venas que brillan con energía que fluye y escamas con relieve.
+
+![Bestiario con la ficha de combate](docs/capturas/bestiario_ficha.jpg)
+
+---
+
+## 🎮 Qué se puede hacer ya
+
+- **Menú de inicio** → *Iniciar juego*: una científica, la **Dra. Irene Solé**, te explica en vídeo cómo cazar criaturas eléctricas.
+- **La caza del primer Lightdrog** (en primera persona, a través del *visor*):
+  1. **Rastreo**: es invisible; sigue la señal y los pitidos y mantén el clic para escanearlo.
+  2. **Debilitar**: dale descargas cuando brille en cian (¡CLIC AHORA!) y cúbrete cuando ataque.
+  3. **Captura**: mantén el visor sobre él mientras forcejea.
+  La primera caza tiene un **tutorial obligatorio** fase a fase.
+- **Duelos** con 4 ataques por glifos, **escudo** y **esquiva perfecta** (con o sin aviso visual).
+  - La **energía es un recurso precioso**: empiezas al máximo, se recarga despacio, y sin energía no puedes ni bloquear ni esquivar (la guardia se rompe).
+  - *Regla de oro*: el golpeado no se recupera antes de que el atacante termine su ataque.
+  - Al final: el derrotado se tambalea, cae (ragdoll), y solo entonces se celebra.
+- **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
+- **Tienda**: mejoras permanentes (vida, recarga de energía, daño, reflejos) y consumibles.
+- **Evolución**: al ganar con el Pup "algo está ocurriendo…" y evoluciona en un prado al atardecer (Pup → Colt → Max).
+- **Bestiario**: tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras).
+- **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
+
+| Caza: rastreo | Caza: debilitar | Tienda |
+|---|---|---|
+| ![](docs/capturas/caza_rastreo.jpg) | ![](docs/capturas/caza_debilitar.jpg) | ![](docs/capturas/tienda.jpg) |
+
+### Ataques (tabla en [`scripts/datos_combate.gd`](scripts/datos_combate.gd))
+
+| Tecla | Ataque | Energía | Daño | Idea |
+|---|---|---|---|---|
+| 1 | Pisotón | 12 | 8 | Básico y barato |
+| 2 | Latido eléctrico | 28 | 20 | Lento y telegrafiado: el que más rinde |
+| 3 | Salto relámpago | 22 | 12 | Casi sin preparación: la velocidad se paga |
+| 4 | Sobrecarga | 55 | 34 | Devastador, pero te deja seco |
+
+Todas las decisiones de diseño (y por qué) están en [`NOTAS_DISENO.md`](NOTAS_DISENO.md).
+
+---
+
+## ▶️ Cómo jugar
+
+1. Instala **[Godot 4.7](https://godotengine.org/)** (versión estándar, no hace falta .NET).
+2. Clona el repositorio y abre la carpeta con Godot (*Import* → `project.godot`).
+3. Pulsa **▶ Play**: arranca el menú de inicio.
+
+**Controles**: ratón para todo · `1`-`4` ataques · `Espacio` escudo (tócalo justo antes del golpe para la esquiva perfecta) · `V` activa/desactiva el aviso de esquiva · `Esc` volver.
+
+> ℹ️ La **música, la voz "You won!" y el vídeo de la intro** se generaron con servicios de IA de terceros y **no están en el repositorio** (estamos revisando su licencia). El juego funciona sin ellos: la intro se salta y esas pistas no suenan. Si quieres, pon tus propias pistas en `musica/` con los mismos nombres (ver `.gitignore`).
+
+---
+
+## 🛠️ Cómo está hecho
+
+```
+visor_godot/
+├── scripts/              # todo el juego en GDScript
+│   ├── menu.gd  intro.gd  caza.gd  combate.gd  luchador.gd  evolucion.gd
+│   ├── bestiario.gd  tienda.gd  datos_combate.gd  rayos.gd  ragdoll.gd …
+├── criaturas/propias/    # nuestras criaturas: .glb + .rayos.json (efectos) + .sonidos/ (wav + eventos)
+├── retratos/  sfx/  musica/  intro/
+├── herramientas/
+│   ├── blender/          # pipeline de modelado/rig/animación en Python para Blender 5
+│   └── sonido/           # síntesis de voces y efectos (fuente-filtro) + preparación de sonidos CC0
+└── NOTAS_DISENO.md       # reglas de diseño del juego
+```
+
+**Pipeline de una criatura** (scripts en `herramientas/blender/`):
+
+1. **Modelo base** generado con IA (Tripo) → se prepara (escala, orientación).
+2. **Simetría** de la malla (`malla_simetrica.py`), enderezado de cola (`cola_geodesica.py`), arreglo de dientes, cuernos y labios con distancias geodésicas.
+3. **Rig** de cuadrúpedo + pesos (`*_rig.py`, `*_pesos_*.py`), cejas expresivas.
+4. **Animaciones procedurales** (`anim_v2.py`): IK de patas, rebotes, anticipación… y `anim_aplicar.py` exporta el `.glb`.
+5. **Textura**: escamas con relieve horneadas a mapa de normales (`escamas_relieve.py`), venas de energía (`venas_rayo.py`).
+6. **Efectos** (`*.rayos.json`): rayos, aura, anillos, estallidos sincronizados con cada animación.
+7. **Sonidos** sintetizados desde cero (`herramientas/sonido/voz.py`) + clips CC0.
+
+Uso típico: `blender --background archivo.blend --python herramientas/blender/script.py -- argumentos` (cada script explica sus argumentos en la cabecera).
+
+---
+
+## 🧭 Hacia dónde vamos
+
+- [ ] **Rivales variados** y una IA con personalidad (agresivo, defensivo, contraataque).
+- [ ] **Nuevas líneas evolutivas** de otros tipos (fuego, agua, tierra…) y **ventajas de tipo**.
+- [ ] Más zonas de caza y criaturas que aparecen según la hora o el lugar.
+- [ ] **Captura con la cámara real** (realidad aumentada) como en los juegos que nos inspiran.
+- [ ] Combates entre jugadores.
+- [ ] Música y voces propias con licencia abierta.
+- [ ] Traducción al inglés y *builds* para Windows/Linux/Android.
+
+¿Tienes otra idea? ¡Abre un *issue*!
+
+---
+
+## 🤝 Contribuir
+
+Toda ayuda es bienvenida: código, criaturas, animaciones, sonidos, música, ideas, traducciones o simplemente jugar y contar qué te parece. Lee [`CONTRIBUTING.md`](CONTRIBUTING.md) para empezar.
+
+---
+
+## 📜 Licencia y créditos
+
+- **Código** (GDScript y Python): [MIT](LICENSE).
+- **Criaturas, texturas, retratos y sonidos propios**: [CC BY 4.0](LICENSE-ASSETS.md) — úsalos citando el proyecto.
+- Sonidos de partida: clips **CC0** de [Freesound](https://freesound.org/) (transformados).
+- Hecho con [Godot Engine](https://godotengine.org/) y [Blender](https://www.blender.org/); modelos base generados con IA y reelaborados a mano y por script.
+
+*Proyecto de fans sin ánimo de lucro, sin relación con ninguna empresa ni marca comercial. No incluye ni distribuye contenido de ningún juego comercial.*

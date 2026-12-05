@@ -1,0 +1,17 @@
+CRIATURAS PROPIAS
+=================
+
+Suelta aquí tus propios modelos en formato .glb (o .gltf) y pulsa "Recargar" en el visor.
+Aparecerán en la lista con la etiqueta "Propia".
+
+Recomendaciones para que se vean bien:
+  - Exporta desde Blender con File > Export > glTF 2.0 (.glb), con "+Y Up" activado.
+  - Si tiene esqueleto y animaciones (Actions), marca "Animation" > modo "Actions":
+    cada Action aparecerá como una animación en el panel derecho.
+  - Una animación llamada "idle" se reproduce automáticamente al seleccionar la criatura.
+  - Sonidos (opcional): crea una carpeta "<nombre>.sonidos" al lado del .glb con
+    tus .wav/.ogg y un "eventos.json" que diga cuándo suena cada uno, p. ej.:
+        { "attack": [[0.40, "golpe"], [1.20, "rugido"]], "idle": [[0.0, "respira"]] }
+    (tiempos en segundos; el nombre es el del archivo sin extensión).
+  - El nombre del archivo es el nombre que se muestra. Si termina en número
+    (p. ej. "mibicho1.glb", "mibicho2.glb") se muestra como fases: "Mibicho · Fase 1".
