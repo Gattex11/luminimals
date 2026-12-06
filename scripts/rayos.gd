@@ -337,8 +337,8 @@ func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
 				sm.set_shader_parameter("plastico", float(data.get("_material", {}).get("plastico", 0.0)))
 				m.set_surface_override_material(s, sm)
 				tintes.append(sm)
-	if skeleton == null:
-		return
+	if skeleton == null or not bool(data.get("_electrico", true)):
+		return                     # criaturas que no son electricas ("_electrico": false): sin rayos ni chispas
 	_skel = skeleton
 	var att := BoneAttachment3D.new()
 	skeleton.add_child(att)

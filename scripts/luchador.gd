@@ -179,7 +179,9 @@ func tiempo_golpe(n: String) -> float:
 	if _golpes_cache.has(n):
 		return _golpes_cache[n]
 	var t := -1.0
-	for ev in _sfx_events.get(n, []):
+	if rayos and rayos.data.get("_golpes", {}).has(n):     # instante fijado en su .rayos.json (criaturas sin rayos)
+		t = float(rayos.data["_golpes"][n])
+	for ev in ([] if t >= 0.0 else _sfx_events.get(n, [])):
 		if String(ev[1]).begins_with("mordisco"):
 			t = float(ev[0])
 			break
