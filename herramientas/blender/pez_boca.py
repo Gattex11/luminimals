@@ -51,8 +51,17 @@ ys_m, zs_m = ys_m[ok], zs_m[ok]
 y0, y1 = ys_m.min() + 0.03, Y_FIN + 0.09                # de cerca de la punta a la garganta
 zb = lambda y: float(np.interp(y, ys_m, zs_m))
 
-# rodajas: semiancho y grosores por dentro de la piel
-SEG, PASO = 24, 0.01
+# FUNDA: por rodajas del pico, rayos desde el EJE de la boca (x=0, z de la linea de la boca) hacia fuera en
+# abanico; cada vertice de la funda va justo por dentro de la primera piel que encuentra (paladar, encias,
+# paredes de las mejillas). Asi tapa TODO lo claro de dentro. Donde el rayo se escapa (la rendija entre
+# los labios) se interpola de los vecinos: ahi la funda cierra el lado de la boca y, al abrirla, se estira
+# como una membrana entre el labio de arriba y el de abajo.
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+_pp = [tuple(p_.vertices) for p_ in me.polygons if all(piel[v] for v in p_.vertices)]
+bvh_piel = BVHTree.FromPolygons([tuple(v) for v in V], _pp)
+SEG, PASO, HOLGURA, HUNDE = 32, 0.01, 0.003, 0.8
+angs = [2 * math.pi * k / SEG for k in range(SEG)]
 rodajas = []
 for y in np.arange(y0, y1 + 1e-6, PASO):
     z0 = zb(y)
@@ -60,35 +69,37 @@ for y in np.arange(y0, y1 + 1e-6, PASO):
     cerca = s[np.abs(s[:, 2] - z0) < 0.04]
     if len(cerca) < 4:
         continue
-    hw = np.abs(cerca[:, 0]).max()                       # semiancho de la cabeza a la altura de la boca
-    eje = s[np.abs(s[:, 0]) < 0.015]
-    arriba = eje[eje[:, 2] > z0]; abajo = eje[eje[:, 2] < z0]
-    if len(arriba) == 0 or len(abajo) == 0:
+    hw = np.abs(cerca[:, 0]).max()
+    o = Vector((0, y, z0))
+    r = np.full(SEG, np.nan)
+    for k, t in enumerate(angs):
+        d = Vector((math.cos(t), 0, math.sin(t)))
+        hit = bvh_piel.ray_cast(o, d, 1.2 * hw + 0.05)[0]
+        if hit is not None:
+            r[k] = max((hit - o).length - HOLGURA, 0.002)
+    if np.isnan(r).all():
         continue
-    tu = max(arriba[:, 2].max() - z0, 0.01)               # grosor del pico de arriba (hasta su lomo)
-    tl = max(z0 - abajo[:, 2].min(), 0.01)                # grosor de la mandibula (hasta su panza)
-    rodajas.append((y, z0, 0.42 * hw, 0.25 * tu, 0.12 * tl))
-# extremos que se cierran (punta y garganta)
+    # huecos (rayos que salen entre los labios): interpolar en circulo
+    idx = np.arange(SEG); okr = ~np.isnan(r)
+    r = np.interp(idx, np.concatenate([idx[okr] - SEG, idx[okr], idx[okr] + SEG]), np.tile(r[okr], 3))
+    r[~okr] *= HUNDE                      # el lado (membrana) va metido hacia dentro, nunca a ras del labio
+    rodajas.append([y, z0, r])
+# suavizar entre rodajas vecinas (mediana de 3) y por angulo (media de 3)
+R = np.array([rr[2] for rr in rodajas])
+R = np.array([np.median(R[max(0, i - 1):i + 2], axis=0) for i in range(len(R))])
+R = (np.roll(R, 1, 1) + R + np.roll(R, -1, 1)) / 3
 n = len(rodajas)
-fade = [min(1.0, (k + 0.5) / 3, (n - k - 0.5) / 3) for k in range(n)]
+fade = [min(1.0, (n - k - 0.5) / 2) for k in range(n)]      # solo se cierra en la garganta
 print('[boca] rodajas %d  y %.2f .. %.2f' % (n, rodajas[0][0], rodajas[-1][0]))
-
 nb = bmesh.new()
 anillos = []
-for (y, z0, a, hu, hl), f in zip(rodajas, fade):
+for (y, z0, _), rr, f in zip(rodajas, R, fade):
     f = math.sqrt(f)
-    ring = []
-    for k in range(SEG):
-        t = 2 * math.pi * k / SEG
-        c, s_ = math.cos(t), math.sin(t)
-        z = z0 + (hu if s_ > 0 else hl) * s_ * f
-        ring.append(nb.verts.new((a * c * f, y, z)))
-    anillos.append(ring)
+    anillos.append([nb.verts.new((rr[k] * f * math.cos(t), y, z0 + rr[k] * f * math.sin(t))) for k, t in enumerate(angs)])
 for r0, r1 in zip(anillos, anillos[1:]):
     for k in range(SEG):
         nb.faces.new((r0[k], r0[(k + 1) % SEG], r1[(k + 1) % SEG], r1[k]))
-nb.faces.new(anillos[0][::-1])
-nb.faces.new(anillos[-1])
+nb.faces.new(anillos[-1])          # por DELANTE va abierta: es la abertura de la boca
 bmesh.ops.recalc_face_normals(nb, faces=nb.faces[:])
 cav = bpy.data.meshes.new('boca_interior')
 nb.to_mesh(cav); nb.free()
@@ -240,6 +251,28 @@ for p_ in caras_mand:
         p_.material_index = mi
         n_s += 1
 print('[boca] suelo de la mandibula oscurecido:', n_s)
+# LO QUE SE VE DESDE DENTRO DE LA BOCA: rayos densos desde el eje (en abanico y algo inclinados hacia
+# delante y atras); la primera cara de piel que tocan es pared de dentro -> oscura. Los rayos que salen por
+# la rendija de los labios no tocan nada (y no pueden tocar la piel de fuera).
+_vis = 0
+_oculta_c = {}     # (y que no se vea de lado: un rayo que sale por la rendija no pinta la mejilla)
+_caras_piel = [p_.index for p_ in me.polygons if all(piel[v] for v in p_.vertices)]
+for y in np.arange(ys_m.min(), Y_FIN + 0.06, 0.004):
+    z0 = zb(y)
+    o = Vector((0, y, z0))
+    for k in range(72):
+        t = 2 * math.pi * k / 72
+        for dy in (0.0, 0.35, -0.35):
+            d = Vector((math.cos(t), dy, math.sin(t))).normalized()
+            hit = bvh_piel.ray_cast(o, d, 0.3)
+            if hit[0] is None:
+                continue
+            p_ = me.polygons[_caras_piel[hit[2]]]
+            if p_.material_index != mi and _oculta_c.setdefault(p_.index, oculta(p_.center)):
+                p_.material_index = mi
+                _vis += 1
+n_in += _vis
+print('[boca] vistas desde dentro:', _vis)
 print('[boca] caras interiores oscurecidas:', n_in)
 # unir al pez (se conservan grupos y materiales)
 for o in bpy.context.selected_objects:
