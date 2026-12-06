@@ -14,8 +14,8 @@ Ningun parche por encima lo arregla. Aqui se tira esa cabeza y se hace otra:
   5. UV nuevos + HORNEADO de la textura original; donde la piel vieja estaba rota (comisura) el color se rellena
      suave desde la piel buena. Pesos del original + cabeza/mandibula segun la boca nueva. Se cose al cuerpo en YC.
 En reposo la boca queda CERRADA (arm['boca_cerrada_grados']): las animaciones la abren desde ahi.
-Sustituye a pez_boca.py + pez_cerrar_boca.py en el Colt. Va DESPUES de pez_rig.py.
-Uso: blender --background colt_pez_rig.blend --python pez_cabeza_limpia.py -- <salida.blend>
+Sustituye a pez_boca.py + pez_cerrar_boca.py. Va DESPUES de pez_rig.py. Cada fase tiene su PERFIL (medidas).
+Uso: blender --background colt_pez_rig.blend --python pez_cabeza_limpia.py -- <salida.blend> [colt|pup]
 """
 import bpy, bmesh, sys, math, time
 import numpy as np, openvdb as vdb
@@ -23,25 +23,64 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
-OUT = sys.argv[sys.argv.index('--') + 1]
-# ---- parametros del Colt (medidos en el modelo)
-GRADOS = 26.0              # cierre de la mandibula en reposo (asi los labios se tocan de punta a comisura)
-R, H = 0.012, 0.003        # radio de cierre de huecos y tamano de la rejilla
-CY, CZ, CX, RAD, IT = -0.66, 0.968, 0.075, 0.04, 300      # surco de la comisura que se alisa
-Y_COM = -0.655             # comisura (fin de la raja)
-HONDO = 0.05               # lo que la garganta se mete por detras de la comisura (en el centro)
+_a = sys.argv[sys.argv.index('--') + 1:]
+OUT = _a[0]
+PERFIL = _a[1] if len(_a) > 1 else 'colt'
+H = 0.003                  # tamano de la rejilla
 DIEZMA = 0.35              # densidad de la cabeza nueva
-YC = -0.47                 # corte entre cabeza nueva y cuerpo viejo (seccion de un solo lazo)
 RES = 2048                 # textura horneada
-# linea de los labios en reposo (punto medio entre labio de arriba y de abajo, medidos en los vertices originales)
-LABIOS = np.array([(-0.89, 1.0), (-0.86, .999), (-0.84, .9955), (-0.82, .9925), (-0.79, .9895), (-0.77, .987),
-                   (-0.745, .983), (-0.72, .981), (-0.70, .9775), (-0.68, .971), (-0.66, .966)])
+# ---- parametros de cada fase (medidos en el modelo, con la mandibula cerrada GRADOS)
+#  GRADOS: cierre de la mandibula en reposo (asi los labios se tocan de punta a comisura)
+#  CAJA: rejilla del solido (min, max); la cara y-max es pared (el cuerpo sigue detras)
+#  CY, CZ, CX, RAD, IT: surco de la comisura que se alisa;  Y_COM: comisura (fin de la raja)
+#  HONDO: lo que la garganta se mete por detras de la comisura (en el centro)
+#  YC: corte entre cabeza nueva y cuerpo viejo (seccion de un solo lazo)
+#  LABIOS: linea de los labios (punto medio entre labio de arriba y de abajo); L_Y0: delante de esto la linea va
+#    justo por debajo del pico (Z_PICO); Y_JT: pasada la punta de la mandibula la linea baja y sale por debajo
+#  DIENTE_Z: alto minimo de una pieza suelta para contar como diente;  COLOR_COM: centro de la comisura vieja
+#    (color roto que se rellena);  MANCHA: zona (y, z, ry, rz) de manchas pintadas en la comisura vieja (o None)
+#  ROJO_MALO: (pez azul) piel horneada rojiza (r > b + esto) = encia/boca vieja: se rellena (None: no)
+#  TAPADA: piel a menos de esto de una pieza suelta quitada que estaba POR FUERA (encima de la linea de la boca):
+#    estaba tapada, su textura es basura (blanca): se rellena (None: no)
+#  LADOS: al rellenar el color, la mandibula y la cabeza no se mezclan (si no, lo claro de abajo sube)
+#  R: radio de cierre (por defecto 0.012). ALISAR: otros surcos/bolsas que se alisan como la comisura [(cx, cy, cz, radio, iteraciones)]
+#  SEMILLA: tramo y de la barbilla (de ahi se reparte que es mandibula por conectividad)
+#  D_MALO: (umbral, rampa) de separacion a la piel vieja para rellenar el color (pico fino: el cierre la separa mas)
+#  NORMAL_MALO: si la piel vieja mas cercana mira al otro lado (producto de normales < esto) el color viene de
+#    DENTRO del pico viejo (oscuro): se rellena (None: no se mira)
+PERFILES = {
+    'colt': dict(GRADOS=26.0, CAJA=((-0.19, -1.02, 0.80), (0.19, -0.42, 1.16)),
+                 CY=-0.66, CZ=0.968, CX=0.075, RAD=0.04, IT=300, Y_COM=-0.655, HONDO=0.05, YC=-0.47,
+                 LABIOS=[(-0.89, 1.0), (-0.86, .999), (-0.84, .9955), (-0.82, .9925), (-0.79, .9895), (-0.77, .987),
+                         (-0.745, .983), (-0.72, .981), (-0.70, .9775), (-0.68, .971), (-0.66, .966)],
+                 L_Y0=-0.89, Z_PICO=0.994, Y_JT=-0.93, DIENTE_Z=0.015, COLOR_COM=(0.075, -0.655, 0.966),
+                 MANCHA=(-0.635, 0.932, 0.03, 0.016), SEMILLA=(-0.80, -0.76), D_MALO=(0.0015, 0.003), NORMAL_MALO=None),
+    'pup': dict(GRADOS=17.0, CAJA=((-0.16, -1.05, 0.59), (0.16, -0.37, 0.93)),
+                CY=-0.665, CZ=0.799, CX=0.052, RAD=0.03, IT=300, Y_COM=-0.665, HONDO=0.04, YC=-0.42,
+                LABIOS=[(-0.97, 0.8705), (-0.95, 0.869), (-0.91, 0.854), (-0.85, 0.843), (-0.81, 0.8335),
+                        (-0.77, 0.8245), (-0.73, 0.813), (-0.69, 0.801), (-0.67, 0.8)],
+                L_Y0=-0.97, Z_PICO=0.873, Y_JT=-0.985, DIENTE_Z=0.006, COLOR_COM=(0.052, -0.665, 0.799),
+                MANCHA=None, SEMILLA=(-0.84, -0.78), D_MALO=(0.008, 0.006), NORMAL_MALO=0.3, ROJO_MALO=0.04, TAPADA=0.037, LADOS=True,
+                ALISAR=[(0.055, -0.62, 0.857, 0.035, 400)], R=0.02),
+}
+PF = PERFILES[PERFIL]
+GRADOS = PF['GRADOS']
+CY, CZ, CX, RAD, IT = PF['CY'], PF['CZ'], PF['CX'], PF['RAD'], PF['IT']
+Y_COM, HONDO, YC = PF['Y_COM'], PF['HONDO'], PF['YC']
+LABIOS = np.array(PF['LABIOS'])
+L_Y0, Z_PICO, Y_JT = PF['L_Y0'], PF['Z_PICO'], PF['Y_JT']
+R = PF.get('R', 0.012)     # radio de cierre de huecos (todo hueco mas estrecho que 2*R queda dentro)
+print('[cabeza] perfil', PERFIL)
 
 def solido():
     """1. cabeza cerrada (cierre morfologico + OpenVDB)"""
     t0=time.time()
     arm=bpy.data.objects['Pez_rig']; ob=bpy.data.objects['Pez']; me=ob.data
-    for pb in arm.pose.bones: pb.rotation_mode='XYZ'; pb.rotation_euler=(0,0,0)
+    # REPOSO de verdad: si el blend trae una accion (p. ej. idle) su pose (giros Y desplazamientos: el root sube)
+    # se quedaria horneada en la malla. Se quita la accion mientras se trabaja y se pone todo a cero.
+    if arm.animation_data and arm.animation_data.action:
+        arm['_accion']=arm.animation_data.action.name; arm.animation_data.action=None
+    for pb in arm.pose.bones: pb.rotation_mode='XYZ'; pb.rotation_euler=(0,0,0); pb.location=(0,0,0); pb.scale=(1,1,1)
     arm.pose.bones['jaw'].rotation_euler=(math.radians(-GRADOS),0,0)
     bpy.context.view_layer.update()
     dg=bpy.context.evaluated_depsgraph_get(); ev=ob.evaluated_get(dg).to_mesh()
@@ -64,7 +103,7 @@ def solido():
     F=[tuple(p.vertices) for p in me.polygons if p.vertices[0] in main]
     bvh=BVHTree.FromPolygons([tuple(v) for v in V],F)
     # grid
-    lo=np.array([-0.19,-1.02,0.80]); hi=np.array([0.19,-0.42,1.16])
+    lo=np.array(PF['CAJA'][0]); hi=np.array(PF['CAJA'][1])
     n=np.ceil((hi-lo)/H).astype(int)+1
     xs,ys,zs=[lo[i]+H*np.arange(n[i]) for i in range(3)]
     xs-= (xs[0]+xs[-1])/2   # simetrico en x
@@ -128,20 +167,20 @@ def alisar_comisura():
     def lap(V):
         S_=np.zeros_like(V); np.add.at(S_,E[:,0],V[E[:,1]]); np.add.at(S_,E[:,1],V[E[:,0]])
         return S_/deg[:,None]-V
-    dist=np.sqrt((np.abs(V[:,0])-CX)**2+((V[:,1]-CY)*0.8)**2+(V[:,2]-CZ)**2)
-    f=np.clip(1-dist/RAD,0,1); f=f*f*(3-2*f); f=f[:,None]
-    print('zona',int((f>0).sum()))
-    for _ in range(int(IT)): V=V+0.5*f*lap(V)
+    for cx,cy,cz,rad,it in [(CX,CY,CZ,RAD,IT)]+PF.get('ALISAR',[]):
+        dist=np.sqrt((np.abs(V[:,0])-cx)**2+((V[:,1]-cy)*0.8)**2+(V[:,2]-cz)**2)
+        f=np.clip(1-dist/rad,0,1); f=f*f*(3-2*f); f=f[:,None]
+        print('zona',int((f>0).sum()))
+        for _ in range(int(it)): V=V+0.5*f*lap(V)
     for v,c in zip(me.vertices,V): v.co=c
     me.update()
 
 def cortar_boca():
     """3. raja, techo, suelo y garganta"""
     C=np.polyfit(LABIOS[:,0],LABIOS[:,1],2)
-    Y_JT=-0.93                                # mas alla de la punta de la mandibula
     def zb(y):
-        z=np.polyval(C,min(max(y,-0.89),-0.6))
-        if y<-0.87: z=min(z,0.994+(z-0.994)*max(0.0,(y+0.89)/0.02))   # delante: justo por debajo del pico
+        z=np.polyval(C,min(max(y,L_Y0),-0.6))
+        if y<L_Y0+0.02: z=min(z,Z_PICO+(z-Z_PICO)*max(0.0,(y-L_Y0)/0.02))   # delante: justo por debajo del pico
         if y<Y_JT: z-= (Y_JT-y)*6.0             # pasada la mandibula baja y sale por debajo del pico
         return float(z)
     co=bpy.data.objects['Cabeza']; me=co.data
@@ -234,7 +273,7 @@ def cortar_boca():
     for v in fondo+com: v[dl]=3
     # lado de cada vertice de FUERA delante de la comisura: por conectividad (la raja separa arriba y abajo)
     bm.verts.ensure_lookup_table()
-    semilla=min((v for v in bm.verts if -0.80<v.co.y<-0.76 and v[dl]==0), key=lambda v: v.co.z)   # barbilla
+    semilla=min((v for v in bm.verts if PF['SEMILLA'][0]<v.co.y<PF['SEMILLA'][1] and v[dl]==0), key=lambda v: v.co.z)   # barbilla
     Y_CORTE=min(v.co.y for v in com)-0.0003
     pila=[semilla]; vis={semilla}
     while pila:
@@ -254,9 +293,10 @@ def cortar_boca():
     me.materials.append(m)
     bm.to_mesh(me); bm.free()
 
+TAPADAS = []
 def quitar_cabeza_vieja():
     """4. fuera la piel vieja delante de YC y las placas sueltas"""
-    Cf=np.polyfit(LABIOS[:,0],LABIOS[:,1],2); zb=lambda y: float(np.polyval(Cf,min(max(y,-0.89),-0.6)))
+    Cf=np.polyfit(LABIOS[:,0],LABIOS[:,1],2); zb=lambda y: float(np.polyval(Cf,min(max(y,L_Y0),-0.6)))
     ob=bpy.data.objects['Pez']; me=ob.data; arm=bpy.data.objects['Pez_rig']
     co=bpy.data.objects['Cabeza']; mc=co.data
     def sm(a_,b_,x): t=min(max((x-a_)/(b_-a_),0.0),1.0); return t*t*(3-2*t)
@@ -286,11 +326,17 @@ def quitar_cabeza_vieja():
         c=V[I].mean(0); p=np.ptp(V[I],0)
         if c[1]>YC: continue
         ojo=len(I)>=80 and p.max()<0.1
-        diente=p[0]<0.03 and p[1]<0.03 and 0.015<p[2]<0.05
+        diente=p[0]<0.03 and p[1]<0.03 and PF['DIENTE_Z']<p[2]<0.05
         if ojo: no+=1
         elif diente: nd+=1
         else: basura+=I
     print('ojos',no,'dientes',nd,'piezas sueltas fuera',len(basura))
+    # piezas quitadas que tapaban piel por fuera (encima de la boca): esa piel no se veia y su textura no vale
+    TAPADAS.clear()
+    for I in isl[1:]:
+        c=V[I].mean(0)
+        if c[1]<=YC and set(I)<=set(basura) and c[2]>zb(c[1])+0.02: TAPADAS.extend(V[I].tolist())
+    print('[cabeza] piel tapada por piezas quitadas: %d puntos'%len(TAPADAS))
     # ---------- fuente para el horneado: copia de la piel original
     src=ob.copy(); src.data=me.copy(); src.name='Fuente'; bpy.context.scene.collection.objects.link(src)
     src.modifiers.clear(); src.parent=None; src.matrix_world=ob.matrix_world.copy()
@@ -322,7 +368,7 @@ def quitar_cabeza_vieja():
 
 def hornear_pesar_coser():
     """5. textura, pesos y costura con el cuerpo"""
-    Cf=np.polyfit(LABIOS[:,0],LABIOS[:,1],2); zb=lambda y: float(np.polyval(Cf,min(max(y,-0.89),-0.6)))
+    Cf=np.polyfit(LABIOS[:,0],LABIOS[:,1],2); zb=lambda y: float(np.polyval(Cf,min(max(y,L_Y0),-0.6)))
     def sm(a_,b_,x): t=min(max((x-a_)/(b_-a_),0.0),1.0); return t*t*(3-2*t)
     scn=bpy.context.scene
     ob=bpy.data.objects['Pez']; me=ob.data; arm=bpy.data.objects['Pez_rig']
@@ -374,9 +420,10 @@ def hornear_pesar_coser():
     for v in mc.vertices:
         h=bvh_s.find_nearest(v.co)
         d=h[3] if h[0] is not None else 1.0
-        c=v.co; dc=math.sqrt((abs(c.x)-0.075)**2+((c.y+0.655)*0.8)**2+(c.z-0.966)**2)
-        m=max(min(max((d-0.0015)/0.003,0),1), min(max((0.035-dc)/0.012,0),1))
-        if bo_[v.index] in (1,2,3) and c.y>-0.70: m=1.0          # labios cerca de la comisura
+        c=v.co; ccx,ccy,ccz=PF['COLOR_COM']; dc=math.sqrt((abs(c.x)-ccx)**2+((c.y-ccy)*0.8)**2+(c.z-ccz)**2)
+        d0,dr=PF['D_MALO']; m=max(min(max((d-d0)/dr,0),1), min(max((0.035-dc)/0.012,0),1))
+        if PF['NORMAL_MALO'] is not None and h[0] is not None and d>0.0007 and h[1].dot(v.normal)<PF['NORMAL_MALO']: m=1.0
+        if bo_[v.index] in (1,2,3) and c.y>Y_COM-0.045: m=1.0          # labios cerca de la comisura
         malo[v.index]=m
     # manchas de la comisura vieja pintadas en la textura (la superficie coincide, pero el color es de trozos
     # rotos): en una zona amplia alrededor, lo que se aparta mucho del color medio de alrededor tambien se rellena
@@ -385,12 +432,30 @@ def hornear_pesar_coser():
     for _ in range(40):
         S_=np.zeros(NV); np.add.at(S_,E0[:,0],ls[E0[:,1]]); np.add.at(S_,E0[:,1],ls[E0[:,0]]); ls=0.5*ls+0.5*S_/dg0
     Vc_=np.array([v.co[:] for v in mc.vertices])
-    zona=np.sqrt(((Vc_[:,1]+0.635)/0.03)**2+((Vc_[:,2]-0.932)/0.016)**2)<1.0
-    zona2=(Vc_[:,1]>-0.725)&(Vc_[:,1]<-0.655)&(np.abs(Vc_[:,2]-np.array([zb(y) for y in Vc_[:,1]]))<0.022)
+    if PF['MANCHA']:
+        my,mz_,ry,rz=PF['MANCHA']; zona=np.sqrt(((Vc_[:,1]-my)/ry)**2+((Vc_[:,2]-mz_)/rz)**2)<1.0
+    else:
+        zona=np.zeros(NV,bool)
+    zona2=(Vc_[:,1]>Y_COM-0.07)&(Vc_[:,1]<Y_COM)&(np.abs(Vc_[:,2]-np.array([zb(y) for y in Vc_[:,1]]))<0.022)
     mancha=(zona&(np.abs(lum-ls)>0.08))|(zona2&(lum<ls-0.1))
     for _ in range(2):
         S_=np.zeros(NV); np.add.at(S_,E0[:,0],mancha[E0[:,1]].astype(float)); np.add.at(S_,E0[:,1],mancha[E0[:,0]].astype(float)); mancha=mancha|((S_>0)&(zona|zona2))
     malo=np.maximum(malo,mancha.astype(float))
+    if PF.get('TAPADA') and TAPADAS:
+        kt=KDTree(len(TAPADAS))
+        for i,q in enumerate(TAPADAS): kt.insert(q,i)
+        kt.balance()
+        tap=np.array([kt.find(v.co)[2]<PF['TAPADA'] for v in mc.vertices])
+        malo=np.maximum(malo,tap.astype(float))
+        print('[cabeza] piel que estaba tapada rellenada',int(tap.sum()))
+    else:
+        tap=np.zeros(NV,bool)
+    if PF.get('ROJO_MALO') is not None:
+        rojo=col[:,0]>col[:,2]+PF['ROJO_MALO']
+        for _ in range(2):
+            S_=np.zeros(NV); np.add.at(S_,E0[:,0],rojo[E0[:,1]].astype(float)); np.add.at(S_,E0[:,1],rojo[E0[:,0]].astype(float)); rojo=rojo|(S_>0)
+        malo=np.maximum(malo,rojo.astype(float))
+        print('[cabeza] piel rojiza (encia vieja) rellenada',int(rojo.sum()))
     print('[cabeza] manchas en la comisura',int(mancha.sum()))
     interior=np.array([0]*NV)
     for p in mc.polygons:
@@ -400,11 +465,18 @@ def hornear_pesar_coser():
     E_=np.array([e.vertices[:] for e in mc.edges])
     # vecinos solo de piel (no a traves del interior de la boca)
     okE=~((interior[E_[:,0]]==1)&(bo_[E_[:,0]]==0)) 
-    deg_=np.bincount(E_.ravel(),minlength=NV).astype(float)
+    EF=E_
+    if PF.get('LADOS'):
+        # el color no cruza la linea de la boca (alargada recta por detras de la comisura): lo de debajo (mandibula,
+        # mejilla clara) y lo de encima (cabeza azul) no se mezclan (cerrada, los labios se tocan)
+        Vl=np.array([v.co[:] for v in mc.vertices])
+        zl=np.array([float(np.polyval(Cf,min(max(y,L_Y0),Y_COM))) for y in Vl[:,1]])
+        ab=(Vl[:,2]<=zl)|(bo_==2); EF=E_[ab[E_[:,0]]==ab[E_[:,1]]]
+    deg_=np.maximum(np.bincount(EF.ravel(),minlength=NV).astype(float),1)
     fijo=malo<0.5
     C=col.copy()
     for _ in range(600):
-        S_=np.zeros_like(C); np.add.at(S_,E_[:,0],C[E_[:,1]]); np.add.at(S_,E_[:,1],C[E_[:,0]])
+        S_=np.zeros_like(C); np.add.at(S_,EF[:,0],C[EF[:,1]]); np.add.at(S_,EF[:,1],C[EF[:,0]])
         C=np.where(fijo[:,None],col,S_/deg_[:,None])
     # mezcla suave en el borde de la zona
     mz=malo.copy()
@@ -517,7 +589,9 @@ def hornear_pesar_coser():
     bm.to_mesh(me); bm.free()
     bpy.data.objects.remove(src)
     arm['boca_cerrada_grados']=GRADOS
-    for pb in arm.pose.bones: pb.rotation_mode='XYZ'; pb.rotation_euler=(0,0,0)
+    for pb in arm.pose.bones: pb.rotation_mode='XYZ'; pb.rotation_euler=(0,0,0); pb.location=(0,0,0); pb.scale=(1,1,1)
+    if '_accion' in arm:
+        arm.animation_data.action=bpy.data.actions.get(arm['_accion']); del arm['_accion']
     scn.render.engine='BLENDER_EEVEE'
     print('[cabeza] lista: %d vertices, %d caras'%(len(me.vertices),len(me.polygons)))
 
