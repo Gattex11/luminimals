@@ -1,13 +1,16 @@
 extends Node3D
-## EVOLUCION: tras ganar el primer combate, el Lightdrog Pup pasea tranquilo por un prado al atardecer
-## y, de repente, evoluciona a Lightdrog Colt (chispas -> rayos -> cuerpo blanco brillante -> destello).
-## Al terminar se guarda en user://progreso.json ("evolucionado": true) y se vuelve al duelo.
+## EVOLUCION: tras ganar un combate, tu criatura (Engine meta "luchador": Lightdrog o Skylance) pasea
+## tranquila por un prado al atardecer y, de repente, evoluciona a su siguiente forma
+## (Lightdrog: chispas -> rayos; Skylance: burbujas que suben; luego cuerpo blanco brillante -> destello).
+## Al terminar se guarda la nueva forma en user://progreso.json ("fase" o "fase_sky") y se vuelve al bestiario.
+## Pruebas: --luchador=skylance  --captura=t1,t2 (capturas/evo_XX.png)
 
 const Luchador := preload("res://scripts/luchador.gd")
-const PUP := "criaturas/propias/perro_dragon1.glb"
-const COLT := "criaturas/propias/lightdrog_colt.glb"
-const MAX := "criaturas/propias/lightdrog_max.glb"
+const DatosCombate := preload("res://scripts/datos_combate.gd")
+var luchador := "lightdrog"
+var datos: Dictionary
 var fase_ini := 1            # 1: Pup -> Colt ; 2: Colt -> Max
+var _burbujas: CPUParticles3D   # el Skylance (agua) se carga con burbujas en lugar de rayos
 const PROGRESO := "user://progreso.json"
 const VEL_PASO := 0.55          # m/s andando (con la animacion de walk)
 
@@ -34,16 +37,22 @@ func _ready() -> void:
 	_rng.randomize()
 	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
 		else OS.get_executable_path().get_base_dir() + "/"
+	luchador = String(Engine.get_meta("luchador", "lightdrog"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
+		elif a.begins_with("--luchador="):
+			luchador = a.get_slice("=", 1)
+	if not DatosCombate.LUCHADORES.has(luchador):
+		luchador = "lightdrog"
+	datos = DatosCombate.LUCHADORES[luchador]
+	var dp = {}
 	if FileAccess.file_exists(PROGRESO):
-		var dp = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
-		if dp is Dictionary:
-			fase_ini = clampi(int(dp.get("fase", 2 if dp.get("evolucionado", false) else 1)), 1, 2)
+		dp = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+	fase_ini = clampi(DatosCombate.fase_de(luchador, dp if dp is Dictionary else {}), 1, 2)
 	_prado()
-	bicho = _cargar(PUP if fase_ini == 1 else COLT)
+	bicho = _cargar(datos.glb[fase_ini - 1])
 	bicho.position = Vector3(0, 0, -6.0)
 	bicho.reproducir("walk", 1.0)
 	_ui()
@@ -195,6 +204,8 @@ void fragment() {
 	p.mesh = pq
 	add_child(p)
 	_luciernagas = p
+	if not datos.electrico:
+		_crear_burbujas()
 
 	cam = Camera3D.new()
 	cam.fov = 45
@@ -203,6 +214,36 @@ void fragment() {
 
 
 var _luciernagas: CPUParticles3D
+
+
+## Burbujas brillantes que suben alrededor del Skylance mientras se carga (su version de los rayos)
+func _crear_burbujas() -> void:
+	var b := CPUParticles3D.new()
+	b.amount = 90
+	b.lifetime = 1.6
+	b.emitting = false
+	b.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	b.emission_sphere_radius = 0.9
+	b.direction = Vector3(0, 1, 0)
+	b.spread = 25
+	b.gravity = Vector3(0, 0.6, 0)
+	b.initial_velocity_min = 0.3
+	b.initial_velocity_max = 0.9
+	b.scale_amount_min = 0.4
+	b.scale_amount_max = 1.3
+	var curva := Curve.new()                           # nacen pequenas, crecen y revientan al final
+	curva.add_point(Vector2(0, 0.3)); curva.add_point(Vector2(0.8, 1.0)); curva.add_point(Vector2(1, 0))
+	b.scale_amount_curve = curva
+	var sm := SphereMesh.new(); sm.radius = 0.045; sm.height = 0.09; sm.radial_segments = 10; sm.rings = 5
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(0.55, 0.9, 1.0, 0.75)
+	sm.material = mat
+	b.mesh = sm
+	add_child(b)
+	_burbujas = b
 
 
 func _cargar(rel: String):
@@ -314,19 +355,30 @@ func _process(delta: float) -> void:
 			if _t > 9.0:
 				_fase = "carga"
 				_poner_brillo(bicho)
-				_mostrar(titulo, "¿Qué le está pasando a Lightdrog?")
+				_mostrar(titulo, "¿Qué le está pasando a %s?" % datos.nombre[0])
+				if _burbujas:
+					_burbujas.emitting = true
 				subtitulo.modulate.a = 0.0
 		"carga":
 			var k := clampf((_t - 9.0) / 5.0, 0.0, 1.0)          # 5 s de carga
 			_brillo(k * k)
-			bicho.rayos._dibujar_rayos(delta, 0.3 + 0.7 * k)
-			if k > 0.5 and _rng.randf() < k * 0.3:
-				bicho.rayos._rayos.append(bicho.rayos._nuevo_rayo(1.0, true))
+			if datos.electrico:
+				bicho.rayos._dibujar_rayos(delta, 0.3 + 0.7 * k)
+				if k > 0.5 and _rng.randf() < k * 0.3:
+					bicho.rayos._rayos.append(bicho.rayos._nuevo_rayo(1.0, true))
+			elif _burbujas:
+				_burbujas.speed_scale = 0.6 + 1.6 * k             # cada vez mas deprisa
+				_burbujas.emission_sphere_radius = 0.9 * bicho.escala * (1.2 - 0.5 * k)   # se arremolinan
 			bicho.cuerpo.scale = Vector3.ONE * bicho.escala * (1.0 + 0.18 * k * k + 0.03 * k * sin(_t * 30.0))
 			bicho.cuerpo.position.y = 0.25 * k * k                    # se eleva un poco
-			_sfx_una_vez("c1", "carga_idle", 0.0)
-			if k > 0.4: _sfx_una_vez("c2", "carga_electrica", 2.0)
-			if k > 0.75: _sfx_una_vez("c3", "cortocircuito_4", 2.0)
+			if datos.electrico:
+				_sfx_una_vez("c1", "carga_idle", 0.0)
+				if k > 0.4: _sfx_una_vez("c2", "carga_electrica", 2.0)
+				if k > 0.75: _sfx_una_vez("c3", "cortocircuito_4", 2.0)
+			else:
+				_sfx_una_vez("c1", "burbujas", 0.0)
+				if k > 0.4: _sfx_una_vez("c2", "burbujas_carga", 2.0)
+				if k > 0.75: _sfx_una_vez("c3", "burbujas_carga", 4.0)
 			if _musica:
 				_musica.volume_db = lerpf(-6.0, -30.0, k)
 			if k >= 1.0:
@@ -334,10 +386,12 @@ func _process(delta: float) -> void:
 				_t_destello = _t
 				blanco.color.a = 1.0
 				titulo.modulate.a = 0.0
-				bicho._sfx("trueno", 6.0)
+				bicho._sfx("trueno" if datos.electrico else "ola", 6.0)
+				if _burbujas:
+					_burbujas.emitting = false
 				var p0: Vector3 = bicho.position
 				bicho.queue_free()
-				bicho = _cargar(COLT if fase_ini == 1 else MAX)
+				bicho = _cargar(datos.glb[fase_ini])
 				bicho.position = p0
 				_poner_brillo(bicho)
 				_brillo(1.0)
@@ -351,8 +405,8 @@ func _process(delta: float) -> void:
 				_fase = "colt"
 				_t_colt = _t
 				bicho.reproducir("idle_action", 1.0, 0.2)
-				_mostrar(titulo, "¡LIGHTDROG HA EVOLUCIONADO!")
-				_mostrar(subtitulo, "Lightdrog Pup  →  Lightdrog Colt" if fase_ini == 1 else "Lightdrog Colt  →  Lightdrog Max", 1.4)
+				_mostrar(titulo, "¡%s HA EVOLUCIONADO!" % datos.nombre[0].to_upper())
+				_mostrar(subtitulo, "%s  →  %s" % [datos.forma[fase_ini - 1], datos.forma[fase_ini]], 1.4)
 				_guardar_evolucion()
 				if _musica:
 					create_tween().tween_property(_musica, "volume_db", -8.0, 2.0)
@@ -361,12 +415,13 @@ func _process(delta: float) -> void:
 				bicho.reproducir("idle", 1.0, 0.3)
 				_mostrar(aviso, "Pulsa cualquier tecla para continuar")
 	# camara: de lado, acompanandole; al evolucionar se acerca y gira un poco
-	var foco: Vector3 = bicho.position + Vector3(0, 0.45, 0)
+	var cam_evo: Dictionary = datos.get("camara_evo", {})
+	var foco: Vector3 = bicho.position + Vector3(0, float(cam_evo.get("alto", 0.45)), 0)
 	var acerca := 0.0
 	if _fase in ["carga", "destello", "colt"]:
 		acerca = clampf((_t - 9.0) / 4.0, 0.0, 1.0)
 	var off := Vector3(3.4, 1.3, -0.6).lerp(Vector3(2.4, 0.9, -1.4), acerca)
-	off *= maxf(1.0, bicho.escala / 1.3)                      # criaturas grandes: camara mas lejos
+	off *= maxf(1.0, bicho.escala / 1.3) * float(cam_evo.get("lejos", 1.0))   # criaturas grandes: camara mas lejos
 	foco.y *= maxf(1.0, bicho.escala / 1.3)
 	cam.position = cam.position.lerp(foco + off, minf(1.0, delta * 3.0)) if _t > 0.1 else foco + off
 	var temb := 0.0
@@ -374,6 +429,8 @@ func _process(delta: float) -> void:
 		temb = 0.02 * clampf((_t - 11.0) / 3.0, 0.0, 1.0)
 	cam.look_at(foco + Vector3(_rng.randf_range(-temb, temb), _rng.randf_range(-temb, temb), 0.6))
 	_luciernagas.position = Vector3(bicho.position.x, 1.2, bicho.position.z)
+	if _burbujas:
+		_burbujas.position = bicho.position + Vector3(0, 0.45 * bicho.escala, 0)
 	if not _capturas.is_empty() and _t >= _capturas[0]:
 		var dir := base_dir.path_join("capturas")
 		DirAccess.make_dir_recursive_absolute(dir)
@@ -391,8 +448,9 @@ func _guardar_evolucion() -> void:
 		var x = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if x is Dictionary:
 			d = x
-	d["evolucionado"] = true
-	d["fase"] = fase_ini + 1
+	if luchador == "lightdrog":
+		d["evolucionado"] = true
+	d[datos.clave_fase] = fase_ini + 1
 	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))

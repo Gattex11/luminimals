@@ -50,7 +50,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
   - Al final: el derrotado se tambalea, cae (ragdoll), y solo entonces se celebra.
 - **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
 - **Tienda**: mejoras permanentes (vida, recarga de energía, daño, reflejos) y consumibles.
-- **Evolución**: al ganar con el Pup "algo está ocurriendo…" y evoluciona en un prado al atardecer (Pup → Colt → Max).
+- **Evolución**: cada victoria "algo está ocurriendo…" y tu criatura evoluciona en un prado al atardecer (Pup → Colt → Max). El Lightdrog se carga de rayos; el Skylance, de burbujas. Cada uno guarda su propia forma.
 - **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras). Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
 - **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 

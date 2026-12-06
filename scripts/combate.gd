@@ -65,8 +65,7 @@ var voz_ganaste: AudioStreamPlayer       # locutor: "You won!"
 var glifos: Array = []        # Glifo por ataque
 var huds: Dictionary = {}     # "jugador"/"rival" -> HUD
 var chispas_total := 0        # moneda guardada (para la tienda)
-var evolucionado := false     # tras la escena de evolucion, el jugador lucha con el Colt
-var fase := 1                 # 1 Pup, 2 Colt, 3 Max
+var forma := 1                # forma de TU criatura (1 Pup, 2 Colt, 3 Max): sube en la escena de evolucion
 var _progreso: Dictionary = {}
 var chispas_lbl: Label
 var chispas_icono: Control
@@ -98,7 +97,7 @@ func _ready() -> void:
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
 	ataques = datos.ataques
-	var forma := clampi(fase if luchador == "lightdrog" else 1, 1, datos.glb.size())
+	forma = DatosCombate.fase_de(luchador, _progreso)
 	jugador = Luchador.new()
 	jugador.nombre = datos.nombre[forma - 1]
 	jugador.position = Vector3(0, 0, -1.75)
@@ -111,8 +110,9 @@ func _ready() -> void:
 	add_child(rival)
 	if not jugador.cargar(base_dir.path_join(datos.glb[forma - 1])) or not rival.cargar(path):
 		push_error("No se pudo cargar " + path)
-	jugador.escala *= float(datos.get("escala_combate", 1.0))     # el pez es muy largo: algo mas pequeno en la arena
-	jugador.cuerpo.scale = Vector3.ONE * jugador.escala
+	if datos.has("escala_combate"):                     # el pez es muy largo: tamano fijo por forma en la arena
+		jugador.escala = float(datos.escala_combate[forma - 1])
+		jugador.cuerpo.scale = Vector3.ONE * jugador.escala
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
 	_aplicar_mejoras()
 	rival.rayos.objetivo = jugador
@@ -613,7 +613,7 @@ func _celebrar(ganador_l) -> void:
 	ganador_l.celebrar()
 	_guardar_progreso()
 	var probar := OS.get_cmdline_user_args().has("--probar_evolucion")
-	if ganador_l == jugador and luchador == "lightdrog" and fase < 3 and (not _auto or probar):
+	if ganador_l == jugador and forma < 3 and (not _auto or probar):
 		get_tree().create_timer(7.5).timeout.connect(_algo_ocurre)
 	elif not _auto or OS.get_cmdline_user_args().has("--probar_base"):
 		get_tree().create_timer(10.0).timeout.connect(_volver_base)     # el juego sigue unos segundos y volvemos solos
@@ -924,8 +924,6 @@ func _cargar_progreso() -> void:
 		if d is Dictionary:
 			_progreso = d
 			chispas_total = int(d.get("chispas", 0))
-			evolucionado = bool(d.get("evolucionado", false))
-			fase = int(d.get("fase", 2 if evolucionado else 1))
 
 
 func _guardar_progreso() -> void:

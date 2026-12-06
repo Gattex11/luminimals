@@ -39,6 +39,7 @@ const FICHAS_SKY := [
 var base_dir := ""
 var linea := 0                   # 0 = Lightdrog, 1 = Skylance (pestañas)
 var skylance := false            # capturado en el Arrecife Cristal
+var fase_sky := 1                # forma del Skylance (evoluciona al ganar combates, como el Lightdrog)
 var _eligiendo := ""             # se vino a elegir luchador (desde el mapa): a donde vuelve el combate
 var columna: VBoxContainer
 var pestanas: Array = []
@@ -70,6 +71,8 @@ var _tocar_en := -1.0
 func _ready() -> void:
 	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
 		else OS.get_executable_path().get_base_dir() + "/"
+	if Engine.get_meta("luchador", "") == "skylance":
+		linea = 1                                          # se abre en la pestaña de la ultima criatura con la que luchaste
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tocar="):
 			_tocar_en = float(a.get_slice("=", 1))
@@ -87,6 +90,7 @@ func _ready() -> void:
 			capturado = bool(d.get("capturado", true))
 			mejoras = d.get("mejoras", {})
 			skylance = bool(d.get("skylance", false))
+			fase_sky = DatosCombate.fase_de("skylance", d)
 	if Engine.has_meta("volver_a"):
 		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
 	if Engine.has_meta("elegir_luchador"):
@@ -96,7 +100,7 @@ func _ready() -> void:
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
 	_escena()
 	_ui()
-	_elegir(fase - 1 if linea == 0 else 0)
+	_elegir(fase - 1 if linea == 0 else fase_sky - 1)
 
 
 func _fichas() -> Array:
@@ -105,7 +109,7 @@ func _fichas() -> Array:
 
 func _desbloqueada(i: int) -> bool:
 	if linea == 1:
-		return skylance and i == 0          # el Skylance aun no evoluciona
+		return skylance and i < fase_sky
 	return capturado and i < fase
 
 
@@ -431,7 +435,7 @@ func _cambiar_linea(k: int) -> void:
 		return
 	linea = k
 	_cartas()
-	_elegir(0 if k == 1 else fase - 1)
+	_elegir(fase_sky - 1 if k == 1 else fase - 1)
 
 
 func _elegir(i: int) -> void:
@@ -453,7 +457,7 @@ func _elegir(i: int) -> void:
 	# se combate con la forma actual de la criatura de la pestaña (el Skylance, cuando lo hayas capturado)
 	combatir.visible = linea == 0 or skylance
 	if linea == 1:
-		combatir.text = "⚔  Combatir con Skylance Pup"
+		combatir.text = "⚔  Combatir con %s" % ["Skylance Pup", "Skylance Colt", "Skylance Max"][fase_sky - 1]
 	else:
 		combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
 		if not capturado:
