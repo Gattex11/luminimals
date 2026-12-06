@@ -39,7 +39,8 @@ sin, cos, PI2 = math.sin, math.cos, 2 * math.pi
 arm = bpy.data.objects['Pez_rig']
 ob = bpy.data.objects['Pez']
 bpy.context.scene.render.fps = FPS
-arm['mandibula_cierre_max'] = 12.0       # en reposo tiene la boca entreabierta: no juntar los dientes de mas
+# en reposo la boca venia entreabierta (cerrar 12 como mucho); si pez_cerrar_boca.py ya la cerro, casi nada
+arm['mandibula_cierre_max'] = 1.0 if 'boca_cerrada_grados' in arm else 12.0
 rig = A.Rig(arm)
 
 ALTO = 0.12                               # flota un poco sobre el suelo

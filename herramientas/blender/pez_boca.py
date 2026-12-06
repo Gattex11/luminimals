@@ -5,7 +5,8 @@ oscura cerrada entre el paladar y la mandibula, siempre por dentro de la piel:
     = una fraccion del grosor del pico de arriba y de la mandibula (medidos en la malla)
   - mitad de arriba -> 'head', mitad de abajo -> 'jaw' (al abrir la boca se estira como una membrana)
   - material propio 'boca_interior' (granate muy oscuro)
-Va DESPUES de pez_rig.py (usa sus grupos y la misma linea de la boca).
+Va DESPUES de pez_rig.py (usa sus grupos y la misma linea de la boca) y ANTES de pez_cerrar_boca.py
+(se mide con la boca abierta, como viene de Tripo; luego se cierra todo junto).
 Uso: blender --background pez_rig.blend --python pez_boca.py -- <salida.blend> [y_fin_boca]
 """
 import bpy, bmesh, sys, math
