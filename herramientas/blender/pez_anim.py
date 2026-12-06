@@ -35,6 +35,17 @@ LOBULO = {'pup': 80.0, 'colt': 105.0, 'max': 95.0}[PERFIL]
 # el Max tiene el cuerpo muy bajo (z 0.37, las aletas de debajo de la cabeza tocan el suelo) y alas enormes: todo
 # un poco mas alto, si no al aletear y en los ataques se mete en el suelo
 ELEVA = {'pup': 0.0, 'colt': 0.0, 'max': 0.20}[PERFIL]
+# el Colt viene modelado como un platano: el morro sube ~22 grados y la cola cae ~40 justo detras de la cadera.
+# Pose base que lo endereza (se suma a TODAS las animaciones). Calculada con las alturas de los huesos en reposo:
+# hips baja el morro (y sube la cola entera); spine/neck/head devuelven la cabeza a la horizontal y la cadena de
+# la cola se levanta tras la cadera y se relaja al final (era una S), para que todo quede casi en linea.
+# El lobulo inferior de la aleta (cola_inf) cuelga de tail2: gira lo mismo que tail3 + tail4 (-28.4), si no las dos
+# mitades de la aleta se separan y la membrana de arriba se arruga
+RECTO = {
+    'colt': {('hips', 'up'): -17.8, ('spine', 'up'): 7.7, ('neck', 'up'): 2.1, ('head', 'up'): 6.6,
+             ('tail1', 'up'): 12.9, ('tail2', 'up'): 5.3, ('tail3', 'up'): -16.4, ('tail4', 'up'): -12.0,
+             ('cola_inf', 'up'): -28.4},
+}.get(PERFIL, {})
 FPS = 25
 T = A.track
 sin, cos, PI2 = math.sin, math.cos, 2 * math.pi
@@ -315,6 +326,8 @@ def hornear(nombre, fn, seg, bucle):
     for f, chans in enumerate(frames):
         if ELEVA:
             mix(chans, ('root', 'wz'), ELEVA)
+        for k, v in RECTO.items():
+            mix(chans, k, v)
         rig.apply(f + 1, chans)
     return act
 
