@@ -381,7 +381,9 @@ func _build_ui() -> void:
 	var duelo := Button.new()
 	duelo.text = "⚔  Duelo (demo de combate)"
 	duelo.tooltip_text = "Tu Lightdrog contra otro igual"
-	duelo.pressed.connect(func(): get_tree().change_scene_to_file("res://combate.tscn"))
+	duelo.pressed.connect(func():
+		Engine.set_meta("luchador", "lightdrog")
+		get_tree().change_scene_to_file("res://combate.tscn"))
 	lv.add_child(duelo)
 	var best := Button.new()
 	best.text = "📖  Bestiario (base del juego)"

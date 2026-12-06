@@ -23,8 +23,8 @@ const LUGARES := [
 	 "lat": 41.4, "lon": 2.2, "escena": "res://caza.tscn", "req": "", "hecho": "capturado",
 	 "texto": "Donde empezó todo. El visor de la Dra. Solé ha detectado una señal eléctrica entre las cajas del patio: un Lightdrog salvaje se esconde allí."},
 	{"id": "arena", "nombre": "Arena del Puerto", "tipo": "combate", "cap": "Combate",
-	 "lat": 40.7, "lon": -74.0, "escena": "res://combate.tscn", "req": "capturado", "hecho": "",
-	 "texto": "Una nave abandonada del puerto donde los cazadores ponen a prueba a sus criaturas. Combate con tu Lightdrog y gana chispas."},
+	 "lat": 40.7, "lon": -74.0, "escena": "res://bestiario.tscn", "req": "capturado", "hecho": "",
+	 "texto": "Una nave abandonada del puerto donde los cazadores ponen a prueba a sus criaturas. Elige en el bestiario con quién combatir y gana chispas."},
 	{"id": "arrecife", "nombre": "Arrecife Cristal", "tipo": "historia", "cap": "Capítulo 2 · Aros sobre las olas",
 	 "lat": 17.3, "lon": -87.5, "escena": "res://caza_agua.tscn", "req": "capturado", "hecho": "skylance",
 	 "texto": "Los pescadores hablan de un pez que vuela sobre las olas y deja aros de luz a su paso. Sumérgete, encuéntralo con el visor… y aguanta su ritmo si quieres capturarlo."},
@@ -659,7 +659,7 @@ func _viajar() -> void:
 		return
 	var l: Dictionary = p.lugar
 	if l.tipo == "combate":
-		Engine.set_meta("volver_a", "res://mapa.tscn")     # el combate vuelve al mapa
+		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
 	var escena: String = l.escena
 	if l.id == "arrecife" and ResourceLoader.exists("res://intro/skylance.ogv"):
 		Engine.set_meta("intro_video", "res://intro/skylance.ogv")

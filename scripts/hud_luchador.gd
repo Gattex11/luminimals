@@ -6,6 +6,7 @@ extends Control
 var nombre := "Lightdrog"
 var color := Color("#4fb3ff")
 var derecha := false
+var agua := false              # emblema: gota (tipo Agua) en lugar del rayo (tipo Electrico)
 var vida := 100.0
 var vida_max := 100.0
 var energia := 40.0
@@ -76,6 +77,12 @@ func _draw() -> void:
 	var s := 1.0 if not derecha else -1.0
 	var rayo := PackedVector2Array([ec + Vector2(6 * s, -24), ec + Vector2(-9 * s, 3), ec + Vector2(2 * s, 3),
 		ec + Vector2(-6 * s, 24), ec + Vector2(11 * s, -4), ec + Vector2(0, -4), ec + Vector2(6 * s, -24)])
+	if agua:
+		# gota: punta arriba y panza redonda
+		rayo = PackedVector2Array([ec + Vector2(0, -25)])
+		for i in 17:                                   # de arriba a la derecha, por abajo, hasta arriba a la izquierda
+			var a := -PI / 6.0 + (4.0 * PI / 3.0) * i / 16.0
+			rayo.append(ec + Vector2(0, 6) + Vector2(cos(a), sin(a)) * 14.0)
 	draw_colored_polygon(rayo, Color(color.lightened(0.4), 0.9 if not _golpe > 0 else 1.0))
 	if _golpe > 0.0:
 		draw_colored_polygon(hx, Color(1, 1, 1, _golpe * 0.35))

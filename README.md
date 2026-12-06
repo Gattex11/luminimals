@@ -30,7 +30,7 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 ### 🐟 Skylance (tipo agua)
 
-Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio y el Pup **se captura en el capítulo 2** (Arrecife Cristal). Falta que pueda combatir (efectos de agua en combate).
+Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio, el Pup **se captura en el capítulo 2** (Arrecife Cristal) y luego **combate** con sus propios ataques de agua.
 
 ---
 
@@ -51,7 +51,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 - **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
 - **Tienda**: mejoras permanentes (vida, recarga de energía, daño, reflejos) y consumibles.
 - **Evolución**: al ganar con el Pup "algo está ocurriendo…" y evoluciona en un prado al atardecer (Pup → Colt → Max).
-- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras).
+- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras). Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
 - **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 
 | Caza: rastreo | Caza: debilitar | Tienda |
@@ -60,12 +60,12 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 ### Ataques (tabla en [`scripts/datos_combate.gd`](scripts/datos_combate.gd))
 
-| Tecla | Ataque | Energía | Daño | Idea |
-|---|---|---|---|---|
-| 1 | Pisotón | 12 | 8 | Básico y barato |
-| 2 | Latido eléctrico | 28 | 20 | Lento y telegrafiado: el que más rinde |
-| 3 | Salto relámpago | 22 | 12 | Casi sin preparación: la velocidad se paga |
-| 4 | Sobrecarga | 55 | 34 | Devastador, pero te deja seco |
+| Tecla | Lightdrog | Skylance | Energía | Daño | Idea |
+|---|---|---|---|---|---|
+| 1 | Pisotón | Coletazo | 12 | 8 | Básico y barato |
+| 2 | Latido eléctrico | Chorro a presión | 28 | 20 | Lento y telegrafiado: el que más rinde |
+| 3 | Salto relámpago | Picado | 22 | 12 | Casi sin preparación: la velocidad se paga |
+| 4 | Sobrecarga | Maremoto | 55 | 34 | Devastador, pero te deja seco |
 
 Todas las decisiones de diseño (y por qué) están en [`NOTAS_DISENO.md`](NOTAS_DISENO.md).
 

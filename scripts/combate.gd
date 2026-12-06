@@ -1,5 +1,5 @@
 extends Node3D
-## DUELO DE CRIATURAS (demo): nuestro Lightdrog contra otro igual, en tiempo real.
+## DUELO DE CRIATURAS: tu criatura (Lightdrog o Skylance, se elige en el bestiario) contra un Lightdrog salvaje.
 ##   1-4 / clic   ataques (cuestan energía y tienen recarga)
 ##   Espacio      guardia (mantener): bloquea el 70 % del daño, gasta energía
 ##   Espacio (toque justo antes del golpe): ESQUIVA PERFECTA (corre hacia atras y vuelve)
@@ -11,9 +11,7 @@ const Hud := preload("res://scripts/hud_luchador.gd")
 const ChispaUI := preload("res://scripts/chispa_ui.gd")
 const Chispa3D := preload("res://scripts/chispa3d.gd")
 const PROGRESO := "user://progreso.json"
-const CRIATURA := "criaturas/propias/perro_dragon1.glb"
-const CRIATURA_COLT := "criaturas/propias/lightdrog_colt.glb"
-const CRIATURA_MAX := "criaturas/propias/lightdrog_max.glb"
+const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
 var ventana_perfecta := 0.3       # s antes del golpe en que un toque de escudo es esquiva perfecta (+ mejora "reflejos")
 var _mult_dano := 1.0             # mejora "dano" de la tienda
@@ -27,7 +25,9 @@ const ROJO := Color("#ff6b5a")
 const PANEL_BG := Color(0.06, 0.07, 0.1, 0.86)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
-const ATAQUES := DatosCombate.ATAQUES      # tabla compartida con el bestiario (datos_combate.gd)
+const ATAQUES_RIVAL := DatosCombate.ATAQUES
+var luchador := "lightdrog"                # con quien luchas: Engine meta "luchador" (lo pone el bestiario)
+var ataques: Array = DatosCombate.ATAQUES  # los de tu criatura (tabla compartida con el bestiario: datos_combate.gd)
 
 var base_dir := ""
 var jugador
@@ -90,8 +90,17 @@ func _ready() -> void:
 	_mundo()
 	var path := base_dir.path_join(CRIATURA)
 	_cargar_progreso()
+	luchador = String(Engine.get_meta("luchador", "lightdrog"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--luchador="):                 # pruebas: --luchador=skylance
+			luchador = a.get_slice("=", 1)
+	if not DatosCombate.LUCHADORES.has(luchador):
+		luchador = "lightdrog"
+	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
+	ataques = datos.ataques
+	var forma := clampi(fase if luchador == "lightdrog" else 1, 1, datos.glb.size())
 	jugador = Luchador.new()
-	jugador.nombre = ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
+	jugador.nombre = datos.nombre[forma - 1]
 	jugador.position = Vector3(0, 0, -1.75)
 	add_child(jugador)
 	rival = Luchador.new()
@@ -100,8 +109,10 @@ func _ready() -> void:
 	rival.rotation_degrees.y = 180.0
 	rival.gain_db = -10.0
 	add_child(rival)
-	if not jugador.cargar(base_dir.path_join([CRIATURA, CRIATURA_COLT, CRIATURA_MAX][fase - 1])) or not rival.cargar(path):
+	if not jugador.cargar(base_dir.path_join(datos.glb[forma - 1])) or not rival.cargar(path):
 		push_error("No se pudo cargar " + path)
+	jugador.escala *= float(datos.get("escala_combate", 1.0))     # el pez es muy largo: algo mas pequeno en la arena
+	jugador.cuerpo.scale = Vector3.ONE * jugador.escala
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
 	_aplicar_mejoras()
 	rival.rayos.objetivo = jugador
@@ -300,6 +311,7 @@ func _ui() -> void:
 		var h = Hud.new()
 		var l = jugador if quien == "jugador" else rival
 		h.nombre = l.nombre
+		h.agua = quien == "jugador" and luchador == "skylance"
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -336,7 +348,7 @@ func _ui() -> void:
 	fila.offset_top = -132; fila.offset_bottom = -22
 	fila.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ui.add_child(fila)
-	for i in ATAQUES.size():
+	for i in ataques.size():
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(118, 118)
 		b.focus_mode = Control.FOCUS_NONE
@@ -348,8 +360,8 @@ func _ui() -> void:
 		fila.add_child(b)
 		cartas.append(b)
 		var g := Glifo.new()
-		g.tipo = ATAQUES[i].tipo
-		g.pips = ATAQUES[i].pips
+		g.tipo = ataques[i].tipo
+		g.pips = ataques[i].pips
 		g.tecla = str(i + 1)
 		g.set_anchors_preset(Control.PRESET_FULL_RECT)
 		b.add_child(g)
@@ -463,8 +475,8 @@ func _actualizar_ui() -> void:
 	huds["jugador"].falta_energia = _falta_energia_t > 0.0
 	_falta_energia_t = maxf(0.0, _falta_energia_t - get_process_delta_time())
 	chispas_lbl.text = str(chispas_total)
-	for i in ATAQUES.size():
-		var a: Dictionary = ATAQUES[i]
+	for i in ataques.size():
+		var a: Dictionary = ataques[i]
 		var b: Button = cartas[i]
 		var g = glifos[i]
 		g.recarga = 0.0
@@ -601,7 +613,7 @@ func _celebrar(ganador_l) -> void:
 	ganador_l.celebrar()
 	_guardar_progreso()
 	var probar := OS.get_cmdline_user_args().has("--probar_evolucion")
-	if ganador_l == jugador and fase < 3 and (not _auto or probar):
+	if ganador_l == jugador and luchador == "lightdrog" and fase < 3 and (not _auto or probar):
 		get_tree().create_timer(7.5).timeout.connect(_algo_ocurre)
 	elif not _auto or OS.get_cmdline_user_args().has("--probar_base"):
 		get_tree().create_timer(10.0).timeout.connect(_volver_base)     # el juego sigue unos segundos y volvemos solos
@@ -618,7 +630,7 @@ func _celebrar(ganador_l) -> void:
 
 
 func _jugador_ataca(i: int) -> void:
-	if estado == "lucha" and not jugador.atacar(ATAQUES[i]) and jugador.energia < ATAQUES[i].coste:
+	if estado == "lucha" and not jugador.atacar(ataques[i]) and jugador.energia < ataques[i].coste:
 		_falta_energia_t = 0.5
 
 
@@ -648,7 +660,7 @@ func _ia(delta: float) -> void:
 	_ia_t = _rng.randf_range(0.5, 1.3)
 	# el ataque mas fuerte que pueda pagar, con algo de azar
 	var opciones: Array = []
-	for a in ATAQUES:
+	for a in ATAQUES_RIVAL:
 		if rival.puede_atacar(a):
 			opciones.append(a)
 	if opciones.is_empty():
@@ -703,11 +715,11 @@ func _process(delta: float) -> void:
 				if _auto_t <= 0.0:
 					_auto_t = _rng.randf_range(0.6, 1.6)
 					var ops: Array = []
-					for i in ATAQUES.size():
-						if jugador.puede_atacar(ATAQUES[i]):
+					for i in ataques.size():
+						if jugador.puede_atacar(ataques[i]):
 							ops.append(i)
 					if _solo >= 0:
-						ops = [_solo] if jugador.puede_atacar(ATAQUES[_solo]) else []
+						ops = [_solo] if jugador.puede_atacar(ataques[_solo]) else []
 					if not ops.is_empty():
 						_jugador_ataca(ops[-1] if _rng.randf() < 0.5 else ops[_rng.randi() % ops.size()])
 	_camara_lenta()
@@ -747,8 +759,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if estado != "lucha":
 		return
-	for i in ATAQUES.size():
-		if k.keycode == ATAQUES[i].tecla:
+	for i in ataques.size():
+		if k.keycode == ataques[i].tecla:
 			_jugador_ataca(i)
 			return
 	if k.keycode == KEY_SPACE:
@@ -1006,7 +1018,7 @@ func _poner_aviso(si: bool, guardar := true) -> void:
 
 
 # ----------------------------------------------------------- mejoras tienda ----
-## Mejoras compradas en la tienda (user://progreso.json "mejoras"): solo para TU Lightdrog
+## Mejoras compradas en la tienda (user://progreso.json "mejoras"): para TU criatura (el rival no las tiene)
 func _aplicar_mejoras() -> void:
 	var m: Dictionary = _progreso.get("mejoras", {})
 	jugador.vida_max = 100.0 + 12.0 * int(m.get("vida", 0))

@@ -1,7 +1,8 @@
 extends Node3D
 ## BESTIARIO (la base): fichas de nuestras criaturas. La seleccionada se ve en 3D sobre un pedestal.
 ##   Lightdrog Pup (fase 1) · Lightdrog Colt (fase 2, bloqueado hasta evolucionar) · ??? (fase 3, Max)
-## Desde aqui se va al combate.
+## Desde aqui se va al combate: el boton Combatir lleva a la criatura de la pestaña abierta (Engine meta
+## "luchador"). Al venir del mapa a pelear (meta "elegir_luchador" = escena de vuelta) el titulo pide elegir.
 
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
@@ -38,6 +39,7 @@ const FICHAS_SKY := [
 var base_dir := ""
 var linea := 0                   # 0 = Lightdrog, 1 = Skylance (pestañas)
 var skylance := false            # capturado en el Arrecife Cristal
+var _eligiendo := ""             # se vino a elegir luchador (desde el mapa): a donde vuelve el combate
 var columna: VBoxContainer
 var pestanas: Array = []
 var evolucionado := false
@@ -87,6 +89,9 @@ func _ready() -> void:
 			skylance = bool(d.get("skylance", false))
 	if Engine.has_meta("volver_a"):
 		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
+	if Engine.has_meta("elegir_luchador"):
+		_eligiendo = String(Engine.get_meta("elegir_luchador"))
+		Engine.remove_meta("elegir_luchador")
 	# musica del menu (la misma que el menu de inicio y el laboratorio: sigue por donde iba)
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
 	_escena()
@@ -230,7 +235,7 @@ func _ui() -> void:
 	ui.theme = th
 
 	var titulo := Label.new()
-	titulo.text = "BESTIARIO"
+	titulo.text = "ELIGE TU LUCHADOR" if _eligiendo != "" else "BESTIARIO"
 	titulo.add_theme_font_size_override("font_size", 40)
 	titulo.add_theme_color_override("font_color", ACCENT)
 	titulo.position = Vector2(36, 24)
@@ -445,21 +450,29 @@ func _elegir(i: int) -> void:
 	texto_lbl.text = f.texto if desbloq or f.glb == "" else "Todavía no lo has visto. Quizá algún día tu Lightdrog..."
 	if linea == 1 and not desbloq:
 		texto_lbl.text = "Búscalo en el Arrecife Cristal (mapa del mundo)." if i == 0 else "Todavía no lo has visto. Quizá algún día tu Skylance..."
-	combatir.visible = linea == 0
-	# se combate con la forma actual de tu Lightdrog
-	combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
-	if not capturado:
-		combatir.text = "◎  Cazar un Lightdrog"
+	# se combate con la forma actual de la criatura de la pestaña (el Skylance, cuando lo hayas capturado)
+	combatir.visible = linea == 0 or skylance
+	if linea == 1:
+		combatir.text = "⚔  Combatir con Skylance Pup"
+	else:
+		combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
+		if not capturado:
+			combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
-	_ficha_combate(desbloq and f.glb != "" and linea == 0)
-	ficha_panel.visible = linea == 0
+	_ficha_combate(desbloq and f.glb != "")
 
 
 func _ir_combate() -> void:
+	if not combatir.visible:
+		return                                     # pestaña Skylance sin Skylance capturado
+	Engine.set_meta("luchador", "skylance" if linea == 1 else "lightdrog")
+	if _eligiendo != "":
+		Engine.set_meta("volver_a", _eligiendo)    # el combate vuelve a donde se eligio (el mapa)
 	var tw := create_tween()
 	tw.tween_property(fundido, "color:a", 1.0, 0.8)
 	# sin Lightdrog todavia: primero hay que cazarlo
-	tw.tween_callback(func(): get_tree().change_scene_to_file("res://combate.tscn" if capturado else "res://caza.tscn"))
+	var escena := "res://combate.tscn" if capturado or linea == 1 else "res://caza.tscn"
+	tw.tween_callback(func(): get_tree().change_scene_to_file(escena))
 
 
 func _process(delta: float) -> void:
@@ -584,7 +597,7 @@ func _ficha_combate(visible_: bool) -> void:
 	var sep := HSeparator.new()
 	ficha_caja.add_child(sep)
 	ficha_caja.add_child(_lbl("ATAQUES", 16, ACCENT))
-	for atk in DatosCombate.ATAQUES:
+	for atk in DatosCombate.LUCHADORES["skylance" if linea == 1 else "lightdrog"].ataques:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		var g = Glifo.new()
