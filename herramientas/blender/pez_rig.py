@@ -29,6 +29,9 @@ scn.render.fps = 25
 # (cabeza mirando a -Y, Z arriba; el cuerpo baja en diagonal de la cabeza a la cola)
 #  cuerpo: (hueso, cabeza, punta) de la cadena central; juntas: y de cada articulacion de la cadena
 #  zc: centro del cuerpo en z por y; ala: (y donde empieza, y donde acaba, |x| del hombro, |x| ala1/ala2, ala2/ala3)
+#  pegote_zmax: piezas sueltas de la linea media del vientre (entre las pelvicas) por debajo de esto: fuera
+#  espina: (y0, y1, z max, |x| max) pico de la piel en la linea media del vientre (tras las pelvicas): fuera y se tapa
+#  pel_eje: la aleta pelvica llega hasta el eje (su lobulo de atras se curva hacia dentro)
 #  pel: (z vientre, y0, y1); cinf: (z donde empieza el lobulo, y donde empieza); boca: y maxima de la linea de la boca
 PERFILES = {
     'pup': dict(
@@ -43,7 +46,7 @@ PERFILES = {
         juntas=[-0.48, -0.35, -0.05, 0.30, 0.43, 0.56, 0.70, 0.85],
         zc=([-0.5, -0.05, 0.30, 0.6], [0.78, 0.66, 0.59, 0.5]),
         ala=(-0.45, 0.42, 0.085, 0.17, 0.33, 0.56),
-        pel=(0.53, -0.03, 0.23), cinf=(0.45, 0.53), boca=-0.655),
+        pel=(0.53, -0.03, 0.23), cinf=(0.45, 0.53), boca=-0.655, pegote_zmax=0.56),
     'colt': dict(
         bones=[("hips", (0, 0.30, 0.74), (0, -0.05, 0.88)), ("spine", (0, -0.05, 0.88), (0, -0.35, 0.95)),
                ("neck", (0, -0.35, 0.95), (0, -0.52, 0.98)), ("head", (0, -0.52, 0.98), (0, -1.0, 1.0)),
@@ -56,14 +59,16 @@ PERFILES = {
         juntas=[-0.52, -0.35, -0.05, 0.30, 0.40, 0.50, 0.66, 0.82],
         zc=([-0.6, -0.05, 0.30, 0.6], [0.97, 0.90, 0.74, 0.5]),
         ala=(-0.6, 0.35, 0.11, 0.20, 0.38, 0.62),
-        pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67),
+        pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67, pegote_zmax=0.75, pel_eje=True,
+        espina=(0.13, 0.22, 0.675, 0.015)),
 }
 PF = PERFILES[PERFIL]
 print('[pez] perfil', PERFIL)
 
-# (pup) fuera el trozo suelto de la linea media del vientre, entre las pelvicas: en el modelo de Tripo es una
-# laminilla mal puesta y el espejo la deja como un pegote retorcido colgando. No es ninguna aleta: se borra.
-if PERFIL == 'pup':
+# fuera los trozos sueltos de la linea media del vientre, entre las pelvicas: en el modelo de Tripo son laminillas
+# mal puestas (pup: el espejo la deja como un pegote retorcido; colt: una aleta tiesa pegada a las caderas que no
+# se mueve). No son ninguna aleta de verdad: se borran.
+if PF.get('pegote_zmax'):
     _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
     _vis, _fuera = set(), []
     for _v in _bm.verts:
@@ -76,11 +81,26 @@ if PERFIL == 'pup':
                 continue
             _vis.add(_x.index); _I.append(_x); _st.extend(e.other_vert(_x) for e in _x.link_edges)
         _P = np.array([q.co[:] for q in _I]); _c = _P.mean(0)
-        if len(_I) < 1000 and abs(_c[0]) < 0.01 and -0.15 < _c[1] < 0.15 and _P[:, 2].max() < 0.56:
+        if len(_I) < 1000 and abs(_c[0]) < 0.01 and -0.15 < _c[1] < 0.15 and _P[:, 2].max() < PF['pegote_zmax']:
             _fuera += _I
     bmesh.ops.delete(_bm, geom=_fuera, context='VERTS')
     _bm.to_mesh(me); _bm.free()
     print('[pez] pegote del vientre quitado: %d vertices' % len(_fuera))
+# pico de la PIEL colgando en la linea media, detras de las pelvicas (colt: un piquito doble entre las dos aletas).
+# No es pieza suelta: se borran sus caras y el corte que deja en el vientre se tapa.
+if PF.get('espina'):
+    _y0, _y1, _zt, _xm = PF['espina']
+    _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
+    _dentro = lambda q: _y0 < q.co.y < _y1 and q.co.z < _zt and abs(q.co.x) < _xm
+    _caras = [f for f in _bm.faces if all(_dentro(q) for q in f.verts)]
+    bmesh.ops.delete(_bm, geom=_caras, context='FACES_ONLY')
+    _sueltos = [q for q in _bm.verts if not q.link_faces]
+    bmesh.ops.delete(_bm, geom=_sueltos, context='VERTS')
+    _abiertas = [e for e in _bm.edges if len(e.link_faces) == 1 and all(_y0 - 0.02 < q.co.y < _y1 + 0.02 and abs(q.co.x) < _xm + 0.02 for q in e.verts)]
+    _tapa = bmesh.ops.holes_fill(_bm, edges=_abiertas, sides=0)['faces']
+    bmesh.ops.triangulate(_bm, faces=_tapa)
+    _bm.to_mesh(me); _bm.free()
+    print('[pez] pico del vientre quitado: %d caras, %d aristas tapadas' % (len(_caras), len(_abiertas)))
 BONES = [("root", (0, 0.10, 0.0), (0, -0.25, 0.0), None)]
 _padre = {"hips": "root", "spine": "hips", "neck": "spine", "head": "neck", "jaw": "head", "tail1": "hips",
           "tail2": "tail1", "tail3": "tail2", "tail4": "tail3", "tail5": "tail4", "cola_inf": "tail2"}
@@ -208,6 +228,30 @@ ala = np.stack([1 - smooth(j1 - 0.03, j1 + 0.03, s), smooth(j1 - 0.03, j1 + 0.03
 # 4) aletas pelvicas: por debajo del vientre, a los lados, en el centro del cuerpo
 zv, py0, py1 = PF['pel']
 f_pel = smooth(0.035, 0.07, s) * smooth(zv + 0.025, zv - 0.03, z) * smooth(py0 - 0.03, py0 + 0.03, y) * smooth(py1 + 0.03, py1 - 0.03, y) * (1 - f_ala)
+lado_pel = (x >= 0).astype(float)
+if PF.get('pel_eje'):
+    # (colt) el lobulo de atras de la pelvica se curva hasta el eje: sin esto se queda pegado a las caderas y no
+    # aletea. Solo la piel PRINCIPAL (las piezas sueltas, como la aleta anal, siguen con la regla de antes) y solo
+    # bien por debajo del vientre; en el eje el peso se reparte entre las dos aletas
+    _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
+    _vis = np.zeros(len(V), bool); _islas = []
+    for _v in _bm.verts:
+        if _vis[_v.index]:
+            continue
+        _st, _I = [_v], []
+        _vis[_v.index] = True
+        while _st:
+            _q = _st.pop(); _I.append(_q.index)
+            for _e in _q.link_edges:
+                _o = _e.other_vert(_q)
+                if not _vis[_o.index]:
+                    _vis[_o.index] = True; _st.append(_o)
+        _islas.append(_I)
+    _bm.free()
+    principal = np.zeros(len(V), bool); principal[max(_islas, key=len)] = True
+    f_eje = smooth(zv - 0.03, zv - 0.07, z) * smooth(py0 - 0.03, py0 + 0.03, y) * smooth(py1 + 0.03, py1 - 0.03, y) * (1 - f_ala) * principal
+    f_pel = np.maximum(f_pel, f_eje)
+    lado_pel = smooth(-0.01, 0.01, x)
 # 5) lobulo inferior de la cola
 zl, yl = PF['cinf']
 f_cinf = smooth(zl + 0.025, zl - 0.03, z) * smooth(yl - 0.03, yl + 0.03, y)
@@ -220,8 +264,8 @@ izq = x >= 0
 for k in range(3):
     W[:, col[f"ala{k + 1}.L"]] += f_ala * ala[:, k] * izq
     W[:, col[f"ala{k + 1}.R"]] += f_ala * ala[:, k] * ~izq
-W[:, col["aleta_pel.L"]] += f_pel * izq
-W[:, col["aleta_pel.R"]] += f_pel * ~izq
+W[:, col["aleta_pel.L"]] += f_pel * lado_pel
+W[:, col["aleta_pel.R"]] += f_pel * (1 - lado_pel)
 W[:, col["cola_inf"]] += f_cinf
 
 # 6) piezas sueltas de la CABEZA rigidas: ojos -> cabeza, lengua/dientes de abajo -> mandibula.
