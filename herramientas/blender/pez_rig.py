@@ -60,6 +60,27 @@ PERFILES = {
 }
 PF = PERFILES[PERFIL]
 print('[pez] perfil', PERFIL)
+
+# (pup) fuera el trozo suelto de la linea media del vientre, entre las pelvicas: en el modelo de Tripo es una
+# laminilla mal puesta y el espejo la deja como un pegote retorcido colgando. No es ninguna aleta: se borra.
+if PERFIL == 'pup':
+    _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
+    _vis, _fuera = set(), []
+    for _v in _bm.verts:
+        if _v.index in _vis:
+            continue
+        _st, _I = [_v], []
+        while _st:
+            _x = _st.pop()
+            if _x.index in _vis:
+                continue
+            _vis.add(_x.index); _I.append(_x); _st.extend(e.other_vert(_x) for e in _x.link_edges)
+        _P = np.array([q.co[:] for q in _I]); _c = _P.mean(0)
+        if len(_I) < 1000 and abs(_c[0]) < 0.01 and -0.15 < _c[1] < 0.15 and _P[:, 2].max() < 0.56:
+            _fuera += _I
+    bmesh.ops.delete(_bm, geom=_fuera, context='VERTS')
+    _bm.to_mesh(me); _bm.free()
+    print('[pez] pegote del vientre quitado: %d vertices' % len(_fuera))
 BONES = [("root", (0, 0.10, 0.0), (0, -0.25, 0.0), None)]
 _padre = {"hips": "root", "spine": "hips", "neck": "spine", "head": "neck", "jaw": "head", "tail1": "hips",
           "tail2": "tail1", "tail3": "tail2", "tail4": "tail3", "tail5": "tail4", "cola_inf": "tail2"}
