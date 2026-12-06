@@ -2,7 +2,7 @@
 1. SIMETRIA: la cabeza se horneo con una isla de textura por lado y quedaron distintas (la franja blanca
    de delante de los ojos, los blancos de la boca). Cada texel del lado x>0 toma el color de su punto espejo
    (-x, y, z) del lado x<0 (que tiene mas resolucion). Vale para todas las texturas de la piel.
-2. MANCHAS BLANCAS: sillas blancas de borde irregular sobre el lomo y manchitas en los flancos. Se calculan
+2. MANCHAS BLANCAS, solo en la CARA: una franja en el pico y manchitas en las mejillas, de borde de nube. Se calculan
    con |x| (posicion en el cuerpo), asi salen iguales a los dos lados. Alas y aletas no se tocan.
 Va DESPUES de pez_cabeza_limpia.py (pup) y antes de pez_anim.py.
 Uso: blender --background pez_cabeza.blend --python pez_manchas.py -- <salida.blend>
@@ -15,8 +15,9 @@ from mathutils.kdtree import KDTree
 OUT = sys.argv[sys.argv.index('--') + 1]
 BLANCO = np.array([0.86, 0.91, 0.98])
 # sillas: (y centro, medio ancho en y); se estrechan hacia el vientre
-SILLAS = [(-0.80, 0.02), (-0.46, 0.03), (-0.10, 0.035), (0.22, 0.03), (0.52, 0.025)]
-MOTAS = 0.45                  # umbral del ruido de las manchitas de los flancos (mas alto = menos)
+SILLAS = [(-0.80, 0.02)]      # una franja en el pico (la de delante de los ojos ya viene en la textura)
+MOTAS = 0.30                  # umbral del ruido de las manchitas de las mejillas (mas alto = menos)
+Y_CARA = -0.48                # solo en la cara: por detras de esto, nada (el cuerpo con su color)
 FUERZA = 0.8                 # cuanto blanquea una mancha (1 = blanco del todo)
 ANCHO_CUERPO = 0.15           # |x| a partir del cual ya es ala/aleta: sin manchas
 
@@ -72,6 +73,7 @@ def mascara(P):
     m = np.maximum(m, motas)
     m *= smooth(ANCHO_CUERPO, ANCHO_CUERPO - 0.03, ax)               # nada en alas ni aletas pares
     m *= smooth(-1.02, -0.9, y)                                      # la punta del pico sin manchas
+    m *= smooth(Y_CARA + 0.06, Y_CARA - 0.04, y)                     # solo la cara
     return m
 
 def rasterizar(img, tris):
@@ -144,10 +146,21 @@ for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
     orig = col.copy()
     pos = np.nonzero(P[:, 0] > 0.002)[0]
     n_cp = 0
+    # primero en la MISMA textura (si no, el ojo coge el color de la mejilla de la otra) y si no, en todas
+    negs = np.nonzero(P[:, 0] < -0.002)[0]
+    kd1 = KDTree(len(negs))
+    for k in negs:
+        kd1.insert(P[k], int(k))
+    kd1.balance()
     for k in pos:
         p = P[k]
-        _, j, d = kd.find((-p[0], p[1], p[2]))
-        if j is not None and d < 0.03:             # la cabeza rehecha no es simetrica al milimetro
+        q = (-p[0], p[1], p[2])
+        _, j, d = kd1.find(q)
+        if j is not None and d < 0.01:
+            col[k] = orig[j]; n_cp += 1
+            continue
+        _, j, d = kd.find(q)
+        if j is not None and d < 0.01:
             col[k] = fuente_col[j]; n_cp += 1
     m = mascara(P)[:, None] * FUERZA
     lum = col.mean(1, keepdims=True)
