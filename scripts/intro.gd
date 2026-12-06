@@ -1,13 +1,14 @@
 extends Control
 ## INTRO del juego: el video de la doctora Irene Sole (generado con Seedance) que nos cuenta como cazar al
-## Lightdrog. Se puede saltar (cualquier tecla o clic) y al acabar se va al bestiario.
-## Subtitulos en intro/intro.subs.json: [{"t0": s, "t1": s, "txt": "..."}].
+## Lightdrog. Se puede saltar (cualquier tecla o clic) y al acabar se va al mapa del mundo (Engine meta "tras_intro").
+## Subtitulos junto al video (intro/intro.subs.json): [{"t0": s, "t1": s, "txt": "..."}].
 ## Pruebas: --captura=1,5,... guarda capturas en capturas/intro_XX.png
 
-const VIDEO := "res://intro/intro.ogv"
-const SUBS := "res://intro/intro.subs.json"
+const VIDEO_DEFECTO := "res://intro/intro.ogv"   # o el que pida quien la abre (Engine meta "intro_video")
 const SIGUIENTE_DEFECTO := "res://bestiario.tscn"   # o la escena que pida el menu (Engine meta "tras_intro")
 
+var _video_ruta := VIDEO_DEFECTO
+var _subs_ruta := ""
 var video: VideoStreamPlayer
 var sub: Label
 var saltar: Label
@@ -20,6 +21,10 @@ var _capturas: Array = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	if Engine.has_meta("intro_video"):
+		_video_ruta = String(Engine.get_meta("intro_video"))
+		Engine.remove_meta("intro_video")
+	_subs_ruta = _video_ruta.get_basename() + ".subs.json"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
@@ -28,11 +33,11 @@ func _ready() -> void:
 	fondo.color = Color.BLACK
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fondo)
-	if not ResourceLoader.exists(VIDEO):
+	if not ResourceLoader.exists(_video_ruta):
 		_ir.call_deferred()                       # sin video todavia: directo al juego
 		return
 	video = VideoStreamPlayer.new()
-	video.stream = load(VIDEO)
+	video.stream = load(_video_ruta)
 	video.expand = true
 	video.set_anchors_preset(Control.PRESET_FULL_RECT)
 	video.finished.connect(_ir)
@@ -62,8 +67,8 @@ func _ready() -> void:
 	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(negro)
 	create_tween().tween_property(negro, "color:a", 0.0, 1.0)
-	if FileAccess.file_exists(SUBS):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(SUBS))
+	if FileAccess.file_exists(_subs_ruta):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(_subs_ruta))
 		if d is Array:
 			subs = d
 	video.play()

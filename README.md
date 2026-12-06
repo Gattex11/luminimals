@@ -28,20 +28,22 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 ![Bestiario con la ficha de combate](docs/capturas/bestiario_ficha.jpg)
 
-### 🐟 En camino: Skylance (tipo agua)
+### 🐟 Skylance (tipo agua)
 
-Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio; faltan su retrato, su ficha en el Bestiario y los efectos de agua en combate.
+Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio y el Pup **se captura en el capítulo 2** (Arrecife Cristal). Falta que pueda combatir (efectos de agua en combate).
 
 ---
 
 ## 🎮 Qué se puede hacer ya
 
 - **Menú de inicio** → *Iniciar juego*: una científica, la **Dra. Irene Solé**, te explica en vídeo cómo cazar criaturas eléctricas.
+- **Mapa del mundo 3D**: la Tierra con sus continentes reales (datos de Natural Earth), con destinos de **historia** (dorados) y de **combate** (rojos) que se desbloquean al avanzar.
 - **La caza del primer Lightdrog** (en primera persona, a través del *visor*):
   1. **Rastreo**: es invisible; sigue la señal y los pitidos y mantén el clic para escanearlo.
   2. **Debilitar**: dale descargas cuando brille en cian (¡CLIC AHORA!) y cúbrete cuando ataque.
   3. **Captura**: mantén el visor sobre él mientras forcejea.
   La primera caza tiene un **tutorial obligatorio** fase a fase.
+- **Capítulo 2 · Arrecife Cristal**: la caza del **Skylance** bajo el agua. Lo rastreas entre las algas, sale disparado y lo persigues por un **recorrido de 12 aros de luz** (entre arcos de roca y, al final, saltando sobre las olas al atardecer). Cruza al menos 7 o se escapa; luego, captúralo.
 - **Duelos** con 4 ataques por glifos, **escudo** y **esquiva perfecta** (con o sin aviso visual).
   - La **energía es un recurso precioso**: empiezas al máximo, se recarga despacio, y sin energía no puedes ni bloquear ni esquivar (la guardia se rompe).
   - *Regla de oro*: el golpeado no se recupera antes de que el atacante termine su ataque.
@@ -49,7 +51,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 - **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
 - **Tienda**: mejoras permanentes (vida, recarga de energía, daño, reflejos) y consumibles.
 - **Evolución**: al ganar con el Pup "algo está ocurriendo…" y evoluciona en un prado al atardecer (Pup → Colt → Max).
-- **Bestiario**: tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras).
+- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras).
 - **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 
 | Caza: rastreo | Caza: debilitar | Tienda |

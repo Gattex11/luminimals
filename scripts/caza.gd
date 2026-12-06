@@ -6,7 +6,7 @@ extends Node3D
 ##      cian) haz clic sobre el para darle una descarga. Si va a atacarte, mantén ESPACIO (escudo) o el visor
 ##      pierde bateria. 3 descargas = debilitado. Bateria a 0 = se escapa y vuelves a rastrear.
 ##   3. CAPTURA: manten el clic sobre el mientras forcejea hasta llenar el anillo.
-## Al capturarlo se guarda en el progreso ("capturado": true) y se va al bestiario.
+## Al capturarlo se guarda en el progreso ("capturado": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2,... (capturas/caza_XX.png)
 
 const Luchador := preload("res://scripts/luchador.gd")
@@ -782,7 +782,7 @@ func _capturado() -> void:
 		create_tween().tween_property(flash, "color:a", 0.0, 1.2)
 		_decir("¡LIGHTDROG CAPTURADO!", "Ahora es tu compañero.")
 		_ayuda_fase("")
-		_doctora("«¡Increíble! Cuídalo bien… y prepárate: no será el último.»"))
+		_doctora("«¡Increíble! Cuídalo bien… Mira el mapa: hay nuevas señales.»"))
 	if musica:
 		create_tween().tween_property(musica, "volume_db", -80.0, 2.0)
 	_guardar()
@@ -791,7 +791,7 @@ func _capturado() -> void:
 	fin.tween_property(fundido, "color:a", 1.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://bestiario.tscn"))
+		get_tree().change_scene_to_file("res://mapa.tscn"))
 
 
 func _poner_brillo() -> void:
@@ -876,4 +876,4 @@ func _unhandled_input(event: InputEvent) -> void:
 			_clic(mb.position)
 	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://menu.tscn")
+		get_tree().change_scene_to_file("res://mapa.tscn")

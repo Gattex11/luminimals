@@ -296,7 +296,11 @@ func _comprar_consumible(it: Dictionary) -> void:
 func _volver() -> void:
 	var tw := create_tween()
 	tw.tween_property(fundido, "color:a", 1.0, 0.5)
-	tw.tween_callback(func(): get_tree().change_scene_to_file("res://bestiario.tscn"))
+	tw.tween_callback(func():
+		var v := String(Engine.get_meta("volver_a", "res://bestiario.tscn"))     # al mapa si se vino desde el
+		if Engine.has_meta("volver_a"):
+			Engine.remove_meta("volver_a")
+		get_tree().change_scene_to_file(v))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

@@ -23,7 +23,23 @@ const FICHAS := [
 	 "texto": "La forma definitiva del Lightdrog: una bestia colosal que domina el rayo por completo. Su cola acaba en una maza de pinchos cargada de electricidad y sus rugidos hacen temblar el suelo."},
 ]
 
+const FICHAS_SKY := [
+	{"id": "sky_pup", "nombre": "Skylance Pup", "fase": "Fase 1", "glb": "criaturas/propias/skylance_pup.glb",
+	 "retrato": "retratos/skylance_pup.png", "retrato_escala": 0.8, "tipo": "Agua",
+	 "texto": "Un pez volador joven, tímido y rapidísimo. Cuando se asusta salta del agua y planea sobre las olas dejando aros de luz. Aún le quedan manchas blancas en la cara."},
+	{"id": "sky_colt", "nombre": "Skylance Colt", "fase": "Fase 2", "glb": "criaturas/propias/skylance_colt.glb",
+	 "retrato": "retratos/skylance_colt.png", "tipo": "Agua",
+	 "texto": "Su evolución: aletas como velas y una cresta afilada. Corta las olas a tanta velocidad que los pescadores lo confunden con un relámpago azul."},
+	{"id": "sky_max", "nombre": "Skylance Max", "fase": "Fase 3", "glb": "criaturas/propias/skylance_max.glb",
+	 "retrato": "retratos/skylance_max.png", "tipo": "Agua",
+	 "texto": "La forma definitiva del Skylance. Sus alas son tan grandes que puede planear durante kilómetros sin tocar el agua."},
+]
+
 var base_dir := ""
+var linea := 0                   # 0 = Lightdrog, 1 = Skylance (pestañas)
+var skylance := false            # capturado en el Arrecife Cristal
+var columna: VBoxContainer
+var pestanas: Array = []
 var evolucionado := false
 var fase := 1
 var chispas := 0
@@ -58,6 +74,8 @@ func _ready() -> void:
 		if a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
+		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance
+			linea = clampi(int(a.get_slice("=", 1)), 0, 1)
 	if FileAccess.file_exists(PROGRESO):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
@@ -66,14 +84,23 @@ func _ready() -> void:
 			chispas = int(d.get("chispas", 0))
 			capturado = bool(d.get("capturado", true))
 			mejoras = d.get("mejoras", {})
+			skylance = bool(d.get("skylance", false))
+	if Engine.has_meta("volver_a"):
+		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
 	# musica del menu (la misma que el menu de inicio y el laboratorio: sigue por donde iba)
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
 	_escena()
 	_ui()
-	_elegir(fase - 1)
+	_elegir(fase - 1 if linea == 0 else 0)
+
+
+func _fichas() -> Array:
+	return FICHAS if linea == 0 else FICHAS_SKY
 
 
 func _desbloqueada(i: int) -> bool:
+	if linea == 1:
+		return skylance and i == 0          # el Skylance aun no evoluciona
 	return capturado and i < fase
 
 
@@ -151,7 +178,7 @@ func _poner_criatura(i: int) -> void:
 	if bicho:
 		bicho.queue_free()
 		bicho = null
-	var f: Dictionary = FICHAS[i]
+	var f: Dictionary = _fichas()[i]
 	if f.glb == "":
 		return                                   # el Max aun no existe: pedestal vacio con un "?"
 	bicho = Luchador.new()
@@ -161,6 +188,8 @@ func _poner_criatura(i: int) -> void:
 	# empieza DE CARA a la camara (el modelo mira a +Z); el jugador luego lo gira arrastrando
 	var a_cam := cam.global_position - soporte.global_position
 	bicho.rotation.y = atan2(a_cam.x, a_cam.z)
+	if linea == 1:
+		bicho.rotation.y += 0.75                    # el pez, de 3/4: de frente solo se le ven las alas
 	_giro = 0.0
 	soporte.rotation.y = 0.0
 	bicho.ap.animation_finished.connect(func(n):
@@ -237,6 +266,14 @@ func _ui() -> void:
 	tienda.add_theme_color_override("font_color", Color("#ffe27a"))
 	tienda.pressed.connect(func(): get_tree().change_scene_to_file("res://tienda.tscn"))
 	ui.add_child(tienda)
+	var mapa := Button.new()
+	mapa.text = "◉  Mapa"
+	mapa.tooltip_text = "Mapa del mundo: historia y combates"
+	mapa.anchor_left = 1; mapa.anchor_right = 1
+	mapa.offset_left = -670; mapa.offset_right = -550; mapa.offset_top = 28; mapa.offset_bottom = 66
+	mapa.add_theme_color_override("font_color", Color("#7fe8ff"))
+	mapa.pressed.connect(func(): get_tree().change_scene_to_file("res://mapa.tscn"))
+	ui.add_child(mapa)
 
 	# FICHA DE COMBATE (stats y ataques de la criatura seleccionada), en el hueco central
 	ficha_panel = PanelContainer.new()
@@ -248,18 +285,83 @@ func _ui() -> void:
 	ficha_caja.add_theme_constant_override("separation", 8)
 	ficha_panel.add_child(ficha_caja)
 
-	# fichas (columna a la izquierda)
-	var col := VBoxContainer.new()
-	col.position = Vector2(36, 100)
-	col.add_theme_constant_override("separation", 14)
-	ui.add_child(col)
-	for i in FICHAS.size():
-		var f: Dictionary = FICHAS[i]
+	# pestañas de linea (Lightdrog / Skylance) y fichas (columna a la izquierda)
+	var tabs := HBoxContainer.new()
+	tabs.position = Vector2(36, 96)
+	tabs.add_theme_constant_override("separation", 10)
+	ui.add_child(tabs)
+	for k in 2:
+		var tb := Button.new()
+		tb.text = ["⚡  Lightdrog", "≈  Skylance"][k]
+		tb.custom_minimum_size = Vector2(185, 40)
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.add_theme_font_size_override("font_size", 18)
+		tb.pressed.connect(_cambiar_linea.bind(k))
+		tabs.add_child(tb)
+		pestanas.append(tb)
+	columna = VBoxContainer.new()
+	columna.position = Vector2(36, 148)
+	columna.add_theme_constant_override("separation", 14)
+	ui.add_child(columna)
+	_cartas()
+
+	# ficha seleccionada (abajo a la derecha)
+	var info := PanelContainer.new()
+	info.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(ACCENT, 0.4), 2))
+	info.anchor_left = 1; info.anchor_right = 1; info.anchor_top = 1; info.anchor_bottom = 1
+	info.offset_left = -560; info.offset_right = -36; info.offset_top = -250; info.offset_bottom = -36
+	ui.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 8)
+	info.add_child(iv)
+	nombre_lbl = Label.new(); nombre_lbl.add_theme_font_size_override("font_size", 28); iv.add_child(nombre_lbl)
+	fase_lbl = Label.new(); fase_lbl.add_theme_color_override("font_color", ACCENT); iv.add_child(fase_lbl)
+	texto_lbl = Label.new(); texto_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD; texto_lbl.custom_minimum_size.x = 490
+	texto_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.8)); iv.add_child(texto_lbl)
+	var botones := HBoxContainer.new()
+	botones.add_theme_constant_override("separation", 10)
+	iv.add_child(botones)
+	combatir = Button.new()
+	combatir.text = "⚔  Combatir"
+	combatir.custom_minimum_size = Vector2(220, 48)
+	combatir.add_theme_font_size_override("font_size", 20)
+	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
+	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
+	combatir.pressed.connect(_ir_combate)
+	botones.add_child(combatir)
+	var lab := Button.new()
+	lab.text = "Laboratorio"
+	lab.custom_minimum_size = Vector2(150, 48)
+	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
+	botones.add_child(lab)
+
+	fundido = ColorRect.new()
+	fundido.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundido.color = Color(0, 0, 0, 1)
+	fundido.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(fundido)
+	create_tween().tween_property(fundido, "color:a", 0.0, 0.8)
+
+
+## Las fichas de la linea elegida (se rehacen al cambiar de pestaña)
+func _cartas() -> void:
+	for c in columna.get_children():
+		columna.remove_child(c)
+		c.queue_free()
+	cartas.clear()
+	for k in pestanas.size():
+		var on := k == linea
+		var col := ACCENT if k == 0 else Color("#7ec8ff")
+		for est in ["normal", "hover", "pressed"]:
+			pestanas[k].add_theme_stylebox_override(est, _estilo(Color(col, 0.28 if on else 0.08), 10, col if on else Color(1, 1, 1, 0.12), 2))
+		pestanas[k].add_theme_color_override("font_color", Color.WHITE if on else Color(1, 1, 1, 0.55))
+	for i in _fichas().size():
+		var f: Dictionary = _fichas()[i]
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(380, 150)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func(): _elegir(i))
-		col.add_child(b)
+		columna.add_child(b)
 		var h := HBoxContainer.new()
 		h.set_anchors_preset(Control.PRESET_FULL_RECT)
 		h.offset_left = 12; h.offset_top = 10; h.offset_right = -12; h.offset_bottom = -10
@@ -318,47 +420,18 @@ func _ui() -> void:
 		v.add_child(fa)
 		cartas.append(b)
 
-	# ficha seleccionada (abajo a la derecha)
-	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(ACCENT, 0.4), 2))
-	info.anchor_left = 1; info.anchor_right = 1; info.anchor_top = 1; info.anchor_bottom = 1
-	info.offset_left = -560; info.offset_right = -36; info.offset_top = -250; info.offset_bottom = -36
-	ui.add_child(info)
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 8)
-	info.add_child(iv)
-	nombre_lbl = Label.new(); nombre_lbl.add_theme_font_size_override("font_size", 28); iv.add_child(nombre_lbl)
-	fase_lbl = Label.new(); fase_lbl.add_theme_color_override("font_color", ACCENT); iv.add_child(fase_lbl)
-	texto_lbl = Label.new(); texto_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD; texto_lbl.custom_minimum_size.x = 490
-	texto_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.8)); iv.add_child(texto_lbl)
-	var botones := HBoxContainer.new()
-	botones.add_theme_constant_override("separation", 10)
-	iv.add_child(botones)
-	combatir = Button.new()
-	combatir.text = "⚔  Combatir"
-	combatir.custom_minimum_size = Vector2(220, 48)
-	combatir.add_theme_font_size_override("font_size", 20)
-	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
-	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
-	combatir.pressed.connect(_ir_combate)
-	botones.add_child(combatir)
-	var lab := Button.new()
-	lab.text = "Laboratorio"
-	lab.custom_minimum_size = Vector2(150, 48)
-	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
-	botones.add_child(lab)
 
-	fundido = ColorRect.new()
-	fundido.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fundido.color = Color(0, 0, 0, 1)
-	fundido.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(fundido)
-	create_tween().tween_property(fundido, "color:a", 0.0, 0.8)
+func _cambiar_linea(k: int) -> void:
+	if k == linea:
+		return
+	linea = k
+	_cartas()
+	_elegir(0 if k == 1 else fase - 1)
 
 
 func _elegir(i: int) -> void:
 	sel = i
-	var f: Dictionary = FICHAS[i]
+	var f: Dictionary = _fichas()[i]
 	var desbloq := _desbloqueada(i)
 	for k in cartas.size():
 		var b: Button = cartas[k]
@@ -370,12 +443,16 @@ func _elegir(i: int) -> void:
 	nombre_lbl.text = f.nombre if desbloq else "???"
 	fase_lbl.text = "%s  ·  Tipo %s" % [f.fase, f.tipo if desbloq else "???"]
 	texto_lbl.text = f.texto if desbloq or f.glb == "" else "Todavía no lo has visto. Quizá algún día tu Lightdrog..."
+	if linea == 1 and not desbloq:
+		texto_lbl.text = "Búscalo en el Arrecife Cristal (mapa del mundo)." if i == 0 else "Todavía no lo has visto. Quizá algún día tu Skylance..."
+	combatir.visible = linea == 0
 	# se combate con la forma actual de tu Lightdrog
 	combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
 	if not capturado:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
-	_ficha_combate(desbloq and f.glb != "")
+	_ficha_combate(desbloq and f.glb != "" and linea == 0)
+	ficha_panel.visible = linea == 0
 
 
 func _ir_combate() -> void:
@@ -408,7 +485,7 @@ func _process(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(dir.path_join("best_%05.1f.png" % _capturas[0]))
 		_capturas.pop_front()
 		if OS.get_cmdline_user_args().has("--recorrer") and _capturas.size() > 0:
-			_elegir((sel + 1) % FICHAS.size())
+			_elegir((sel + 1) % _fichas().size())
 
 
 ## Clic sobre la criatura del pedestal: hace su idle action (solo si esta desbloqueada)
@@ -458,9 +535,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo:
 		if k.keycode == KEY_UP:
-			_elegir((sel + FICHAS.size() - 1) % FICHAS.size())
+			_elegir((sel + _fichas().size() - 1) % _fichas().size())
 		elif k.keycode == KEY_DOWN:
-			_elegir((sel + 1) % FICHAS.size())
+			_elegir((sel + 1) % _fichas().size())
 		elif k.keycode == KEY_ENTER:
 			_ir_combate()
 

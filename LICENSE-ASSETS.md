@@ -14,6 +14,10 @@ Notas:
   animaciones, texturas) con los scripts de `herramientas/blender/`.
 - Algunos sonidos parten de clips CC0 de Freesound, transformados.
 - El código (GDScript y Python) tiene licencia MIT (ver `LICENSE`).
+- El mapa de tierra/mar del planeta (`mapa/tierra.png`) se genera con `herramientas/mapa_tierra.py`
+  a partir de **Natural Earth** (ne_50m_land, dominio público, https://www.naturalearthdata.com).
+- Los efectos `sfx/aro.wav`, `sfx/fallo.wav` y `sfx/submarino.wav` se sintetizan con
+  `herramientas/audio/sinte_agua.py`.
 
 ## Medios generados con herramientas de IA
 

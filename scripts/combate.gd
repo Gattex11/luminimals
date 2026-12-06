@@ -3,7 +3,7 @@ extends Node3D
 ##   1-4 / clic   ataques (cuestan energía y tienen recarga)
 ##   Espacio      guardia (mantener): bloquea el 70 % del daño, gasta energía
 ##   Espacio (toque justo antes del golpe): ESQUIVA PERFECTA (corre hacia atras y vuelve)
-##   R            revancha      ·   Esc   volver al visor
+##   R            revancha      ·   Esc   salir
 
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
@@ -420,7 +420,7 @@ void fragment() {
 	ui.add_child(subcartel)
 
 	ayuda = Label.new()
-	ayuda.text = "1-4 atacar   ·   Espacio o botón de escudo: mantener = escudo, tocar justo antes del golpe = esquiva perfecta   ·   V aviso de esquiva   ·   Esc salir al bestiario"
+	ayuda.text = "1-4 atacar   ·   Espacio o botón de escudo: mantener = escudo, tocar justo antes del golpe = esquiva perfecta   ·   V aviso de esquiva   ·   Esc salir"
 	ayuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 	ayuda.add_theme_font_size_override("font_size", 13)
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
@@ -614,7 +614,7 @@ func _celebrar(ganador_l) -> void:
 	cartel.scale = Vector2(0.6, 0.6)
 	cartel.pivot_offset = cartel.size * 0.5
 	create_tween().tween_property(cartel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	subcartel.text = "Volviendo al bestiario..."
+	subcartel.text = "Volviendo al mapa..." if String(Engine.get_meta("volver_a", "")) == "res://mapa.tscn" else "Volviendo al bestiario..."
 
 
 func _jugador_ataca(i: int) -> void:
@@ -951,7 +951,15 @@ func _algo_ocurre() -> void:
 	tw.tween_callback(func(): get_tree().change_scene_to_file("res://evolucion.tscn"))
 
 
-## Vuelta a la base (el bestiario) con fundido a negro
+## A donde se vuelve: al mapa si se vino desde el (Engine meta "volver_a"), si no al bestiario
+func _vuelta() -> String:
+	var v := String(Engine.get_meta("volver_a", "res://bestiario.tscn"))
+	if Engine.has_meta("volver_a"):
+		Engine.remove_meta("volver_a")
+	return v
+
+
+## Vuelta a la base (el bestiario, o el mapa) con fundido a negro
 func _volver_base() -> void:
 	if estado == "evolucion" or estado == "saliendo":
 		return
@@ -968,7 +976,7 @@ func _volver_base() -> void:
 		tw.parallel().tween_property(musica, "volume_db", -40.0, 1.2)
 	if musica_victoria:
 		tw.parallel().tween_property(musica_victoria, "volume_db", -40.0, 1.2)
-	tw.tween_callback(func(): get_tree().change_scene_to_file("res://bestiario.tscn"))
+	tw.tween_callback(func(): get_tree().change_scene_to_file(_vuelta()))
 
 
 # ------------------------------------------------------- aviso de esquiva ----

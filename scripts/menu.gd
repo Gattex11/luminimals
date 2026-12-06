@@ -100,7 +100,7 @@ func _progreso() -> Dictionary:
 
 
 func _continuar() -> void:
-	_ir("res://bestiario.tscn")
+	_ir("res://mapa.tscn")
 
 
 func _nueva(habia: bool) -> void:
@@ -111,7 +111,7 @@ func _nueva(habia: bool) -> void:
 	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"chispas": 0, "fase": 1, "evolucionado": false, "capturado": false}))
-	Engine.set_meta("tras_intro", "res://caza.tscn")
+	Engine.set_meta("tras_intro", "res://mapa.tscn")          # la historia empieza en el mapa del mundo
 	_ir("res://intro.tscn")
 
 
