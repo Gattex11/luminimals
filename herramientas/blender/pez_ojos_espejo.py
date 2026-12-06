@@ -15,16 +15,22 @@ La MALLA de los ojos si es simetrica (cada vertice a ~0.5 mm de su espejo), asi 
   4. dentro de R_DENTRO se copia entero y hasta R_FUERA se funde con lo que habia (sin costura alrededor).
      En las texturas de color, rugosidad y metalico; el mapa de normales no (la malla ya es simetrica, y girar
      sus vectores al otro lado sacaba puntitos de brillo en el parpado). Se empaquetan en el .blend
+  5. y ademas el ojo malo pasa a usar las UV del bueno (ver el paso 5): asi es EL MISMO ojo, con la misma
+     textura en todo, relieve incluido; los pasos 2-4 dejan la franja de alrededor igual para que no haya costura
 Va despues de pez_rig y antes de pez_anim (que exporta el .glb):
   blender --background max_pez_anim.blend --python pez_ojos_espejo.py
 """
+import itertools
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 OJO_APROX = Vector((0.0, -0.69, 0.378))   # y, z del ojo en reposo (x se busca en cada lado)
 R_DENTRO, R_FUERA = 0.028, 0.042          # m: copia total hasta R_DENTRO, fundido hasta R_FUERA
+R_UV = 0.03                               # m: caras (con los 3+ vertices dentro) que pasan a usar las UV del ojo bueno
+TOL_GEMELO = 0.0025                       # m: distancia maxima entre un vertice del ojo malo y el espejo de su gemelo
 MARGEN = 2.0                              # texels: borde de las islas de UV del ojo malo que tambien se repinta
 BUENO = 1                                 # lado fuente: +1 -> x > 0
 
@@ -189,7 +195,8 @@ def barycentric(p, a, b, c):
 
 # 3-4. copia texel a texel en las texturas de la piel (color, rugosidad, metalico). El mapa de normales NO: la
 #      malla ya es simetrica y girar sus vectores al otro lado sacaba puntitos de brillo en el borde del parpado
-mat = me.materials[cerca_bueno[0].material_index]
+mat_ojo = cerca_bueno[0].material_index
+mat = me.materials[mat_ojo]
 cache = {}
 for img in imagenes(mat):
     W, H = img.size
@@ -205,6 +212,38 @@ for img in imagenes(mat):
     img.file_format = 'PNG'      # empaquetada sin perdida en el .blend (la calidad del .glb la pone fase1_pulir.export)
     img.pack()
     print('[ojos] %s: %d texels del ojo copiados de su espejo' % (img.name, len(iy)))
+
+# 5. EL MISMO OJO: las caras del ojo malo pasan a usar las UV del ojo bueno (como un mirror de Blender), asi que
+#    leen los MISMOS texels de todas las texturas, el mapa de normales incluido (Godot calcula las tangentes con
+#    las UV ya espejadas). Cada vertice del ojo malo tiene su gemelo espejado a menos de 2.5 mm; de las UV del
+#    gemelo (puede tener varias si esta en una costura) se elige, cara a cara, la combinacion que forma el
+#    triangulo de UV mas pequeno (las tres en la misma isla). Las caras de la franja de fuera siguen con su UV y
+#    ven los texels copiados de los pasos 3-4, que son los mismos colores: no hay costura
+lado_b = np.nonzero((V[:, 0] * BUENO > 0) & (np.linalg.norm(V - np.array(ojo_bueno), axis=1) < R_UV + 0.03))[0]
+kd = KDTree(len(lado_b))
+for i in lado_b:
+    kd.insert(V[i], int(i))
+kd.balance()
+uv_de = {}
+for p in me.polygons:
+    for li in p.loop_indices:
+        uv_de.setdefault(me.loops[li].vertex_index, set()).add(tuple(round(c, 7) for c in uv[li].uv))
+cambiadas = 0
+for p in me.polygons:
+    vs = list(p.vertices)
+    if p.material_index != mat_ojo or any(np.linalg.norm(V[v] - centro_malo) > R_UV for v in vs):
+        continue
+    gem = []
+    for v in vs:
+        _, j, d = kd.find((-V[v, 0], V[v, 1], V[v, 2]))
+        assert j is not None and d < TOL_GEMELO, 'vertice %d sin gemelo (%.4f m)' % (v, d if j is not None else -1)
+        gem.append(j)
+    mejor = min(itertools.product(*[sorted(uv_de[g]) for g in gem]),
+                key=lambda c: sum(np.hypot(c[k][0] - c[k - 1][0], c[k][1] - c[k - 1][1]) for k in range(len(c))))
+    for li, u in zip(p.loop_indices, mejor):
+        uv[li].uv = u
+    cambiadas += 1
+print('[ojos] %d caras del ojo malo con las UV de su gemelo del ojo bueno' % cambiadas)
 
 if arm and accion:
     arm.animation_data.action = accion
