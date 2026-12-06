@@ -118,30 +118,37 @@ for t in me.loop_triangles:
         tris_por_img.setdefault(img.name, []).append(t)
 TV = np.array([t.vertices[:] for t in me.loop_triangles])
 
+# 1) todas las texturas: texel -> punto 3D y color. Un lado y su espejo pueden estar en texturas DISTINTAS
+#    (la mandibula: un lado en la de la cabeza y el otro en la del cuerpo), asi que el espejo se busca en todas
+datos = {}
 for nombre, tris in tris_por_img.items():
-    img = bpy.data.images[nombre]; W, H = img.size
     if nombre.startswith('dorsal') or nombre.startswith('cresta'):
         continue
+    img = bpy.data.images[nombre]; W, H = img.size
     px = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
     tri_id, bar = rasterizar(img, tris)
     cub = tri_id >= 0
     iy, ix = np.nonzero(cub)
     P = np.einsum('nk,nkd->nd', bar[iy, ix], V[TV[tri_id[iy, ix]]])
-    col = px[iy, ix, :3].copy()
-    # --- 1. simetria: lado x>0 <- espejo del lado x<0
-    neg = P[:, 0] < -0.002
-    kd = KDTree(int(neg.sum()))
-    for k, p in zip(np.nonzero(neg)[0], P[neg]):
-        kd.insert(p, int(k))
-    kd.balance()
+    datos[nombre] = (img, px, cub, iy, ix, P, px[iy, ix, :3].copy())
+# lado x<0 de todas las texturas en un solo arbol
+fuente_col = []
+kd = KDTree(sum(int((d[5][:, 0] < -0.002).sum()) for d in datos.values()))
+for img, px, cub, iy, ix, P, col in datos.values():
+    for k in np.nonzero(P[:, 0] < -0.002)[0]:
+        kd.insert(P[k], len(fuente_col)); fuente_col.append(col[k])
+kd.balance()
+fuente_col = np.array(fuente_col)
+# 2) lado x>0 <- su espejo; 3) manchas blancas; escribir
+for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
+    orig = col.copy()
     pos = np.nonzero(P[:, 0] > 0.002)[0]
     n_cp = 0
     for k in pos:
         p = P[k]
         _, j, d = kd.find((-p[0], p[1], p[2]))
-        if j is not None and d < 0.01:
-            col[k] = px[iy[j], ix[j], :3]; n_cp += 1
-    # --- 2. manchas blancas
+        if j is not None and d < 0.03:             # la cabeza rehecha no es simetrica al milimetro
+            col[k] = fuente_col[j]; n_cp += 1
     m = mascara(P)[:, None] * FUERZA
     lum = col.mean(1, keepdims=True)
     blanco = BLANCO * (0.75 + 0.35 * lum)                   # conserva algo del relieve pintado
@@ -149,7 +156,8 @@ for nombre, tris in tris_por_img.items():
     px[iy, ix, :3] = col
     px[..., :3] = dilatar(px[..., :3], cub)
     img.pixels[:] = px.ravel(); img.pack()
-    print('[manchas] %s: %d texels, %d copiados del espejo, %.1f%% con mancha' % (nombre, len(P), n_cp, 100 * float((m > 0.3).mean())))
+    print('[manchas] %s: %d texels, lado x>0 %d, copiados del espejo %d, %.1f%% con mancha'
+          % (nombre, len(P), len(pos), n_cp, 100 * float((m > 0.3).mean())))
 
 if arm and arm.get('_accion'):
     arm.animation_data.action = bpy.data.actions[arm['_accion']]
