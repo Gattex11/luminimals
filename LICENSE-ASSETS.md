@@ -21,7 +21,7 @@ Notas:
 
 ## Medios generados con herramientas de IA
 
-La música (`musica/*.mp3`), la voz "You won!", el vídeo de la intro (`intro/intro.ogv`), el
+La música (`musica/*.mp3`), la voz "You won!", los vídeos (`intro/intro.ogv`, `intro/skylance.ogv`), el
 fondo del menú (`intro/fondo_menu.jpg`) y algún sonido puntual se crearon con herramientas de
 IA generativa (Artlist / Seedance y similares). Se incluyen para que el juego funcione completo;
 quedan **fuera de la licencia CC BY 4.0** y su uso está sujeto a las condiciones de esas
