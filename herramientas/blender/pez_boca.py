@@ -202,6 +202,44 @@ for _ in range(6):
     for p_ in nuevas:
         p_.material_index = mi
     n_in += len(nuevas)
+# SUELO DE LA MANDIBULA: Tripo hizo la mandibula como una barra maciza; su cara de arriba ENTRE LAS DOS
+# FILAS DE DIENTES es el suelo de la boca (se ve claro y la boca parece hueca). Se oscurece la piel de la
+# mandibula que queda por dentro de las filas de dientes de abajo y es la de ARRIBA (encima no hay mas
+# mandibula).
+dientes = np.zeros(len(V), bool)
+for isl in islas:
+    if len(isl) < len(V) // 4:
+        c_ = V[isl].mean(0)
+        if ya - 0.03 <= c_[1] <= yb and c_[2] < zb(c_[1]) and abs(c_[0]) < 0.2:
+            dientes[isl] = True
+D_ = V[dientes]
+ybin = np.arange(ya - 0.03, yb + 0.03, 0.01)
+xd = []
+for y_ in ybin:
+    m_ = np.abs(D_[:, 1] - y_) < 0.008
+    xd.append(np.abs(D_[m_, 0]).min() if m_.any() else np.nan)
+xd = np.array(xd); ok_ = ~np.isnan(xd)
+def x_dientes(y):
+    return float(np.interp(y, ybin[ok_], xd[ok_]))
+gi_j = gi['jaw']; gi_h = gi['head']
+def es_mandibula(v):
+    w = {g.group: g.weight for g in me.vertices[v].groups}
+    return w.get(gi_j, 0) > w.get(gi_h, 0)
+caras_mand = [p_ for p_ in me.polygons if all(piel[v] for v in p_.vertices) and all(es_mandibula(v) for v in p_.vertices)]
+bvh_m = BVHTree.FromPolygons(pv, [tuple(p_.vertices) for p_ in caras_mand])
+n_s = 0
+for p_ in caras_mand:
+    c = p_.center
+    if p_.material_index == mi or not (ya - 0.03 <= c.y <= Y_FIN + 0.03) or ok_.sum() == 0:
+        continue
+    if abs(c.x) > x_dientes(c.y) + 0.008 or c.z > zb(c.y) + 0.02:     # hasta el pie de los dientes
+        continue
+    arriba = bvh_m.ray_cast(c + Vector((0, 0, 0.002)), Vector((0, 0, 1)), 0.05)[0]
+    abajo = bvh_m.ray_cast(c - Vector((0, 0, 0.002)), Vector((0, 0, -1)), 0.2)[0]
+    if arriba is None and abajo is not None:
+        p_.material_index = mi
+        n_s += 1
+print('[boca] suelo de la mandibula oscurecido:', n_s)
 print('[boca] caras interiores oscurecidas:', n_in)
 # unir al pez (se conservan grupos y materiales)
 for o in bpy.context.selected_objects:
