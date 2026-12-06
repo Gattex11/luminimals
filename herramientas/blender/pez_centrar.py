@@ -105,6 +105,27 @@ for _ in range(3):
 for i in np.nonzero(tiene)[0]:
     me.vertices[i].co.x -= float(mov[i])
 print('[pez] laminas llevadas al eje: %d vertices' % int(tiene.sum()))
+# --- 4. ALETAS SUELTAS en la linea media (pieza aparte, fina en x: la dorsal pequena junto a la cola). Si
+#     esta algo inclinada, el corte por x=0 la parte en trozos al espejar. Se ajusta su plano x = a + b*y + c*z
+#     y se resta (queda plana, con su grosor), y se pasa ENTERA al lado x<0 que conserva malla_simetrica: si
+#     cruzara x=0 (esta algo retorcida) el corte la mordisquearia; asi sale entera y el espejo pone su gemela.
+V = np.array([v.co[:] for v in me.vertices])
+n_a = 0
+for _isla in _islas:
+    if _isla is _mayor or not cuerpo[_isla[0]] or len(_isla) < 20:
+        continue
+    P = V[_isla]
+    if np.ptp(P[:, 0]) > 0.06 or abs(P[:, 0].mean()) > 0.05:
+        continue
+    A = np.c_[np.ones(len(P)), P[:, 1], P[:, 2]]
+    k = np.linalg.lstsq(A, P[:, 0], rcond=None)[0]
+    r = P[:, 0] - A @ k
+    r = r - r.min()                      # 0..ancho; si esta curvada el ancho es mucho mas que su grosor real:
+    r = r * (min(r.max(), 0.004) / max(r.max(), 1e-6))   # se aplana a 4 mm como mucho (si no, salen dos aletas)
+    for i, x in zip(_isla, -0.0005 - r):
+        me.vertices[i].co.x = float(x)
+    n_a += 1
+print('[pez] aletas sueltas puestas en x=0: %d' % n_a)
 me.update()
 print('[pez] linea media: desvio max %.3f (cabeza %.3f, cola %.3f)' % (float(np.abs(cs).max()), cs[0], cs[-1]))
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
