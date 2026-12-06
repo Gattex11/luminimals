@@ -30,6 +30,7 @@ scn.render.fps = 25
 #  cuerpo: (hueso, cabeza, punta) de la cadena central; juntas: y de cada articulacion de la cadena
 #  zc: centro del cuerpo en z por y; ala: (y donde empieza, y donde acaba, |x| del hombro, |x| ala1/ala2, ala2/ala3)
 #  pegote_zmax: piezas sueltas de la linea media del vientre (entre las pelvicas) por debajo de esto: fuera
+#  pegotes_extra: mas zonas igual, [(y0, y1, z max)] (colt: entre los dos filamentos de la garganta)
 #  espina: (y0, y1, z max, |x| max) pico de la piel en la linea media del vientre (tras las pelvicas): fuera y se tapa
 #  pel_eje: la aleta pelvica llega hasta el eje (su lobulo de atras se curva hacia dentro)
 #  pel: (z vientre, y0, y1); cinf: (z donde empieza el lobulo, y donde empieza); boca: y maxima de la linea de la boca
@@ -59,7 +60,7 @@ PERFILES = {
         juntas=[-0.52, -0.35, -0.05, 0.30, 0.40, 0.50, 0.66, 0.82],
         zc=([-0.6, -0.05, 0.30, 0.6], [0.97, 0.90, 0.74, 0.5]),
         ala=(-0.6, 0.35, 0.11, 0.20, 0.38, 0.62),
-        pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67, pegote_zmax=0.75, pel_eje=True,
+        pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67, pegote_zmax=0.75, pel_eje=True, pegotes_extra=[(-0.45, -0.30, 0.87)],
         espina=(0.13, 0.22, 0.675, 0.015)),
 }
 PF = PERFILES[PERFIL]
@@ -70,6 +71,7 @@ print('[pez] perfil', PERFIL)
 # se mueve). No son ninguna aleta de verdad: se borran.
 if PF.get('pegote_zmax'):
     _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
+    _zonas = [(-0.15, 0.15, PF['pegote_zmax'])] + PF.get('pegotes_extra', [])
     _vis, _fuera = set(), []
     for _v in _bm.verts:
         if _v.index in _vis:
@@ -81,7 +83,7 @@ if PF.get('pegote_zmax'):
                 continue
             _vis.add(_x.index); _I.append(_x); _st.extend(e.other_vert(_x) for e in _x.link_edges)
         _P = np.array([q.co[:] for q in _I]); _c = _P.mean(0)
-        if len(_I) < 1000 and abs(_c[0]) < 0.01 and -0.15 < _c[1] < 0.15 and _P[:, 2].max() < PF['pegote_zmax']:
+        if len(_I) < 1000 and abs(_c[0]) < 0.01 and any(_ya < _c[1] < _yb and _P[:, 2].max() < _zm for _ya, _yb, _zm in _zonas):
             _fuera += _I
     bmesh.ops.delete(_bm, geom=_fuera, context='VERTS')
     _bm.to_mesh(me); _bm.free()
