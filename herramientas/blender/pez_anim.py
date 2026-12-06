@@ -17,7 +17,7 @@ Canales semanticos de anim_v2.Rig: (hueso,'up'|'left'|'roll') en grados y (root,
 En este rig: jaw 'up' + cierra / - abre; ala 'up' sube el ala; ala.L 'left' + la lleva hacia delante
 (ala.R al reves); hips orienta TODO el cuerpo (up = morro arriba, left = gira, roll = tonel).
 
-Uso: blender --background pez_rig.blend --python pez_anim.py -- <salida.glb> [dir_renders]
+Uso: blender --background pez_rig.blend --python pez_anim.py -- <salida.glb> [dir_renders|-] [pup|colt]
 """
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +26,12 @@ import fase1_pulir as P
 
 args = sys.argv[sys.argv.index('--') + 1:]
 GLB = args[0]
-RENDERS = args[1] if len(args) > 1 else None
+RENDERS = args[1] if len(args) > 1 and args[1] != '-' else None
+PERFIL = args[2] if len(args) > 2 else 'pup'
+# lo que baja el cuerpo al caer derrotado (hasta apoyar el vientre en el suelo) segun la fase
+CAIDA = {'pup': 0.42, 'colt': 0.48}[PERFIL]
+# y cuanto se pliega hacia atras el lobulo inferior de la cola al tumbarse (el del Colt es mas largo)
+LOBULO = {'pup': 80.0, 'colt': 105.0}[PERFIL]
 FPS = 25
 T = A.track
 sin, cos, PI2 = math.sin, math.cos, 2 * math.pi
@@ -221,7 +226,7 @@ def defeat(f, n):
     vivo = T([(0, 1, 'io'), (30, 0.45, 'io'), (44, 0.0, 'in')], f)
     flotar(ch, f, amp=24 * vivo, alto=ALTO * vivo, sube=0.035 * vivo)
     cae = T([(0, 0, 'io'), (30, 0, 'io'), (46, 1, 'in'), (52, 0.93, 'out'), (58, 1, 'in')], f)
-    mix(ch, ('root', 'wz'), -0.42 * cae)
+    mix(ch, ('root', 'wz'), -CAIDA * cae)
     mix(ch, ('root', 'wy'), 0.10 * cae)
     mareo = T([(0, 0, 'io'), (8, 1, 'io'), (40, 1, 'io'), (46, 0, 'io')], f)
     mix(ch, ('hips', 'roll'), mareo * 14 * sin(f * 0.45) + 6 * cae)
@@ -231,7 +236,7 @@ def defeat(f, n):
     alas(ch, 0, 0, base=-48 * cae + 8 * mareo, pliegue=-14 * cae)
     mix(ch, ('aleta_pel.L', 'up'), 45 * cae)
     mix(ch, ('aleta_pel.R', 'up'), 45 * cae)
-    mix(ch, ('cola_inf', 'up'), 80 * cae)
+    mix(ch, ('cola_inf', 'up'), LOBULO * cae)
     mix(ch, ('jaw', 'up'), -3 - 10 * mareo - 8 * cae + 5 * T([(80, 0, 'io'), (110, 1, 'io')], f))
     # ultimos coletazos en el suelo
     sp = T([(58, 0, 'io'), (62, 1, 'io'), (95, 0, 'io')], f)

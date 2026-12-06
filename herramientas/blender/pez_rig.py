@@ -10,40 +10,68 @@ por zonas: el cuerpo es un tubo que se pesa a lo largo de Y (mezcla suave en cad
 alas por la distancia al eje (|x|), y la boca con la linea entre el pico de arriba y la mandibula.
 Las piezas sueltas (ojos, dientes, lengua) van rigidas a cabeza o mandibula.
 
-Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend>
+Cada fase tiene su PERFIL (posicion de los huesos y de las zonas, medidas en las vistas del modelo).
+Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend> [pup|colt]
 """
 import bpy, bmesh, sys
 import numpy as np
 from mathutils import Vector
 
-OUT = sys.argv[sys.argv.index('--') + 1]
+_a = sys.argv[sys.argv.index('--') + 1:]
+OUT = _a[0]
+PERFIL = _a[1] if len(_a) > 1 else 'pup'
 ob = bpy.data.objects['Pez']
 me = ob.data
 scn = bpy.context.scene
 scn.render.fps = 25
 
-# ------------------------------------------------------------------ huesos ----
+# ------------------------------------------------------------------ perfiles ----
 # (cabeza mirando a -Y, Z arriba; el cuerpo baja en diagonal de la cabeza a la cola)
-BONES = [
-    ("root",  (0, 0.10, 0.0),    (0, -0.25, 0.0),   None),
-    ("hips",  (0, 0.30, 0.59),   (0, -0.05, 0.66),  "root"),
-    ("spine", (0, -0.05, 0.66),  (0, -0.35, 0.74),  "hips"),
-    ("neck",  (0, -0.35, 0.74),  (0, -0.48, 0.78),  "spine"),
-    ("head",  (0, -0.48, 0.78),  (0, -1.02, 0.88),  "neck"),
-    ("jaw",   (0, -0.52, 0.775), (0, -1.00, 0.735), "head"),
-    ("tail1", (0, 0.30, 0.59),   (0, 0.43, 0.545),  "hips"),
-    ("tail2", (0, 0.43, 0.545),  (0, 0.56, 0.51),   "tail1"),
-    ("tail3", (0, 0.56, 0.51),   (0, 0.70, 0.52),   "tail2"),
-    ("tail4", (0, 0.70, 0.52),   (0, 0.85, 0.54),   "tail3"),
-    ("tail5", (0, 0.85, 0.54),   (0, 1.00, 0.56),   "tail4"),
-    ("cola_inf", (0, 0.58, 0.46), (0, 0.76, 0.02),  "tail2"),
-]
+#  cuerpo: (hueso, cabeza, punta) de la cadena central; juntas: y de cada articulacion de la cadena
+#  zc: centro del cuerpo en z por y; ala: (y donde empieza, y donde acaba, |x| del hombro, |x| ala1/ala2, ala2/ala3)
+#  pel: (z vientre, y0, y1); cinf: (z donde empieza el lobulo, y donde empieza); boca: y maxima de la linea de la boca
+PERFILES = {
+    'pup': dict(
+        bones=[("hips", (0, 0.30, 0.59), (0, -0.05, 0.66)), ("spine", (0, -0.05, 0.66), (0, -0.35, 0.74)),
+               ("neck", (0, -0.35, 0.74), (0, -0.48, 0.78)), ("head", (0, -0.48, 0.78), (0, -1.02, 0.88)),
+               ("jaw", (0, -0.52, 0.775), (0, -1.00, 0.735)),
+               ("tail1", (0, 0.30, 0.59), (0, 0.43, 0.545)), ("tail2", (0, 0.43, 0.545), (0, 0.56, 0.51)),
+               ("tail3", (0, 0.56, 0.51), (0, 0.70, 0.52)), ("tail4", (0, 0.70, 0.52), (0, 0.85, 0.54)),
+               ("tail5", (0, 0.85, 0.54), (0, 1.00, 0.56)), ("cola_inf", (0, 0.58, 0.46), (0, 0.76, 0.02))],
+        alas=[(0.07, -0.08, 0.78), (0.33, 0.01, 0.90), (0.56, 0.10, 1.04), (0.78, 0.20, 1.24)],
+        pelvica=[(0.05, 0.06, 0.56), (0.19, 0.12, 0.31)],
+        juntas=[-0.48, -0.35, -0.05, 0.30, 0.43, 0.56, 0.70, 0.85],
+        zc=([-0.5, -0.05, 0.30, 0.6], [0.78, 0.66, 0.59, 0.5]),
+        ala=(-0.45, 0.42, 0.085, 0.17, 0.33, 0.56),
+        pel=(0.53, -0.03, 0.23), cinf=(0.45, 0.53), boca=-0.655),
+    'colt': dict(
+        bones=[("hips", (0, 0.30, 0.74), (0, -0.05, 0.88)), ("spine", (0, -0.05, 0.88), (0, -0.35, 0.95)),
+               ("neck", (0, -0.35, 0.95), (0, -0.52, 0.98)), ("head", (0, -0.52, 0.98), (0, -1.0, 1.0)),
+               ("jaw", (0, -0.56, 0.92), (0, -0.92, 0.86)),
+               ("tail1", (0, 0.30, 0.74), (0, 0.40, 0.66)), ("tail2", (0, 0.40, 0.66), (0, 0.50, 0.57)),
+               ("tail3", (0, 0.50, 0.57), (0, 0.66, 0.50)), ("tail4", (0, 0.66, 0.50), (0, 0.82, 0.47)),
+               ("tail5", (0, 0.82, 0.47), (0, 1.0, 0.44)), ("cola_inf", (0, 0.50, 0.50), (0, 0.52, 0.02))],
+        alas=[(0.12, -0.2, 0.98), (0.38, -0.05, 1.18), (0.62, 0.08, 1.40), (0.84, 0.20, 1.64)],
+        pelvica=[(0.05, 0.05, 0.74), (0.16, 0.12, 0.42)],
+        juntas=[-0.52, -0.35, -0.05, 0.30, 0.40, 0.50, 0.66, 0.82],
+        zc=([-0.6, -0.05, 0.30, 0.6], [0.97, 0.90, 0.74, 0.5]),
+        ala=(-0.6, 0.35, 0.11, 0.20, 0.38, 0.62),
+        pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67),
+}
+PF = PERFILES[PERFIL]
+print('[pez] perfil', PERFIL)
+BONES = [("root", (0, 0.10, 0.0), (0, -0.25, 0.0), None)]
+_padre = {"hips": "root", "spine": "hips", "neck": "spine", "head": "neck", "jaw": "head", "tail1": "hips",
+          "tail2": "tail1", "tail3": "tail2", "tail4": "tail3", "tail5": "tail4", "cola_inf": "tail2"}
+BONES += [(n, h, t, _padre[n]) for n, h, t in PF['bones']]
+_A = PF['alas']
 for side, sx in (("L", 1), ("R", -1)):
+    m = lambda p: (p[0] * sx, p[1], p[2])
     BONES += [
-        (f"ala1.{side}", (0.07 * sx, -0.08, 0.78), (0.33 * sx, 0.01, 0.90), "spine"),
-        (f"ala2.{side}", (0.33 * sx, 0.01, 0.90), (0.56 * sx, 0.10, 1.04), f"ala1.{side}"),
-        (f"ala3.{side}", (0.56 * sx, 0.10, 1.04), (0.78 * sx, 0.20, 1.24), f"ala2.{side}"),
-        (f"aleta_pel.{side}", (0.05 * sx, 0.06, 0.56), (0.19 * sx, 0.12, 0.31), "hips"),
+        (f"ala1.{side}", m(_A[0]), m(_A[1]), "spine"),
+        (f"ala2.{side}", m(_A[1]), m(_A[2]), f"ala1.{side}"),
+        (f"ala3.{side}", m(_A[2]), m(_A[3]), f"ala2.{side}"),
+        (f"aleta_pel.{side}", m(PF['pelvica'][0]), m(PF['pelvica'][1]), "hips"),
     ]
 
 arm_data = bpy.data.armatures.new("Pez_rig")
@@ -113,7 +141,7 @@ for y in np.arange(-1.0, -0.5, 0.02):
         zs_m.append((s[i] + s[i + 1]) / 2)
 ys_m, zs_m = np.array(ys_m), np.array(zs_m)
 # detras de la comisura (bajo el ojo) el "hueco" ya no es la boca sino pliegues de la mejilla: fuera
-ok = ys_m <= -0.655
+ok = ys_m <= PF['boca']
 ys_m, zs_m = ys_m[ok], zs_m[ok]
 print('[pez] linea de la boca:', ' '.join('%.2f:%.3f' % p for p in zip(ys_m, zs_m)))
 y_comisura = float(ys_m.max())
@@ -132,7 +160,7 @@ s = np.abs(x)
 
 # 1) cuerpo: tubo pesado a lo largo de Y con mezcla suave en las articulaciones
 CADENA = ["head", "neck", "spine", "hips", "tail1", "tail2", "tail3", "tail4", "tail5"]
-JUNTAS = [-0.48, -0.35, -0.05, 0.30, 0.43, 0.56, 0.70, 0.85]
+JUNTAS = PF['juntas']
 ANCHO = [0.05, 0.05, 0.08, 0.08, 0.05, 0.05, 0.05, 0.05]
 cuerpo = np.zeros((len(V), len(CADENA)))
 prev = np.ones(len(V))
@@ -148,16 +176,20 @@ cuerpo /= cuerpo.sum(1, keepdims=True)
 zb = z_boca(np.clip(y, ys_m.min(), ys_m.max()))
 z_com = float(zs_m[np.argmax(ys_m)])
 f_jaw = smooth(zb + 0.012, zb - 0.012, z) * smooth(y_comisura + 0.04, y_comisura, y)
-gar = smooth(z_com - 0.01, z_com - 0.08, z) * smooth(-0.46, y_comisura + 0.02, y) * (y >= y_comisura)
+gar = smooth(z_com - 0.01, z_com - 0.08, z) * smooth(JUNTAS[0] + 0.02, y_comisura + 0.02, y) * (y >= y_comisura)
 f_jaw = np.maximum(f_jaw, gar)
 # 3) alas: lejos del eje y por encima del centro del cuerpo, en la zona de los hombros
-zc = np.interp(y, [-0.5, -0.05, 0.30, 0.6], [0.78, 0.66, 0.59, 0.5])
-f_ala = smooth(0.085, 0.17, s) * smooth(zc - 0.06, zc + 0.02, z) * smooth(-0.45, -0.35, y) * smooth(0.42, 0.32, y)
-ala = np.stack([1 - smooth(0.30, 0.36, s), smooth(0.30, 0.36, s) * (1 - smooth(0.53, 0.59, s)), smooth(0.53, 0.59, s)], 1)
+zc = np.interp(y, *PF['zc'])
+ya0, ya1, s0, s1, j1, j2 = PF['ala']
+f_ala = smooth(s0, s1, s) * smooth(zc - 0.06, zc + 0.02, z) * smooth(ya0, ya0 + 0.1, y) * smooth(ya1, ya1 - 0.1, y)
+ala = np.stack([1 - smooth(j1 - 0.03, j1 + 0.03, s), smooth(j1 - 0.03, j1 + 0.03, s) * (1 - smooth(j2 - 0.03, j2 + 0.03, s)),
+                smooth(j2 - 0.03, j2 + 0.03, s)], 1)
 # 4) aletas pelvicas: por debajo del vientre, a los lados, en el centro del cuerpo
-f_pel = smooth(0.035, 0.07, s) * smooth(0.555, 0.50, z) * smooth(-0.06, 0.0, y) * smooth(0.26, 0.2, y) * (1 - f_ala)
+zv, py0, py1 = PF['pel']
+f_pel = smooth(0.035, 0.07, s) * smooth(zv + 0.025, zv - 0.03, z) * smooth(py0 - 0.03, py0 + 0.03, y) * smooth(py1 + 0.03, py1 - 0.03, y) * (1 - f_ala)
 # 5) lobulo inferior de la cola
-f_cinf = smooth(0.475, 0.42, z) * smooth(0.50, 0.56, y)
+zl, yl = PF['cinf']
+f_cinf = smooth(zl + 0.025, zl - 0.03, z) * smooth(yl - 0.03, yl + 0.03, y)
 
 resto = np.clip(1 - f_jaw - f_ala - f_pel - f_cinf, 0, 1)
 for k, n in enumerate(CADENA):
@@ -171,11 +203,15 @@ W[:, col["aleta_pel.L"]] += f_pel * izq
 W[:, col["aleta_pel.R"]] += f_pel * ~izq
 W[:, col["cola_inf"]] += f_cinf
 
-# 6) piezas sueltas rigidas: ojos -> cabeza, lengua/dientes de abajo -> mandibula
+# 6) piezas sueltas de la CABEZA rigidas: ojos -> cabeza, lengua/dientes de abajo -> mandibula.
+#    (las del resto del cuerpo, como crestas y velas, se quedan con los pesos por zonas)
 rig_n = {"head": 0, "jaw": 0}
 for isl in islands[1:]:
     c = V[isl].mean(0)
-    if len(isl) == 114 or c[1] > y_comisura + 0.02:
+    if c[1] > JUNTAS[0] + 0.05:
+        continue
+    ojo = len(isl) >= 80 and np.ptp(V[isl], 0).max() < 0.1
+    if ojo or c[1] > y_comisura + 0.08:            # fondo de la boca (junto a la comisura): segun la altura
         b = "head"
     else:
         b = "jaw" if c[2] < z_boca(c[1]) else "head"

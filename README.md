@@ -30,7 +30,7 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 ### 🐟 En camino: Skylance (tipo agua)
 
-Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup** ya tiene modelo simétrico, *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua. Ya se puede ver en el Laboratorio; faltan su retrato, su ficha en el Bestiario y los efectos de agua en combate.
+Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup** y el **Skylance Colt** ya tienen modelo simétrico, *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio; faltan su retrato, su ficha en el Bestiario y los efectos de agua en combate.
 
 ---
 
