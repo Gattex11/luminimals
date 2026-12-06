@@ -320,9 +320,11 @@ def export(arm, ob, path):
     arm.select_set(True)
     ob.select_set(True)
     bpy.context.view_layer.objects.active = arm
+    # las texturas sin tocar se copian tal cual; las retocadas en Blender (p. ej. pez_ojos_espejo) se vuelven a
+    # comprimir en JPEG: calidad alta, que la de serie (75) emborrona toda la piel
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
                               export_animation_mode='ACTIONS', export_animations=True,
-                              export_skins=True, export_yup=True)
+                              export_skins=True, export_yup=True, export_image_quality=95)
 
 
 def run(glb_path=None, steps=("mesh", "rig", "bake", "anim", "export"), bones=None):

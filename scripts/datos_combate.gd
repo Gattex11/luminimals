@@ -36,7 +36,7 @@ const LUCHADORES := {
 		"glb": ["criaturas/propias/perro_dragon1.glb", "criaturas/propias/lightdrog_colt.glb", "criaturas/propias/lightdrog_max.glb"],
 		"nombre": ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"], "forma": ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"]},
 	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "electrico": false,
-		"escala_combate": [0.68, 0.76, 1.0],          # tamano en la arena por forma (el Max es estilizado: necesita mas)
+		"escala_combate": [0.68, 0.76, 1.1],         # tamano en la arena por forma (el Max es estilizado: necesita mas)
 		"camara_evo": {"alto": 0.8, "lejos": 1.6},     # el pez vuela mas alto y es mas largo: camara mas lejos
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
