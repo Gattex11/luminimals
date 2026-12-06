@@ -32,6 +32,7 @@ scn.render.fps = 25
 #  pegote_zmax: piezas sueltas de la linea media del vientre (entre las pelvicas) por debajo de esto: fuera
 #  pegotes_extra: mas zonas igual, [(y0, y1, z max)] (colt: entre los dos filamentos de la garganta)
 #  espina: (y0, y1, z max, |x| max) pico de la piel en la linea media del vientre (tras las pelvicas): fuera y se tapa
+#  pel_hueco: (y0, y1, z max, |x| max) hueco en el eje entre las dos pelvicas (sus lobulos de atras se juntaban)
 #  pel_eje: la aleta pelvica llega hasta el eje (su lobulo de atras se curva hacia dentro)
 #  pel: (z vientre, y0, y1); cinf: (z donde empieza el lobulo, y donde empieza); boca: y maxima de la linea de la boca
 PERFILES = {
@@ -61,7 +62,7 @@ PERFILES = {
         zc=([-0.6, -0.05, 0.30, 0.6], [0.97, 0.90, 0.74, 0.5]),
         ala=(-0.6, 0.35, 0.11, 0.20, 0.38, 0.62),
         pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67, pegote_zmax=0.75, pel_eje=True, pegotes_extra=[(-0.45, -0.30, 0.87)],
-        espina=(0.13, 0.22, 0.675, 0.015)),
+        espina=(0.13, 0.22, 0.675, 0.015), pel_hueco=(0.0, 0.21, 0.665, 0.03)),
 }
 PF = PERFILES[PERFIL]
 print('[pez] perfil', PERFIL)
@@ -103,6 +104,39 @@ if PF.get('espina'):
     bmesh.ops.triangulate(_bm, faces=_tapa)
     _bm.to_mesh(me); _bm.free()
     print('[pez] pico del vientre quitado: %d caras, %d aristas tapadas' % (len(_caras), len(_abiertas)))
+# los lobulos de atras de las dos PELVICAS se doblan hacia dentro y se juntan bajo el vientre: una sola lamina de lado
+# a lado. Se abre un hueco en el eje (por debajo del vientre) y cada aleta queda suelta; las migas que queden en el
+# hueco (piezas pequenas) fuera.
+if PF.get('pel_hueco'):
+    _y0, _y1, _zt, _xm = PF['pel_hueco']
+    _bm = bmesh.new(); _bm.from_mesh(me); _bm.verts.ensure_lookup_table()
+    # la lamina son triangulos grandes (del eje a |x| 0.1): se cortan por los planos x = +-hueco y se quita lo de en medio
+    def _zona():
+        return [f for f in _bm.faces if _y0 < f.calc_center_median().y < _y1 and all(q.co.z < _zt for q in f.verts)]
+    for _sx in (1, -1):
+        _z = _zona()
+        _g = list({q for f in _z for q in f.verts}) + list({e for f in _z for e in f.edges}) + _z
+        bmesh.ops.bisect_plane(_bm, geom=_g, plane_co=(_sx * _xm, 0, 0), plane_no=(1, 0, 0))
+    _caras = [f for f in _zona() if abs(f.calc_center_median().x) < _xm]
+    bmesh.ops.delete(_bm, geom=_caras, context='FACES_ONLY')
+    bmesh.ops.delete(_bm, geom=[q for q in _bm.verts if not q.link_faces], context='VERTS')
+    _bm.verts.ensure_lookup_table()
+    _vis, _migas = set(), []
+    for _v in _bm.verts:
+        if _v.index in _vis:
+            continue
+        _st, _I = [_v], []
+        while _st:
+            _x = _st.pop()
+            if _x.index in _vis:
+                continue
+            _vis.add(_x.index); _I.append(_x); _st.extend(e.other_vert(_x) for e in _x.link_edges)
+        _c = np.mean([q.co[:] for q in _I], 0)
+        if len(_I) < 200 and _y0 - 0.02 < _c[1] < _y1 + 0.02 and abs(_c[0]) < _xm + 0.03 and _c[2] < _zt + 0.02:
+            _migas += _I
+    bmesh.ops.delete(_bm, geom=_migas, context='VERTS')
+    _bm.to_mesh(me); _bm.free()
+    print('[pez] hueco entre las pelvicas: %d caras, %d migas' % (len(_caras), len(_migas)))
 BONES = [("root", (0, 0.10, 0.0), (0, -0.25, 0.0), None)]
 _padre = {"hips": "root", "spine": "hips", "neck": "spine", "head": "neck", "jaw": "head", "tail1": "hips",
           "tail2": "tail1", "tail3": "tail2", "tail4": "tail3", "tail5": "tail4", "cola_inf": "tail2"}
