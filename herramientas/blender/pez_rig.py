@@ -11,7 +11,7 @@ alas por la distancia al eje (|x|), y la boca con la linea entre el pico de arri
 Las piezas sueltas (ojos, dientes, lengua) van rigidas a cabeza o mandibula.
 
 Cada fase tiene su PERFIL (posicion de los huesos y de las zonas, medidas en las vistas del modelo).
-Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend> [pup|colt]
+Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend> [pup|colt|max]
 """
 import bpy, bmesh, sys
 import numpy as np
@@ -63,6 +63,22 @@ PERFILES = {
         ala=(-0.6, 0.35, 0.11, 0.20, 0.38, 0.62),
         pel=(0.72, -0.03, 0.24), cinf=(0.47, 0.40), boca=-0.67, pegote_zmax=0.75, pel_eje=True, pegotes_extra=[(-0.45, -0.30, 0.87)],
         espina=(0.13, 0.22, 0.675, 0.015), pel_hueco=(0.0, 0.21, 0.665, 0.03)),
+    # MAX: cuerpo largo y casi horizontal (centro z 0.37 -> 0.34), mandibula larga, alas en flecha hacia atras
+    # (hombro |x| 0.12 y -0.42 -> punta |x| 0.92 y 0.21 z 0.85), pelvicas a los lados (y 0.10..0.35); las aletas
+    # de debajo de la cabeza y los bigotes van con el cuerpo
+    'max': dict(
+        bones=[("hips", (0, 0.30, 0.36), (0, -0.05, 0.37)), ("spine", (0, -0.05, 0.37), (0, -0.35, 0.38)),
+               ("neck", (0, -0.35, 0.38), (0, -0.50, 0.39)), ("head", (0, -0.50, 0.39), (0, -1.0, 0.37)),
+               ("jaw", (0, -0.60, 0.34), (0, -0.97, 0.30)),
+               ("tail1", (0, 0.30, 0.36), (0, 0.42, 0.35)), ("tail2", (0, 0.42, 0.35), (0, 0.54, 0.345)),
+               ("tail3", (0, 0.54, 0.345), (0, 0.68, 0.34)), ("tail4", (0, 0.68, 0.34), (0, 0.84, 0.34)),
+               ("tail5", (0, 0.84, 0.34), (0, 1.0, 0.34)), ("cola_inf", (0, 0.62, 0.28), (0, 0.95, 0.07))],
+        alas=[(0.12, -0.42, 0.45), (0.38, -0.22, 0.53), (0.62, -0.04, 0.67), (0.92, 0.21, 0.85)],
+        pelvica=[(0.06, 0.10, 0.27), (0.21, 0.30, 0.09)],
+        juntas=[-0.50, -0.35, -0.05, 0.30, 0.42, 0.54, 0.68, 0.84],
+        zc=([-0.6, -0.05, 0.30, 0.6], [0.38, 0.37, 0.36, 0.34]),
+        ala=(-0.52, 0.32, 0.10, 0.17, 0.38, 0.62),
+        pel=(0.27, 0.08, 0.36), cinf=(0.27, 0.62), boca=-0.74),
 }
 PF = PERFILES[PERFIL]
 print('[pez] perfil', PERFIL)
