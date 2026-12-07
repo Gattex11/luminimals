@@ -50,7 +50,7 @@ func _ready() -> void:
 	var dp = {}
 	if FileAccess.file_exists(PROGRESO):
 		dp = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
-	fase_ini = clampi(DatosCombate.fase_de(luchador, dp if dp is Dictionary else {}), 1, 2)
+	fase_ini = clampi(DatosCombate.fase_de(luchador, dp if dp is Dictionary else {}), 1, datos.glb.size() - 1)
 	_prado()
 	bicho = _cargar(datos.glb[fase_ini - 1])
 	bicho.position = Vector3(0, 0, -6.0)

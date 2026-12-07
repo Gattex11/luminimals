@@ -311,7 +311,7 @@ func _ui() -> void:
 		var h = Hud.new()
 		var l = jugador if quien == "jugador" else rival
 		h.nombre = l.nombre
-		h.agua = quien == "jugador" and luchador == "skylance"
+		h.agua = quien == "jugador" and not DatosCombate.LUCHADORES[luchador].electrico
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -613,7 +613,7 @@ func _celebrar(ganador_l) -> void:
 	ganador_l.celebrar()
 	_guardar_progreso()
 	var probar := OS.get_cmdline_user_args().has("--probar_evolucion")
-	if ganador_l == jugador and forma < 3 and (not _auto or probar):
+	if ganador_l == jugador and forma < DatosCombate.LUCHADORES[luchador].glb.size() and (not _auto or probar):
 		get_tree().create_timer(7.5).timeout.connect(_algo_ocurre)
 	elif not _auto or OS.get_cmdline_user_args().has("--probar_base"):
 		get_tree().create_timer(10.0).timeout.connect(_volver_base)     # el juego sigue unos segundos y volvemos solos

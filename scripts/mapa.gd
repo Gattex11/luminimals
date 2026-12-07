@@ -18,6 +18,7 @@ const PANEL_BG := Color(0.04, 0.06, 0.1, 0.9)
 
 ## req: clave del progreso que hace falta ("" = libre, "pronto" = aun no existe)
 ## hecho: clave del progreso que lo marca como completado
+## tipo: historia (capitulos, gema dorada) · caza (criaturas extra, gema cian) · combate (rombo rojo)
 const LUGARES := [
 	{"id": "patio", "nombre": "Patio del laboratorio", "tipo": "historia", "cap": "Capítulo 1 · El primer Lightdrog",
 	 "lat": 41.4, "lon": 2.2, "escena": "res://caza.tscn", "req": "", "hecho": "capturado",
@@ -28,6 +29,9 @@ const LUGARES := [
 	{"id": "arrecife", "nombre": "Arrecife Cristal", "tipo": "historia", "cap": "Capítulo 2 · Aros sobre las olas",
 	 "lat": 17.3, "lon": -87.5, "escena": "res://caza_agua.tscn", "req": "capturado", "hecho": "skylance",
 	 "texto": "Los pescadores hablan de un pez que vuela sobre las olas y deja aros de luz a su paso. Sumérgete, encuéntralo con el visor… y aguanta su ritmo si quieres capturarlo."},
+	{"id": "pozas", "nombre": "Pozas de Marea", "tipo": "caza", "cap": "Bajo las piedras",
+	 "lat": 48.4, "lon": -4.6, "escena": "res://caza_isopodo.tscn", "req": "capturado", "hecho": "isopod",
+	 "texto": "Cuando baja la marea, las rocas de la costa dejan pozas llenas de vida. Algo con antenas se esconde bajo una de sus piedras… pero si lo asustas, se cierra como una bola."},
 	{"id": "cumbre", "nombre": "Cumbre Tormenta", "tipo": "combate", "cap": "Combate",
 	 "lat": 28.0, "lon": 86.9, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Una montaña donde la tormenta nunca se calma. Dicen que allí entrenan los cazadores más fuertes."},
@@ -389,7 +393,7 @@ func _mat(col: Color, emite: float) -> StandardMaterial3D:
 func _destinos() -> void:
 	for l in LUGARES:
 		var est := _estado(l)
-		var col: Color = (ORO if l.tipo == "historia" else ROJO)
+		var col: Color = {"historia": ORO, "caza": CIAN}.get(l.tipo, ROJO)
 		if est in ["bloqueado", "pronto"]:
 			col = GRIS
 		var d := _dir(l.lat, l.lon)
@@ -407,7 +411,7 @@ func _destinos() -> void:
 		palo.material_override = _mat(col.darkened(0.2), 0.6)
 		nodo.add_child(palo)
 		var cabeza := MeshInstance3D.new()
-		if l.tipo == "historia":
+		if l.tipo != "combate":
 			var gm := SphereMesh.new()                       # gema (octaedro)
 			gm.radius = 0.13; gm.height = 0.34; gm.radial_segments = 4; gm.rings = 2
 			cabeza.mesh = gm
@@ -533,12 +537,12 @@ func _ui() -> void:
 	rt.bbcode_enabled = true
 	rt.fit_content = true
 	rt.scroll_active = false
-	rt.custom_minimum_size = Vector2(420, 24)
+	rt.custom_minimum_size = Vector2(520, 24)
 	rt.position = Vector2(38, 104)
 	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rt.add_theme_font_size_override("normal_font_size", 15)
-	rt.text = "[color=#%s]◆ Historia[/color]      [color=#%s]◆ Combate[/color]      [color=#%s]✓ Completado[/color]" % [
-		ORO.to_html(false), ROJO.to_html(false), VERDE.to_html(false)]
+	rt.text = "[color=#%s]◆ Historia[/color]      [color=#%s]◆ Caza[/color]      [color=#%s]◆ Combate[/color]      [color=#%s]✓ Completado[/color]" % [
+		ORO.to_html(false), CIAN.to_html(false), ROJO.to_html(false), VERDE.to_html(false)]
 	ui.add_child(rt)
 	var ch := _lbl(ui, 22, Color("#ffe27a"))
 	ch.text = "✦ %d chispas" % int(progreso.get("chispas", 0))
@@ -619,7 +623,7 @@ func _seleccionar(i: int) -> void:
 	_pitch_obj = clampf(asin(d.y) * 0.6 - 0.12, -1.2, 1.2)
 	_dist_obj = 17.0
 	var col: Color = p.col
-	p_tag.text = ("HISTORIA  ·  " + l.cap) if l.tipo == "historia" else "COMBATE"
+	p_tag.text = {"historia": "HISTORIA  ·  ", "caza": "CAZA  ·  "}.get(l.tipo, "COMBATE") + (l.cap if l.tipo != "combate" else "")
 	p_tag.add_theme_color_override("font_color", col if p.estado != "hecho" else VERDE)
 	p_nombre.text = l.nombre if p.estado != "pronto" else "???"
 	p_texto.text = l.texto

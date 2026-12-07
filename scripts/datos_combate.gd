@@ -29,25 +29,47 @@ const ATAQUES_SKY := [
 	 "anim": "ataque_sobrecarga", "vel": 1.0, "coste": 55.0, "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
+## El Isopod: mismas teclas y numeros, pero sus ataques son de isopodo marino (ventosa, rodar en bola, chorro)
+const ATAQUES_ISO := [
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Rodillo", "desc": "Se enrosca en bola y rueda contra el rival. El más barato.",
+	 "anim": "ataque_pisoton", "vel": 1.2, "coste": 12.0, "dano": 8.0, "cd": 0.0, "pips": 1},
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro de marea", "desc": "Se alza sobre las patas de atrás y escupe agua a presión. Lento, pero rinde mucho.",
+	 "anim": "ataque_latido", "vel": 1.0, "coste": 28.0, "dano": 20.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "desc": "Se lanza con la boca de ventosa por delante. Casi sin preparación: la velocidad se paga.",
+	 "anim": "attack0", "vel": 1.45, "coste": 22.0, "dano": 12.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
+	 "anim": "ataque_sobrecarga", "vel": 1.0, "coste": 55.0, "dano": 34.0, "cd": 0.0, "pips": 4},
+]
+
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).
 ##   clave_fase: donde guarda user://progreso.json su forma actual (1 Pup, 2 Colt, 3 Max); evoluciona al ganar
+##   clave_captura: la clave del progreso que dice si ya la tienes (se consigue en su caza del mapa)
+##   glb: sus formas que ya existen (evoluciona hasta la ultima de la lista)
 const LUCHADORES := {
-	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "electrico": true,
+	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true,
 		"glb": ["criaturas/propias/perro_dragon1.glb", "criaturas/propias/lightdrog_colt.glb", "criaturas/propias/lightdrog_max.glb"],
 		"nombre": ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"], "forma": ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"]},
-	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "electrico": false,
+	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "clave_captura": "skylance", "electrico": false,
 		"escala_combate": [0.68, 0.76, 1.1],         # tamano en la arena por forma (el Max es estilizado: necesita mas)
 		"camara_evo": {"alto": 0.8, "lejos": 1.6},     # el pez vuela mas alto y es mas largo: camara mas lejos
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
+	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
+		"glb": ["criaturas/propias/isopod_pup.glb"],
+		"nombre": ["Isopod"], "forma": ["Isopod Pup"]},
 }
 
 
 ## Forma actual (1..3) de una criatura segun el progreso guardado
 static func fase_de(luchador: String, progreso: Dictionary) -> int:
-	if luchador == "skylance":
-		return clampi(int(progreso.get("fase_sky", 1)), 1, 3)
-	return clampi(int(progreso.get("fase", 2 if progreso.get("evolucionado", false) else 1)), 1, 3)
+	var datos: Dictionary = LUCHADORES[luchador]
+	var por_defecto := 2 if luchador == "lightdrog" and progreso.get("evolucionado", false) else 1
+	return clampi(int(progreso.get(datos.clave_fase, por_defecto)), 1, datos.glb.size())
+
+
+## Ya tienes esta criatura (el Lightdrog cuenta como tuyo si no hay partida guardada)
+static func tiene(luchador: String, progreso: Dictionary) -> bool:
+	return bool(progreso.get(LUCHADORES[luchador].clave_captura, luchador == "lightdrog"))
 
 const VIDA_BASE := 100.0
 const ENERGIA_MAX := 100.0

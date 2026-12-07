@@ -36,20 +36,35 @@ const FICHAS_SKY := [
 	 "texto": "La forma definitiva del Skylance. Sus alas son tan grandes que puede planear durante kilómetros sin tocar el agua."},
 ]
 
+const FICHAS_ISO := [
+	{"id": "iso_pup", "nombre": "Isopod Pup", "fase": "Fase 1", "glb": "criaturas/propias/isopod_pup.glb",
+	 "retrato": "retratos/isopod_pup.png", "retrato_escala": 0.8, "tipo": "Agua",
+	 "texto": "Un isópodo marino que vive bajo las piedras de las pozas de marea. Si se asusta se enrosca en una bola acorazada y no hay quien lo abra; con paciencia, sale a curiosear con sus antenas."},
+	{"id": "iso_colt", "nombre": "Isopod Colt", "fase": "Fase 2", "glb": "", "retrato": "", "tipo": "Agua",
+	 "texto": "Su evolución. Aún nadie la ha visto."},
+	{"id": "iso_max", "nombre": "Isopod Max", "fase": "Fase 3", "glb": "", "retrato": "", "tipo": "Agua",
+	 "texto": "La forma definitiva del Isopod. Aún nadie la ha visto."},
+]
+
+## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).
+##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
+const LINEAS := [
+	{"id": "lightdrog", "tab": "⚡  Lightdrog", "fichas": FICHAS, "col": Color("#5ad1a0"), "lugar": "", "giro": 0.0},
+	{"id": "skylance", "tab": "≈  Skylance", "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife Cristal", "giro": 0.75},
+	{"id": "isopod", "tab": "◉  Isopod", "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "las Pozas de Marea", "giro": 0.6},
+]
+
 var base_dir := ""
-var linea := 0                   # 0 = Lightdrog, 1 = Skylance (pestañas)
-var skylance := false            # capturado en el Arrecife Cristal
-var fase_sky := 1                # forma del Skylance (evoluciona al ganar combates, como el Lightdrog)
+var linea := 0                   # pestaña abierta (indice de LINEAS)
+var tiene: Dictionary = {}       # id de linea -> ya la has cazado
+var formas: Dictionary = {}      # id de linea -> su forma actual (1 Pup, 2 Colt, 3 Max)
 var _eligiendo := ""             # se vino a elegir luchador (desde el mapa): a donde vuelve el combate
 var columna: VBoxContainer
 var pestanas: Array = []
-var evolucionado := false
-var fase := 1
 var chispas := 0
 var mejoras: Dictionary = {}     # compradas en la tienda (cambian las stats de la ficha)
 var ficha_panel: PanelContainer
 var ficha_caja: VBoxContainer
-var capturado := true            # partida nueva: false hasta cazar el primer Lightdrog
 var cartas: Array = []
 var sel := 0
 var bicho = null
@@ -71,26 +86,28 @@ var _tocar_en := -1.0
 func _ready() -> void:
 	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
 		else OS.get_executable_path().get_base_dir() + "/"
-	if Engine.get_meta("luchador", "") == "skylance":
-		linea = 1                                          # se abre en la pestaña de la ultima criatura con la que luchaste
+	for k in LINEAS.size():                                # se abre en la pestaña de la ultima criatura con la que luchaste
+		if LINEAS[k].id == String(Engine.get_meta("luchador", "")):
+			linea = k
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tocar="):
 			_tocar_en = float(a.get_slice("=", 1))
 		if a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
-		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance
-			linea = clampi(int(a.get_slice("=", 1)), 0, 1)
+		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance / 2 Isopod
+			linea = clampi(int(a.get_slice("=", 1)), 0, LINEAS.size() - 1)
+	var d = {}
 	if FileAccess.file_exists(PROGRESO):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
-			evolucionado = bool(d.get("evolucionado", false))
-			fase = int(d.get("fase", 2 if evolucionado else 1))
 			chispas = int(d.get("chispas", 0))
-			capturado = bool(d.get("capturado", true))
 			mejoras = d.get("mejoras", {})
-			skylance = bool(d.get("skylance", false))
-			fase_sky = DatosCombate.fase_de("skylance", d)
+	if not d is Dictionary:
+		d = {}
+	for l in LINEAS:
+		tiene[l.id] = DatosCombate.tiene(l.id, d)
+		formas[l.id] = DatosCombate.fase_de(l.id, d)
 	if Engine.has_meta("volver_a"):
 		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
 	if Engine.has_meta("elegir_luchador"):
@@ -100,17 +117,19 @@ func _ready() -> void:
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
 	_escena()
 	_ui()
-	_elegir(fase - 1 if linea == 0 else fase_sky - 1)
+	_elegir(formas[_id()] - 1)
+
+
+func _id() -> String:
+	return LINEAS[linea].id
 
 
 func _fichas() -> Array:
-	return FICHAS if linea == 0 else FICHAS_SKY
+	return LINEAS[linea].fichas
 
 
 func _desbloqueada(i: int) -> bool:
-	if linea == 1:
-		return skylance and i < fase_sky
-	return capturado and i < fase
+	return tiene[_id()] and i < formas[_id()]
 
 
 # ------------------------------------------------------------------ escena 3D ----
@@ -197,8 +216,7 @@ func _poner_criatura(i: int) -> void:
 	# empieza DE CARA a la camara (el modelo mira a +Z); el jugador luego lo gira arrastrando
 	var a_cam := cam.global_position - soporte.global_position
 	bicho.rotation.y = atan2(a_cam.x, a_cam.z)
-	if linea == 1:
-		bicho.rotation.y += 0.75                    # el pez, de 3/4: de frente solo se le ven las alas
+	bicho.rotation.y += LINEAS[linea].giro          # de 3/4 (el pez de frente solo enseña las alas)
 	_giro = 0.0
 	soporte.rotation.y = 0.0
 	bicho.ap.animation_finished.connect(func(n):
@@ -294,17 +312,17 @@ func _ui() -> void:
 	ficha_caja.add_theme_constant_override("separation", 8)
 	ficha_panel.add_child(ficha_caja)
 
-	# pestañas de linea (Lightdrog / Skylance) y fichas (columna a la izquierda)
+	# pestañas de linea (una por criatura) y fichas (columna a la izquierda)
 	var tabs := HBoxContainer.new()
 	tabs.position = Vector2(36, 96)
 	tabs.add_theme_constant_override("separation", 10)
 	ui.add_child(tabs)
-	for k in 2:
+	for k in LINEAS.size():
 		var tb := Button.new()
-		tb.text = ["⚡  Lightdrog", "≈  Skylance"][k]
-		tb.custom_minimum_size = Vector2(185, 40)
+		tb.text = LINEAS[k].tab
+		tb.custom_minimum_size = Vector2((380.0 - 10.0 * (LINEAS.size() - 1)) / LINEAS.size(), 40)   # todas caben sobre la columna
 		tb.focus_mode = Control.FOCUS_NONE
-		tb.add_theme_font_size_override("font_size", 18)
+		tb.add_theme_font_size_override("font_size", 18 if LINEAS.size() <= 2 else 16)
 		tb.pressed.connect(_cambiar_linea.bind(k))
 		tabs.add_child(tb)
 		pestanas.append(tb)
@@ -360,7 +378,7 @@ func _cartas() -> void:
 	cartas.clear()
 	for k in pestanas.size():
 		var on := k == linea
-		var col := ACCENT if k == 0 else Color("#7ec8ff")
+		var col: Color = LINEAS[k].col
 		for est in ["normal", "hover", "pressed"]:
 			pestanas[k].add_theme_stylebox_override(est, _estilo(Color(col, 0.28 if on else 0.08), 10, col if on else Color(1, 1, 1, 0.12), 2))
 		pestanas[k].add_theme_color_override("font_color", Color.WHITE if on else Color(1, 1, 1, 0.55))
@@ -435,7 +453,7 @@ func _cambiar_linea(k: int) -> void:
 		return
 	linea = k
 	_cartas()
-	_elegir(fase_sky - 1 if k == 1 else fase - 1)
+	_elegir(formas[_id()] - 1)
 
 
 func _elegir(i: int) -> void:
@@ -451,31 +469,32 @@ func _elegir(i: int) -> void:
 			b.add_theme_stylebox_override(est, sb)
 	nombre_lbl.text = f.nombre if desbloq else "???"
 	fase_lbl.text = "%s  ·  Tipo %s" % [f.fase, f.tipo if desbloq else "???"]
-	texto_lbl.text = f.texto if desbloq or f.glb == "" else "Todavía no lo has visto. Quizá algún día tu Lightdrog..."
-	if linea == 1 and not desbloq:
-		texto_lbl.text = "Búscalo en el Arrecife Cristal (mapa del mundo)." if i == 0 else "Todavía no lo has visto. Quizá algún día tu Skylance..."
-	# se combate con la forma actual de la criatura de la pestaña (el Skylance, cuando lo hayas capturado)
-	combatir.visible = linea == 0 or skylance
-	if linea == 1:
-		combatir.text = "⚔  Combatir con %s" % ["Skylance Pup", "Skylance Colt", "Skylance Max"][fase_sky - 1]
-	else:
-		combatir.text = "⚔  Combatir con %s" % ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"][fase - 1]
-		if not capturado:
-			combatir.text = "◎  Cazar un Lightdrog"
+	var datos: Dictionary = DatosCombate.LUCHADORES[_id()]
+	var lugar: String = LINEAS[linea].lugar
+	texto_lbl.text = f.texto
+	if not desbloq and f.glb != "":
+		texto_lbl.text = "Búscalo en %s (mapa del mundo)." % lugar if i == 0 and lugar != "" \
+			else "Todavía no lo has visto. Quizá algún día tu %s..." % datos.nombre[0]
+	# se combate con la forma actual de la criatura de la pestaña (cuando ya la tengas; el Lightdrog, si
+	# aun no lo tienes, te lleva a cazarlo)
+	combatir.visible = tiene[_id()] or _id() == "lightdrog"
+	combatir.text = "⚔  Combatir con %s" % datos.forma[formas[_id()] - 1]
+	if not tiene[_id()]:
+		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
 
 
 func _ir_combate() -> void:
 	if not combatir.visible:
-		return                                     # pestaña Skylance sin Skylance capturado
-	Engine.set_meta("luchador", "skylance" if linea == 1 else "lightdrog")
+		return                                     # pestaña de una criatura que aun no has cazado
+	Engine.set_meta("luchador", _id())
 	if _eligiendo != "":
 		Engine.set_meta("volver_a", _eligiendo)    # el combate vuelve a donde se eligio (el mapa)
 	var tw := create_tween()
 	tw.tween_property(fundido, "color:a", 1.0, 0.8)
 	# sin Lightdrog todavia: primero hay que cazarlo
-	var escena := "res://combate.tscn" if capturado or linea == 1 else "res://caza.tscn"
+	var escena := "res://combate.tscn" if tiene[_id()] else "res://caza.tscn"
 	tw.tween_callback(func(): get_tree().change_scene_to_file(escena))
 
 
@@ -601,7 +620,7 @@ func _ficha_combate(visible_: bool) -> void:
 	var sep := HSeparator.new()
 	ficha_caja.add_child(sep)
 	ficha_caja.add_child(_lbl("ATAQUES", 16, ACCENT))
-	for atk in DatosCombate.LUCHADORES["skylance" if linea == 1 else "lightdrog"].ataques:
+	for atk in DatosCombate.LUCHADORES[_id()].ataques:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		var g = Glifo.new()
