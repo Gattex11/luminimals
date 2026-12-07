@@ -860,7 +860,9 @@ func tick(anim: String, pos: float, playing: bool) -> void:
 				_flash = max(_flash, 0.6)
 	_flash = max(0.0, _flash - delta * 3.5)
 	var intens := clampf(ch, 0.0, 1.0) if playing else 0.0
-	_dibujar_rayos(delta if playing else 0.0, intens)
+	# parado (el visor en pausa) los rayos se congelan... salvo con aura: esa sigue soltando lenguas aunque la
+	# animacion acabe (p.ej. el Max derrotado en el suelo), y si no envejecen se amontonan sin fin
+	_dibujar_rayos(delta if playing or not _aura.is_empty() else 0.0, intens)
 	if _luz:
 		var pech := _anclas_tipo("pecho")
 		if not pech.is_empty():
