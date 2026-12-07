@@ -945,7 +945,12 @@ func _mp3(nombre: String, bucle: bool, db: float) -> AudioStreamPlayer:
 func _musica() -> void:
 	musica_victoria = _mp3("victoria.mp3", false, -1.0)
 	voz_ganaste = _mp3("you_won.mp3", false, 2.0)
-	var path := base_dir.path_join("musica/combate.mp3")
+	var tema := "combate.mp3"
+	if ronda >= 0:                                       # torneo: cada ronda con su tema
+		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
+	var path := base_dir.path_join("musica/" + tema)
+	if not FileAccess.file_exists(path):
+		path = base_dir.path_join("musica/combate.mp3")
 	if not FileAccess.file_exists(path):
 		return
 	var st := AudioStreamMP3.new()
@@ -956,6 +961,7 @@ func _musica() -> void:
 	musica.volume_db = -1.0
 	add_child(musica)
 	musica.play()
+	print("[duelo] musica: %s" % path.get_file())
 
 
 ## Sin camara lenta (decision de diseno): el tiempo siempre va a velocidad normal.
