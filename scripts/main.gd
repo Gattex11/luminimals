@@ -3,6 +3,8 @@ extends Node3D
 ## Carga en tiempo real los .glb de criaturas/recuperadas y criaturas/propias.
 
 const OrbitCamera := preload("res://scripts/orbit_camera.gd")
+const LUZ_YAW := deg_to_rad(-5.0)          # luz principal respecto a la camara (-35 con la camara inicial a -30)
+const CONTRALUZ_YAW := deg_to_rad(180.0)   # contraluz: por detras de la criatura, de cara a la camara
 
 const ACCENT := Color("#5ad1a0")
 const PANEL_BG := Color(0.07, 0.08, 0.11, 0.88)
@@ -13,6 +15,8 @@ var entries: Array = []          # [{path, name, display, kind}]
 var shown: Array = []            # entries filtradas que se ven en la lista
 
 var cam: Camera3D
+var sun: DirectionalLight3D        # la luz gira con la camara (ver _process): el lado que miras siempre esta iluminado
+var rim: DirectionalLight3D
 var pivot: Node3D
 var model: Node3D
 var anim_player: AnimationPlayer
@@ -200,12 +204,12 @@ func _build_world() -> void:
 	we.environment = env
 	add_child(we)
 
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	add_child(sun)
-	var rim := DirectionalLight3D.new()
+	rim = DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-20, 150, 0)
 	rim.light_energy = 0.3
 	rim.light_color = Color("#dfefff")
@@ -791,6 +795,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_reloj += delta
+	# luces atadas a la camara: al girar alrededor de la criatura, la luz principal sigue entrando por el mismo
+	# lado de la imagen (como en la vista inicial) y el contraluz por detras. Si no, el lado contrario a la luz se
+	# ve en sombra y los dos lados de una criatura simetrica (p. ej. los ojos) parecen distintos
+	if cam is OrbitCamera:
+		sun.rotation.y = (cam as OrbitCamera).yaw + LUZ_YAW
+		rim.rotation.y = (cam as OrbitCamera).yaw + CONTRALUZ_YAW
 	if not _capturas.is_empty() and _reloj >= _capturas[0]:
 		var dir := base_dir.path_join("capturas")
 		DirAccess.make_dir_recursive_absolute(dir)
