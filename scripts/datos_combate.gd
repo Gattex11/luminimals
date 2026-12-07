@@ -73,11 +73,12 @@ const LUCHADORES := {
 		"glb": ["criaturas/propias/perro_dragon1.glb", "criaturas/propias/lightdrog_colt.glb", "criaturas/propias/lightdrog_max.glb"],
 		"nombre": ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"], "forma": ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"]},
 	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "clave_captura": "skylance", "electrico": false,
-		"escala_combate": [0.68, 0.76, 1.1],         # tamano en la arena por forma (el Max es estilizado: necesita mas)
+		"escala_combate": [0.68, 0.76, 1.93],        # tamano en la arena por forma: el Max tan largo como el Lightdrog Max (3,9 m)
 		"camara_evo": {"alto": 0.8, "lejos": 1.6},     # el pez vuela mas alto y es mas largo: camara mas lejos
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
 	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
+		"escala_combate": [1.19, 2.24, 3.08],        # en la arena: el Max tan largo como el Lightdrog Max (3,9 m); en la caza el Pup sigue a 0,85
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
 		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
@@ -94,6 +95,15 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 ## Ya tienes esta criatura (el Lightdrog cuenta como tuyo si no hay partida guardada)
 static func tiene(luchador: String, progreso: Dictionary) -> bool:
 	return bool(progreso.get(LUCHADORES[luchador].clave_captura, luchador == "lightdrog"))
+
+## PRIMER TORNEO (Capitulo 3 del mapa: Coliseo Relampago). Tres rivales en su FORMA MAX, uno detras de otro:
+## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
+## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
+const TORNEO := {"id": "torneo1", "nombre": "Coliseo Relámpago", "premio": 150, "rivales": [
+	{"luchador": "isopod", "vida": 100.0},
+	{"luchador": "skylance", "vida": 115.0},
+	{"luchador": "lightdrog", "vida": 130.0},
+]}
 
 const VIDA_BASE := 100.0
 const ENERGIA_MAX := 100.0

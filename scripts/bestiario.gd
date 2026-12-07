@@ -115,6 +115,8 @@ func _ready() -> void:
 	if Engine.has_meta("elegir_luchador"):
 		_eligiendo = String(Engine.get_meta("elegir_luchador"))
 		Engine.remove_meta("elegir_luchador")
+	elif Engine.has_meta("torneo"):
+		Engine.remove_meta("torneo")                # sin venir del coliseo no hay torneo
 	# musica del menu (la misma que el menu de inicio y el laboratorio: sigue por donde iba)
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
 	_escena()
@@ -259,7 +261,7 @@ func _ui() -> void:
 	ui.theme = th
 
 	var titulo := Label.new()
-	titulo.text = "ELIGE TU LUCHADOR" if _eligiendo != "" else "BESTIARIO"
+	titulo.text = ("ELIGE TU LUCHADOR PARA EL TORNEO" if Engine.has_meta("torneo") else "ELIGE TU LUCHADOR") 		if _eligiendo != "" else "BESTIARIO"
 	titulo.add_theme_font_size_override("font_size", 40)
 	titulo.add_theme_color_override("font_color", ACCENT)
 	titulo.position = Vector2(36, 24)

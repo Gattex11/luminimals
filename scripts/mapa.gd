@@ -8,6 +8,7 @@ extends Node3D
 ## Pruebas: --captura=t1,t2 (capturas/mapa_XX.png) --elegir=<id> (abre esa ficha) --ir (y viaja)
 
 const PROGRESO := "user://progreso.json"
+const DatosCombate := preload("res://scripts/datos_combate.gd")
 const R := 5.0                           # radio del planeta
 const ORO := Color("#ffc94a")
 const ROJO := Color("#ff5a4f")
@@ -35,11 +36,14 @@ const LUGARES := [
 	{"id": "cumbre", "nombre": "Cumbre Tormenta", "tipo": "combate", "cap": "Combate",
 	 "lat": 28.0, "lon": 86.9, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Una montaña donde la tormenta nunca se calma. Dicen que allí entrenan los cazadores más fuertes."},
-	{"id": "dunas", "nombre": "Dunas de Ámbar", "tipo": "historia", "cap": "Capítulo 3",
+	{"id": "coliseo", "nombre": "Coliseo Relámpago", "tipo": "historia", "cap": "Capítulo 3 · El primer torneo",
+	 "lat": 41.9, "lon": 12.5, "escena": "res://bestiario.tscn", "req": "skylance", "hecho": "torneo1", "torneo": true,
+	 "texto": "Los cazadores más fuertes se reúnen entre las ruinas del coliseo. Para seguir adelante tendrás que vencer a tres criaturas en su forma Max, una detrás de otra: Isopod Max, Skylance Max y Lightdrog Max. Si pierdes un combate quedas eliminado y tendrás que empezar el torneo desde el principio."},
+	{"id": "dunas", "nombre": "Dunas de Ámbar", "tipo": "historia", "cap": "Capítulo 4",
 	 "lat": 23.5, "lon": 12.0, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Un desierto que brilla de noche. La siguiente señal viene de algún lugar bajo la arena…"},
 ]
-const RUTA := ["patio", "arrecife", "dunas"]      # el camino de la historia (se dibuja sobre el planeta)
+const RUTA := ["patio", "arrecife", "coliseo", "dunas"]      # el camino de la historia (se dibuja sobre el planeta)
 
 var progreso: Dictionary = {}
 var cam: Camera3D
@@ -87,6 +91,8 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
 			progreso = d
+	if Engine.has_meta("torneo"):
+		Engine.remove_meta("torneo")              # un torneo a medias no sigue fuera del coliseo
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -12.0))
 	_cielo()
@@ -640,7 +646,7 @@ func _seleccionar(i: int) -> void:
 			p_boton.text = "Aún no hay señal aquí"
 			p_boton.disabled = true
 		"bloqueado":
-			p_estado.text = "Bloqueado: primero captura tu Lightdrog en el patio del laboratorio"
+			p_estado.text = "Bloqueado: primero supera el Capítulo 2 en el Arrecife Cristal" if l.req == "skylance" 				else "Bloqueado: primero captura tu Lightdrog en el patio del laboratorio"
 			p_boton.text = "Bloqueado"
 			p_boton.disabled = true
 		"hecho":
@@ -651,6 +657,9 @@ func _seleccionar(i: int) -> void:
 			p_boton.text = "⚔  Combatir" if l.tipo == "combate" else "➤  Viajar"
 	if l.id == "patio" and p.estado == "libre":
 		p_estado.text = "Empieza aquí tu aventura"
+	if l.get("torneo", false) and p.estado == "libre":
+		p_estado.text = "3 rondas seguidas  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
+		p_boton.text = "⚔  Entrar al torneo"
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
 
@@ -662,8 +671,10 @@ func _viajar() -> void:
 	if p.estado in ["pronto", "bloqueado"]:
 		return
 	var l: Dictionary = p.lugar
-	if l.tipo == "combate":
+	if l.tipo == "combate" or l.get("torneo", false):
 		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
+	if l.get("torneo", false):
+		Engine.set_meta("torneo", 0)                             # el combate empieza por la primera ronda
 	var escena: String = l.escena
 	if l.id == "arrecife" and ResourceLoader.exists("res://intro/skylance.ogv"):
 		Engine.set_meta("intro_video", "res://intro/skylance.ogv")

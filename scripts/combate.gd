@@ -6,6 +6,8 @@ extends Node3D
 ##   T            TERREMOTO (ataque especial comprado en la tienda, uno por duelo): mueve el raton arriba y
 ##                abajo para sacudir la arena; el rival espera a que acabes
 ##   R            revancha      ·   Esc   salir
+## TORNEO (Engine meta "torneo" = ronda 0..2, lo pone el mapa; pruebas: --torneo=N): el rival es una forma Max
+## (DatosCombate.TORNEO), al ganar se pasa a la siguiente ronda y al ganar la ultima se completa el capitulo.
 
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
@@ -15,6 +17,11 @@ const Chispa3D := preload("res://scripts/chispa3d.gd")
 const PROGRESO := "user://progreso.json"
 const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
+const SEPARACION_MIN := 2.6      # m del centro a cada luchador (los pequenos)
+const HUECO := 1.5                # m entre el centro de la arena y el morro de cada uno (los grandes se echan atras)
+const ARENA_MIN := 4.2            # radio minimo de la arena
+var _suelo: MeshInstance3D
+var _suelo_mat: ShaderMaterial
 const BLOQUEO_ESQUIVA := 0.5      # s sin poder hacer esquiva perfecta tras usar el escudo o fallar un toque (anti-spam)
 var _sin_esquiva_hasta := 0.0
 const ESCUDO_RETARDO := 0.3       # s que el escudo sigue arriba despues de soltar (no se baja de golpe)
@@ -25,7 +32,8 @@ const ROJO := Color("#ff6b5a")
 const PANEL_BG := Color(0.06, 0.07, 0.1, 0.86)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
-const ATAQUES_RIVAL := DatosCombate.ATAQUES
+var ataques_rival: Array = DatosCombate.ATAQUES   # los del rival (un Lightdrog salvaje, o el del torneo)
+var ronda := -1                # ronda del torneo (0..2); -1 = duelo normal
 var luchador := "lightdrog"                # con quien luchas: Engine meta "luchador" (lo pone el bestiario)
 var ataques: Array = DatosCombate.ATAQUES  # los de tu criatura (tabla compartida con el bestiario: datos_combate.gd)
 
@@ -104,9 +112,13 @@ func _ready() -> void:
 	var path := base_dir.path_join(CRIATURA)
 	_cargar_progreso()
 	luchador = String(Engine.get_meta("luchador", "lightdrog"))
+	ronda = int(Engine.get_meta("torneo", -1))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--luchador="):                 # pruebas: --luchador=skylance
 			luchador = a.get_slice("=", 1)
+		elif a.begins_with("--torneo="):                 # pruebas: --torneo=0 (ronda)
+			ronda = int(a.get_slice("=", 1))
+	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
 	if not DatosCombate.LUCHADORES.has(luchador):
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
@@ -118,6 +130,14 @@ func _ready() -> void:
 	add_child(jugador)
 	rival = Luchador.new()
 	rival.nombre = "Lightdrog salvaje"
+	var datos_rival: Dictionary = {}
+	if ronda >= 0:                                      # torneo: una forma Max con sus propios ataques
+		var rv: Dictionary = DatosCombate.TORNEO.rivales[ronda]
+		datos_rival = DatosCombate.LUCHADORES[rv.luchador]
+		path = base_dir.path_join(datos_rival.glb[-1])
+		rival.nombre = datos_rival.nombre[-1]
+		rival.vida_max = rv.vida
+		ataques_rival = datos_rival.ataques
 	rival.position = Vector3(0, 0, 1.75)
 	rival.rotation_degrees.y = 180.0
 	rival.gain_db = -10.0
@@ -127,6 +147,10 @@ func _ready() -> void:
 	if datos.has("escala_combate"):                     # el pez es muy largo: tamano fijo por forma en la arena
 		jugador.escala = float(datos.escala_combate[forma - 1])
 		jugador.cuerpo.scale = Vector3.ONE * jugador.escala
+	if datos_rival.has("escala_combate"):
+		rival.escala = float(datos_rival.escala_combate[-1])
+		rival.cuerpo.scale = Vector3.ONE * rival.escala
+	_colocar()
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
 	rival.rayos.objetivo = jugador
 	_aro(jugador, AZUL)
@@ -196,8 +220,8 @@ func _mundo() -> void:
 	# arena: disco con un circuito electrico que late
 	var suelo := MeshInstance3D.new()
 	var disco := CylinderMesh.new()
-	disco.top_radius = 4.2
-	disco.bottom_radius = 4.4
+	disco.top_radius = ARENA_MIN
+	disco.bottom_radius = ARENA_MIN + 0.2
 	disco.height = 0.12
 	disco.radial_segments = 96
 	suelo.mesh = disco
@@ -207,6 +231,7 @@ func _mundo() -> void:
 shader_type spatial;
 uniform vec3 base_col : source_color = vec3(0.09, 0.11, 0.15);
 uniform vec3 linea_col : source_color = vec3(0.35, 0.82, 0.63);
+uniform float radio = 4.2;
 void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float r = length(w.xz);
@@ -214,8 +239,8 @@ void fragment() {
 	float aros = smoothstep(0.465, 0.495, abs(fract(r / 1.4) - 0.5));
 	float radios = smoothstep(0.475, 0.497, abs(fract(ang * 12.0 / 6.2832) - 0.5)) * step(1.2, r);
 	float pulso = 0.5 + 0.5 * sin(r * 3.0 - TIME * 2.5);
-	float borde = smoothstep(3.9, 4.15, r);
-	float centro = (1.0 - smoothstep(0.0, 0.02, abs(w.x))) * step(r, 3.6) * 0.5;
+	float borde = smoothstep(radio - 0.3, radio - 0.05, r);
+	float centro = (1.0 - smoothstep(0.0, 0.02, abs(w.x))) * step(r, radio - 0.6) * 0.5;
 	float l = max(max(aros, radios), centro) * (0.35 + 0.65 * pulso);
 	ALBEDO = mix(base_col, linea_col * 0.6, l * 0.5 + borde * 0.4);
 	EMISSION = linea_col * (l * 0.9 + borde * 0.6);
@@ -226,6 +251,8 @@ void fragment() {
 	mat.shader = sh
 	suelo.material_override = mat
 	add_child(suelo)
+	_suelo = suelo
+	_suelo_mat = mat
 
 	cam = Camera3D.new()
 	cam.fov = 42.0
@@ -329,7 +356,7 @@ func _ui() -> void:
 		var h = Hud.new()
 		var l = jugador if quien == "jugador" else rival
 		h.nombre = l.nombre
-		h.agua = quien == "jugador" and not DatosCombate.LUCHADORES[luchador].electrico
+		h.agua = not DatosCombate.LUCHADORES[luchador].electrico if quien == "jugador" 			else ronda >= 0 and not DatosCombate.LUCHADORES[DatosCombate.TORNEO.rivales[ronda].luchador].electrico
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -597,6 +624,9 @@ func _empezar() -> void:
 	subcartel.text = ""
 	_esp_usado = false
 	_esp_panel.visible = false
+	if ronda >= 0:
+		subcartel.text = "%s  ·  RONDA %d / %d  ·  %s" % [DatosCombate.TORNEO.nombre.to_upper(), ronda + 1,
+			DatosCombate.TORNEO.rivales.size(), rival.nombre]
 
 
 func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
@@ -684,6 +714,9 @@ func _celebrar(ganador_l) -> void:
 	elif musica:
 		create_tween().tween_property(musica, "volume_db", -10.0, 1.2)
 	ganador_l.celebrar()
+	if ronda >= 0:
+		_torneo_resultado(ganador_l == jugador)
+		return
 	_guardar_progreso()
 	var probar := OS.get_cmdline_user_args().has("--probar_evolucion")
 	if ganador_l == jugador and forma < DatosCombate.LUCHADORES[luchador].glb.size() and (not _auto or probar):
@@ -733,7 +766,7 @@ func _ia(delta: float) -> void:
 	_ia_t = _rng.randf_range(0.5, 1.3)
 	# el ataque mas fuerte que pueda pagar, con algo de azar
 	var opciones: Array = []
-	for a in ATAQUES_RIVAL:
+	for a in ataques_rival:
 		if rival.puede_atacar(a):
 			opciones.append(a)
 	if opciones.is_empty():
@@ -1042,6 +1075,106 @@ func _algo_ocurre() -> void:
 	tw.tween_callback(func(): get_tree().change_scene_to_file("res://evolucion.tscn"))
 
 
+## Hasta donde llega la malla de un luchador a lo largo de Z (en su espacio: +Z es hacia donde mira)
+func _extension_z(l) -> Vector2:
+	var inv: Transform3D = l.global_transform.affine_inverse()
+	var mn := INF
+	var mx := -INF
+	for m in l.model.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = inv * m.global_transform * m.get_aabb()
+		mn = minf(mn, b.position.z)
+		mx = maxf(mx, b.end.z)
+	return Vector2(mn, mx) if mx > mn else Vector2(-0.8, 0.8)
+
+
+## Coloca a los luchadores segun su tamano (los grandes se echan atras para no atravesarse), agranda la arena
+## para que quepan enteros y aleja la camara hasta que se les ve el cuerpo entero
+func _colocar() -> void:
+	var ej := _extension_z(jugador)
+	var er := _extension_z(rival)
+	jugador.position.z = -maxf(SEPARACION_MIN, HUECO + ej.y)
+	rival.position.z = maxf(SEPARACION_MIN, HUECO + er.y)
+	var atras_j: float = -jugador.position.z - ej.x            # hasta donde llega la cola de cada uno
+	var atras_r: float = rival.position.z - er.x
+	var radio := maxf(ARENA_MIN, maxf(atras_j, atras_r) + 0.5)
+	var disco := _suelo.mesh as CylinderMesh
+	disco.top_radius = radio
+	disco.bottom_radius = radio + 0.2
+	_suelo_mat.set_shader_parameter("radio", radio)
+	# camara: la de siempre para los pequenos; para los grandes, mas lejos y algo mas alta en proporcion
+	var k := maxf(1.0, (atras_j + atras_r) / 6.6)
+	if OS.get_cmdline_user_args().has("--cam_rival"):
+		return
+	var centro := Vector3(0, 0.1 * k, -0.6 * k)                 # algo hacia tu lado: tu criatura no queda tapada por los botones
+	cam.position = centro + Vector3(4.6, 4.6, -4.9) * k        # desde lejos y desde arriba (unos 35 grados)
+	cam.look_at(centro)
+	cam.far = maxf(cam.far, 60.0 * k)
+	_cam_base = cam.transform
+	print("[duelo] colocados: jugador z %.2f  rival z %.2f  arena %.2f  camara x%.2f" % [jugador.position.z, rival.position.z, radio, k])
+
+
+## TORNEO: tras cada combate. Ganas -> siguiente ronda (la escena se recarga con el siguiente rival); ganas
+## la ultima -> campeon: se completa el capitulo (y el premio, solo la primera vez). Pierdes -> eliminado.
+func _torneo_resultado(gano: bool) -> void:
+	var t: Dictionary = DatosCombate.TORNEO
+	_fin_reloj = -1.0                                   # sin revancha automatica: el torneo sigue su camino
+	var ultima: bool = ronda >= t.rivales.size() - 1
+	var cab := cartel
+	cab.scale = Vector2(0.6, 0.6)
+	cab.pivot_offset = cab.size * 0.5
+	create_tween().tween_property(cab, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if not gano:
+		cab.text = "ELIMINADO"
+		cab.add_theme_color_override("font_color", ROJO)
+		subcartel.text = "Caíste en la ronda %d de %d. Para ganar el torneo tendrás que empezar otra vez desde la primera ronda" % [ronda + 1, t.rivales.size()]
+		_guardar_progreso()
+		get_tree().create_timer(6.0).timeout.connect(_volver_base)
+	elif not ultima:
+		cab.text = "¡RONDA %d SUPERADA!" % (ronda + 1)
+		cab.add_theme_color_override("font_color", ACCENT)
+		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
+		subcartel.text = "Siguiente rival: %s" % sig.nombre[-1]
+		_guardar_progreso()
+		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
+	else:
+		cab.text = "¡CAMPEÓN DEL TORNEO!"
+		cab.add_theme_color_override("font_color", Color("#ffc94a"))
+		if bool(_progreso.get(t.id, false)):
+			subcartel.text = "Has vuelto a ganar el %s" % t.nombre
+		else:
+			_progreso[t.id] = true                       # el mapa lo marca como hecho: la historia avanza
+			var centro := get_viewport().get_visible_rect().size * 0.5
+			for i in 25:                                 # el premio vuela al contador en 25 chispas
+				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
+					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
+			subcartel.text = "%s superado  ·  premio: %d chispas" % [t.nombre, int(t.premio)]
+		_guardar_progreso()
+		get_tree().create_timer(9.0).timeout.connect(_volver_base)
+
+
+func _siguiente_ronda() -> void:
+	if estado != "fin":
+		return
+	estado = "saliendo"
+	Engine.set_meta("torneo", ronda + 1)
+	var negro := ColorRect.new()
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	negro.color = Color(0, 0, 0, 0)
+	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(negro)
+	var tw := create_tween()
+	tw.tween_property(negro, "color:a", 1.0, 1.0)
+	if musica_victoria:
+		tw.parallel().tween_property(musica_victoria, "volume_db", -40.0, 1.0)
+	var prueba := false                                 # pruebas (--torneo=N): la escena recargada no ve el meta
+	for a in OS.get_cmdline_user_args():
+		prueba = prueba or a.begins_with("--torneo=")
+	if prueba:
+		tw.tween_callback(func(): get_tree().quit())
+	else:
+		tw.tween_callback(func(): get_tree().change_scene_to_file("res://combate.tscn"))
+
+
 ## A donde se vuelve: al mapa si se vino desde el (Engine meta "volver_a"), si no al bestiario
 func _vuelta() -> String:
 	var v := String(Engine.get_meta("volver_a", "res://bestiario.tscn"))
@@ -1056,6 +1189,8 @@ func _volver_base() -> void:
 		return
 	estado = "saliendo"
 	_guardar_progreso()
+	if Engine.has_meta("torneo"):
+		Engine.remove_meta("torneo")                    # salir (o acabar) deja el torneo
 	var negro := ColorRect.new()
 	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	negro.color = Color(0, 0, 0, 0)
