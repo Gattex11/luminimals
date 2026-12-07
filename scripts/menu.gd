@@ -1,5 +1,5 @@
 extends Control
-## MENU DE INICIO (fondo blanco con panal de hexagonos a los lados, logo oficial con destello, musica Jungle Battle): "Iniciar juego" (partida nueva: video de la doctora -> caza del primer Lightdrog ->
+## MENU DE INICIO (fondo blanco con panal de hexagonos a los lados, logo oficial quieto con destello, musica Jungle Battle): "Iniciar juego" (partida nueva: video de la doctora -> caza del primer Lightdrog ->
 ## bestiario), "Continuar" (si ya tienes un Lightdrog capturado) y el Laboratorio de criaturas.
 
 const PROGRESO := "user://progreso.json"
@@ -24,7 +24,7 @@ func _ready() -> void:
 	fondo.material = mh
 	add_child(fondo)
 
-	# el logo: flota suave y le cruza un destello de vez en cuando
+	# el logo, quieto: solo le cruza un destello de vez en cuando
 	var logo := TextureRect.new()
 	if ResourceLoader.exists("res://intro/logo.png"):
 		logo.texture = load("res://intro/logo.png")
@@ -37,12 +37,6 @@ func _ready() -> void:
 	ml.shader.code = DESTELLO
 	logo.material = ml
 	add_child(logo)
-	logo.resized.connect(func(): logo.pivot_offset = logo.size * 0.5)
-	var flota := create_tween().set_loops()
-	flota.tween_property(logo, "position:y", -10.0, 1.8).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	flota.tween_property(logo, "position:y", 10.0, 1.8).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	logo.scale = Vector2(0.85, 0.85)
-	create_tween().tween_property(logo, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var sub := Label.new()
 	sub.text = "INVIZIMALS FANMADE  ·  CAZADORES DE CRIATURAS"
