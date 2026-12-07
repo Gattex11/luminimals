@@ -1038,7 +1038,7 @@ void fragment() {
 		(ambiente.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
 		(ambiente.stream as AudioStreamWAV).loop_end = (ambiente.stream as AudioStreamWAV).data.size() / 2
 		ambiente.play()
-	var mp := base_dir.path_join("musica/combate.mp3")
+	var mp := base_dir.path_join("musica/beat_loop.mp3")
 	if FileAccess.file_exists(mp):
 		musica = AudioStreamPlayer.new()
 		var st := AudioStreamMP3.load_from_file(mp)

@@ -400,7 +400,7 @@ void fragment() {
 	sfx_escaneo = _player("sfx/escaneo.wav", -6.0)
 	sfx_descarga = _player("sfx/descarga.wav", -4.0)
 	sfx_captura = _player("sfx/captura.wav", -3.0)
-	var mp := base_dir.path_join("musica/combate.mp3")
+	var mp := base_dir.path_join("musica/beat_loop.mp3")
 	if FileAccess.file_exists(mp):
 		musica = AudioStreamPlayer.new()
 		var st := AudioStreamMP3.load_from_file(mp)
