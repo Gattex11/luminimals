@@ -28,8 +28,9 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 OJO_APROX = Vector((0.0, -0.69, 0.378))   # y, z del ojo en reposo (x se busca en cada lado)
-R_DENTRO, R_FUERA = 0.028, 0.042          # m: copia total hasta R_DENTRO, fundido hasta R_FUERA
-R_UV = 0.03                               # m: caras (con los 3+ vertices dentro) que pasan a usar las UV del ojo bueno
+R_DENTRO, R_FUERA = 0.05, 0.065           # m: copia total hasta R_DENTRO (toda la zona del ojo: parpados y
+                                          #    cuenca), fundido hasta R_FUERA
+R_UV = 0.05                               # m: caras (con los 3+ vertices dentro) que pasan a usar las UV del ojo bueno
 TOL_GEMELO = 0.0025                       # m: distancia maxima entre un vertice del ojo malo y el espejo de su gemelo
 MARGEN = 2.0                              # texels: borde de las islas de UV del ojo malo que tambien se repinta
 BUENO = 1                                 # lado fuente: +1 -> x > 0
