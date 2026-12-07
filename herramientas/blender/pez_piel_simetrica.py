@@ -3,7 +3,9 @@
 espejo (-x, y, z) del lado x<0 (que tiene mas resolucion). Vale para todas las texturas de la piel.
 Ademas, MORRO AZUL: la pintura traia una franja blanquecina por encima del pico hasta los ojos; en la mitad de
 arriba del morro (por delante de Y_OJOS) se rellena con el azul de alrededor, conservando el relieve pintado.
-Solo por encima de la boca: la mandibula de abajo sigue clara (como el vientre); ni ojos ni encias se tocan.
+Solo por encima de la boca; ni ojos ni encias se tocan.
+Y SIN MARCAS BLANCAS: en toda la piel, lo casi blanco (vientre, mandibula, barbilla) se tine del azul claro del
+vientre, con su relieve; los dientes (junto a lo oscuro de la boca) y los ojos se quedan como estan.
 Va DESPUES de pez_cabeza_limpia.py (pup) y antes de pez_anim.py.
 Uso: blender --background pez_cabeza.blend --python pez_piel_simetrica.py -- <salida.blend>
 """
@@ -141,6 +143,31 @@ def franja(P, col):
     return zona * suave(sat_az - 0.05, sat_az - 0.3, sat) * suave(mx_az, mx_az + 0.12, mx) * ~rojizo
 
 
+# lo oscuro de dentro de la boca (para no tocar los dientes que lo rodean)
+kd_boca = KDTree(len(oscuro))
+for k, q in enumerate(oscuro):
+    kd_boca.insert(q, k)
+kd_boca.balance()
+# el azul claro del vientre: lo claro pero con color de toda la piel
+_todo = np.concatenate([d[6] for d in datos.values()])
+_mx = _todo.max(1); _sat = (_mx - _todo.min(1)) / np.maximum(_mx, 1e-4)
+_claro = (_sat > 0.25) & (_sat < 0.5) & (_mx > 0.6) & (_todo[:, 2] > _todo[:, 0])
+AZUL_VIENTRE = np.median(_todo[_claro], 0)
+print('[simetria] azul del vientre', np.round(AZUL_VIENTRE, 3))
+
+
+def blancos(P, col):
+    """0..1: cuanto es marca blanca (poco color y mucha luz), fuera de dientes y ojos"""
+    mx = col.max(1); sat = (mx - col.min(1)) / np.maximum(mx, 1e-4)
+    w = suave(0.3, 0.14, sat) * suave(0.55, 0.72, mx)
+    idx = np.nonzero(w > 0.01)[0]
+    cerca = np.array([kd_boca.find(P[k])[2] < 0.014 for k in idx], bool)
+    w[idx[cerca]] = 0.0
+    for o in ojos:
+        w *= suave(OJO_R * 0.9, OJO_R * 1.3, np.linalg.norm(P - o, axis=1))
+    return w
+
+
 def rellenar(px, cub, mascara, mezcla, iteraciones=500):
     """MORRO AZUL: rellena la franja con el color de alrededor (difusion desde el borde, como un 'rellenar
     segun contenido') y le devuelve el relieve pintado (luz/sombra de alta frecuencia)"""
@@ -165,7 +192,7 @@ def rellenar(px, cub, mascara, mezcla, iteraciones=500):
         val[f] = s[f] / c[f][:, None]
         valido = valido | f
     lleno = np.clip(val * relieve[..., None], 0, 1)
-    a = mezcla[y0:y1, x0:x1][..., None]                                         # borde suave con lo de alrededor
+    a = (mezcla[y0:y1, x0:x1] * valido)[..., None]       # borde suave; lo que el relleno no alcanza se queda como estaba
     sub = np.where(m[..., None], sub * (1 - a) + lleno * a, sub)
     px[y0:y1, x0:x1, :3] = sub
     return px
@@ -195,13 +222,21 @@ for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
     px[iy, ix, :3] = col
     # morro azul: mascara de la franja (algo ensanchada para pillar su borde) y relleno desde alrededor
     w = np.zeros(px.shape[:2], np.float32); w[iy, ix] = franja(P, col)
-    wb = caja(w, 4)
-    mascara = (wb > 0.04) & cub
+    wb = caja(caja(w, 5), 5)                                # dos pasadas: transicion ancha y sin escalon
+    mascara = (wb > 0.02) & cub
     n_azul = int(mascara.sum())
-    px = rellenar(px, cub, mascara, np.clip(wb * 3.0, 0, 1))
+    px = rellenar(px, cub, mascara, np.clip(wb * 2.5, 0, 1))
+    # sin marcas blancas: lo casi blanco al azul claro del vientre (con su relieve; borde suave en la textura)
+    c2 = px[iy, ix, :3]
+    wbl = np.zeros(px.shape[:2], np.float32); wbl[iy, ix] = blancos(P, c2)
+    wbl = np.clip(caja(wbl, 2) * 1.3, 0, 1)[iy, ix]
+    lum = c2.mean(1, keepdims=True)
+    tinte = np.clip(AZUL_VIENTRE * np.clip(lum / max(float(AZUL_VIENTRE.mean()), 1e-3), 0.6, 1.0) * 0.97, 0, 1)   # nunca mas claro que el vientre
+    px[iy, ix, :3] = c2 * (1 - wbl[:, None]) + tinte * wbl[:, None]
+    n_blanco = int((wbl > 0.5).sum())
     px[..., :3] = dilatar(px[..., :3], cub)
     img.pixels[:] = px.ravel(); img.pack()
-    print('[simetria] %s: %d texels, lado x>0 %d, copiados del espejo %d, tenidos de azul %d' % (nombre, len(P), len(pos), n_cp, n_azul))
+    print('[simetria] %s: %d texels, lado x>0 %d, copiados del espejo %d, morro %d, blancos %d' % (nombre, len(P), len(pos), n_cp, n_azul, n_blanco))
 
 if arm and arm.get('_accion'):
     arm.animation_data.action = bpy.data.actions[arm['_accion']]
