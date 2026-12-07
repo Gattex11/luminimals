@@ -3,6 +3,8 @@ extends Node3D
 ##   1-4 / clic   ataques (cuestan energía y tienen recarga)
 ##   Espacio      guardia (mantener): bloquea el 70 % del daño, gasta energía
 ##   Espacio (toque justo antes del golpe): ESQUIVA PERFECTA (corre hacia atras y vuelve)
+##   T            TERREMOTO (ataque especial comprado en la tienda, uno por duelo): mueve el raton arriba y
+##                abajo para sacudir la arena; el rival espera a que acabes
 ##   R            revancha      ·   Esc   salir
 
 const Luchador := preload("res://scripts/luchador.gd")
@@ -13,8 +15,6 @@ const Chispa3D := preload("res://scripts/chispa3d.gd")
 const PROGRESO := "user://progreso.json"
 const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
-var ventana_perfecta := 0.3       # s antes del golpe en que un toque de escudo es esquiva perfecta (+ mejora "reflejos")
-var _mult_dano := 1.0             # mejora "dano" de la tienda
 const BLOQUEO_ESQUIVA := 0.5      # s sin poder hacer esquiva perfecta tras usar el escudo o fallar un toque (anti-spam)
 var _sin_esquiva_hasta := 0.0
 const ESCUDO_RETARDO := 0.3       # s que el escudo sigue arriba despues de soltar (no se baja de golpe)
@@ -81,6 +81,20 @@ var aviso_esquiva := false     # mostrar los AVISOS visuales de esquiva (anillo 
 var boton_aviso: Button
 var _lento_hasta := 0         # ms (tiempo real) hasta los que dura la camara lenta de la esquiva
 
+# ATAQUE ESPECIAL (Terremoto): estado "especial" mientras dura; el rival se queda esperando
+var especial: Dictionary = {}  # el que tienes comprado (vacio: no hay boton)
+var _esp_usado := false        # uno por duelo
+var _esp_t := 0.0              # segundos que le quedan
+var _esp_fuerza := 0.0         # 0..1: cuanto has sacudido
+var _esp_dir := 0              # sentido del ultimo movimiento vertical del raton (-1 arriba, 1 abajo)
+var _esp_recorrido := 0.0      # px recorridos en ese sentido
+var _esp_auto_t := 0.0         # autojuego: siguiente sacudida simulada
+var _esp_anim := {}            # que hace tu criatura mientras tiembla: {"anim", "vel"} (datos_combate.gd)
+var _esp_boton: Button
+var _esp_panel: VBoxContainer
+var _esp_barra: ProgressBar
+var _esp_tiempo: ProgressBar
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -114,7 +128,6 @@ func _ready() -> void:
 		jugador.escala = float(datos.escala_combate[forma - 1])
 		jugador.cuerpo.scale = Vector3.ONE * jugador.escala
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
-	_aplicar_mejoras()
 	rival.rayos.objetivo = jugador
 	_aro(jugador, AZUL)
 	_aro(rival, ROJO)
@@ -122,6 +135,11 @@ func _ready() -> void:
 		l.golpe.connect(_on_golpe)
 		l.empieza_ataque.connect(_on_empieza_ataque)
 	_leer_ajustes()
+	var mios := DatosCombate.especiales_de(_progreso)
+	if OS.get_cmdline_user_args().has("--terremoto"):       # pruebas: como si ya lo hubieras comprado
+		mios = ["terremoto"]
+	if not mios.is_empty():
+		especial = DatosCombate.especial(mios[0])
 	_ui()
 	_musica()
 	for a in OS.get_cmdline_user_args():
@@ -366,6 +384,21 @@ func _ui() -> void:
 		g.set_anchors_preset(Control.PRESET_FULL_RECT)
 		b.add_child(g)
 		glifos.append(g)
+	if not especial.is_empty():                  # ATAQUE ESPECIAL comprado en la tienda: carta dorada aparte
+		var ce: Color = especial.color
+		_esp_boton = Button.new()
+		_esp_boton.custom_minimum_size = Vector2(150, 118)
+		_esp_boton.focus_mode = Control.FOCUS_NONE
+		_esp_boton.add_theme_stylebox_override("normal", _carta(Color(0.2, 0.12, 0.04, 0.92), ce))
+		_esp_boton.add_theme_stylebox_override("hover", _carta(Color(0.3, 0.18, 0.06, 0.95), Color("#ffe27a")))
+		_esp_boton.add_theme_stylebox_override("pressed", _carta(Color(0.4, 0.24, 0.08, 0.95), Color("#ffe27a")))
+		_esp_boton.add_theme_stylebox_override("disabled", _carta(Color(0.07, 0.08, 0.1, 0.85), Color(1, 1, 1, 0.1)))
+		_esp_boton.add_theme_font_size_override("font_size", 17)
+		_esp_boton.add_theme_color_override("font_color", ce)
+		_esp_boton.add_theme_color_override("font_hover_color", Color("#ffe27a"))
+		_esp_boton.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
+		_esp_boton.pressed.connect(_especial_empieza)
+		fila.add_child(_esp_boton)
 
 	# boton de ESCUDO (mantener = escudo; toque justo antes del golpe = esquiva perfecta)
 	boton_escudo = Button.new()
@@ -431,8 +464,43 @@ void fragment() {
 	subcartel.add_theme_constant_override("outline_size", 8)
 	ui.add_child(subcartel)
 
+	_esp_panel = VBoxContainer.new()
+	_esp_panel.anchor_left = 0.5; _esp_panel.anchor_right = 0.5; _esp_panel.anchor_top = 0.13; _esp_panel.anchor_bottom = 0.13
+	_esp_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_esp_panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	_esp_panel.add_theme_constant_override("separation", 10)
+	_esp_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_esp_panel.visible = false
+	ui.add_child(_esp_panel)
+	var et := Label.new()
+	et.text = "¡TERREMOTO!"
+	et.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	et.add_theme_font_size_override("font_size", 64)
+	et.add_theme_color_override("font_color", Color("#ffb347"))
+	et.add_theme_color_override("font_outline_color", Color(0.15, 0.06, 0.0, 0.9))
+	et.add_theme_constant_override("outline_size", 14)
+	_esp_panel.add_child(et)
+	var ei := Label.new()
+	ei.text = "↕   Mueve el ratón ARRIBA y ABAJO, ¡rápido!   ↕"
+	ei.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ei.add_theme_font_size_override("font_size", 26)
+	ei.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	ei.add_theme_constant_override("outline_size", 8)
+	_esp_panel.add_child(ei)
+	_esp_barra = _barra(Color("#ffb347"), 26)
+	_esp_barra.custom_minimum_size.x = 560
+	_esp_barra.max_value = 1.0
+	_esp_barra.step = 0.0
+	_esp_panel.add_child(_esp_barra)
+	_esp_tiempo = _barra(Color(1, 1, 1, 0.55), 6)
+	_esp_tiempo.max_value = 1.0
+	_esp_tiempo.step = 0.0
+	_esp_panel.add_child(_esp_tiempo)
+
 	ayuda = Label.new()
 	ayuda.text = "1-4 atacar   ·   Espacio o botón de escudo: mantener = escudo, tocar justo antes del golpe = esquiva perfecta   ·   V aviso de esquiva   ·   Esc salir"
+	if not especial.is_empty():
+		ayuda.text = ayuda.text.replace("1-4 atacar", "1-4 atacar   ·   %s %s" % [OS.get_keycode_string(especial.tecla), especial.nombre])
 	ayuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 	ayuda.add_theme_font_size_override("font_size", 13)
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
@@ -483,10 +551,14 @@ func _actualizar_ui() -> void:
 		g.energia_ok = jugador.energia >= a.coste
 		g.activo = estado == "lucha" and jugador.puede_atacar(a)
 		b.disabled = not g.activo
+	if _esp_boton:
+		_esp_boton.disabled = not _especial_listo()
+		_esp_boton.text = "%s\n%s\n%s" % [especial.icono, especial.nombre.to_upper(),
+			"usado" if _esp_usado else "[%s]" % OS.get_keycode_string(especial.tecla)]
 	# aviso de esquiva perfecta: anillo que se cierra sobre el boton de escudo + bordes de pantalla
 	var falta: float = rival.tiempo_hasta_golpe() if estado == "lucha" else INF
 	var aviso := 0.0 if falta == INF else clampf(1.0 - falta / 1.2, 0.0, 1.0)
-	var ventana := falta != INF and falta >= 0.0 and falta <= ventana_perfecta
+	var ventana := falta != INF and falta >= 0.0 and falta <= DatosCombate.VENTANA_PERFECTA
 	if not aviso_esquiva:                           # sin avisos: la ventana sigue ahi, pero no se ve
 		aviso = 0.0
 		ventana = false
@@ -523,7 +595,8 @@ func _empezar() -> void:
 	_cuenta = 3.6
 	_ia_t = 1.8
 	subcartel.text = ""
-	_usar_pila()
+	_esp_usado = false
+	_esp_panel.visible = false
 
 
 func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
@@ -553,7 +626,7 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 	if estado != "lucha":
 		return
 	var objetivo = rival if quien == jugador else jugador
-	var r: Array = objetivo.recibir(atk.dano * (_mult_dano if quien == jugador else 1.0))
+	var r: Array = objetivo.recibir(atk.dano)
 	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
 		# REGLA DE ORO (NOTAS_DISENO.md): el golpeado no se recupera antes de que el atacante
 		# termine su ataque y vuelva a su sitio.
@@ -712,7 +785,10 @@ func _process(delta: float) -> void:
 					else:
 						_auto_guardia_hasta = _reloj + falta + 0.4
 				_auto_t -= delta
-				if _auto_t <= 0.0:
+				if _auto_t <= 0.0 and _especial_listo() and _rng.randf() < 0.3:
+					_auto_t = 1.0
+					_especial_empieza()
+				elif _auto_t <= 0.0:
 					_auto_t = _rng.randf_range(0.6, 1.6)
 					var ops: Array = []
 					for i in ataques.size():
@@ -722,6 +798,8 @@ func _process(delta: float) -> void:
 						ops = [_solo] if jugador.puede_atacar(ataques[_solo]) else []
 					if not ops.is_empty():
 						_jugador_ataca(ops[-1] if _rng.randf() < 0.5 else ops[_rng.randi() % ops.size()])
+	if estado == "especial":
+		_especial_tick(delta)
 	_camara_lenta()
 	_recoger_bajo_raton()
 	if _auto:
@@ -759,6 +837,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if estado != "lucha":
 		return
+	if not especial.is_empty() and k.keycode == especial.tecla:
+		_especial_empieza()
+		return
 	for i in ataques.size():
 		if k.keycode == ataques[i].tecla:
 			_jugador_ataca(i)
@@ -774,9 +855,9 @@ func _escudo_toque() -> void:
 	var falta: float = rival.tiempo_hasta_golpe()
 	if _reloj < _sin_esquiva_hasta:
 		return                                  # venia de usar el escudo (o de fallar): solo se cubre
-	if falta < 0.0 or falta > ventana_perfecta:
+	if falta < 0.0 or falta > DatosCombate.VENTANA_PERFECTA:
 		_sin_esquiva_hasta = _reloj + BLOQUEO_ESQUIVA   # toque fuera de tiempo: penaliza el spam
-	if falta >= 0.0 and falta <= ventana_perfecta:
+	if falta >= 0.0 and falta <= DatosCombate.VENTANA_PERFECTA:
 		if jugador.esquiva_perfecta():
 			_esquiva_perfecta_fx()
 		elif jugador.energia < jugador.COSTE_ESQUIVA:
@@ -1015,30 +1096,123 @@ func _poner_aviso(si: bool, guardar := true) -> void:
 			f.store_string(JSON.stringify(d))
 
 
-# ----------------------------------------------------------- mejoras tienda ----
-## Mejoras compradas en la tienda (user://progreso.json "mejoras"): para TU criatura (el rival no las tiene)
-func _aplicar_mejoras() -> void:
-	var m: Dictionary = _progreso.get("mejoras", {})
-	jugador.vida_max = 100.0 + 12.0 * int(m.get("vida", 0))
-	jugador.vida = jugador.vida_max
-	jugador.regen = jugador.REGEN_BASE * (1.0 + 0.15 * int(m.get("energia", 0)))
-	_mult_dano = 1.0 + 0.10 * int(m.get("dano", 0))
-	ventana_perfecta = 0.3 + 0.05 * int(m.get("reflejos", 0))
+# ------------------------------------------------------- ataque especial ----
+## Se puede lanzar en plena lucha si tu criatura esta libre y el rival no esta a mitad de un ataque
+func _especial_listo() -> bool:
+	return estado == "lucha" and not especial.is_empty() and not _esp_usado and not jugador.ocupado \
+		and not jugador.muerto and not rival.muerto and rival.ataque.is_empty()
 
 
-## Pila de reserva (consumible): durante ESTE duelo la energia se recarga un 50 % mas rapido
-## (cada duelo ya empieza con la energia llena; la pila ayuda a aguantar el ritmo)
-func _usar_pila() -> void:
-	var m: Dictionary = _progreso.get("mejoras", {})
-	jugador.regen = jugador.REGEN_BASE * (1.0 + 0.15 * int(m.get("energia", 0)))
-	var c: Dictionary = _progreso.get("consumibles", {})
-	if int(c.get("pila", 0)) <= 0:
+## TERREMOTO: tu criatura pisotea sin parar mientras sacudes el raton; el rival se queda encajando el
+## temblor (aturdido) hasta que acabes: no ataca, no se cubre y no esquiva
+func _especial_empieza() -> void:
+	if not _especial_listo():
 		return
-	c["pila"] = int(c["pila"]) - 1
-	_progreso["consumibles"] = c
-	jugador.regen *= 1.5
-	_guardar_progreso()
-	subcartel.text = "Pila de reserva: ¡recarga de energía +50 % en este duelo!"
-	get_tree().create_timer(2.5).timeout.connect(func():
-		if subcartel.text.begins_with("Pila"):
+	print("[duelo] TERREMOTO: empieza a los %.1f s (dura %.1f s)" % [_reloj, float(especial.duracion)])
+	_esp_usado = true
+	estado = "especial"
+	_esp_t = float(especial.duracion)
+	_esp_fuerza = 0.0
+	_esp_dir = 0
+	_esp_recorrido = 0.0
+	_esp_auto_t = 0.3
+	_escudo_ui = false
+	jugador.poner_guardia(false)
+	jugador.ocupado = true
+	_esp_anim = DatosCombate.LUCHADORES[luchador].get("anim_terremoto", {"anim": "ataque_pisoton", "vel": 1.3})
+	jugador.reproducir(_esp_anim.anim, float(_esp_anim.vel))
+	rival.aturdir(_esp_t + 0.6)
+	_ia_guardia_hasta = 0.0
+	_esp_barra.value = 0.0
+	_esp_tiempo.value = 1.0
+	_esp_panel.visible = true
+	_esp_panel.pivot_offset = _esp_panel.size * 0.5
+	_esp_panel.scale = Vector2(0.6, 0.6)
+	create_tween().tween_property(_esp_panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_temblor = 0.4
+
+
+func _especial_tick(delta: float) -> void:
+	_esp_t -= delta
+	if jugador.ap and (String(jugador.ap.assigned_animation) != _esp_anim.anim or not jugador.ap.is_playing()):
+		jugador.reproducir(_esp_anim.anim, float(_esp_anim.vel))   # pisotea en bucle mientras dura
+	jugador.ocupado = true
+	_temblor = maxf(_temblor, 0.06 + 0.3 * _esp_fuerza)  # la arena tiembla mas cuanto mas sacudes
+	if _auto:                                            # pruebas: sacudidas simuladas
+		_esp_auto_t -= delta
+		if _esp_auto_t <= 0.0:
+			_esp_auto_t = _rng.randf_range(0.12, 0.3)
+			_sacudida()
+	_esp_barra.value = _esp_fuerza
+	_esp_tiempo.value = maxf(0.0, _esp_t) / float(especial.duracion)
+	if _esp_t <= 0.0:
+		_especial_fin()
+
+
+## Cada cambio de sentido vertical del raton (tras recorrer 'recorrido' px) es una sacudida
+func _input(event: InputEvent) -> void:
+	var mm := event as InputEventMouseMotion
+	if mm == null or estado != "especial" or absf(mm.relative.y) < 0.5:
+		return
+	var d := 1 if mm.relative.y > 0.0 else -1
+	if d == _esp_dir:
+		_esp_recorrido += absf(mm.relative.y)
+		return
+	if _esp_recorrido >= float(especial.recorrido):
+		_sacudida()
+	_esp_dir = d
+	_esp_recorrido = absf(mm.relative.y)
+
+
+func _sacudida() -> void:
+	_esp_fuerza = minf(1.0, _esp_fuerza + 1.0 / float(especial.sacudidas))
+	_temblor = maxf(_temblor, 0.25 + 0.35 * _esp_fuerza)
+	_onda(rival.global_position, especial.color)
+	_esp_barra.pivot_offset = _esp_barra.size * 0.5
+	_esp_barra.scale = Vector2(1.04, 1.25)
+	create_tween().tween_property(_esp_barra, "scale", Vector2.ONE, 0.12)
+
+
+## Onda de choque que recorre el suelo bajo el rival
+func _onda(pos: Vector3, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.42
+	t.outer_radius = 0.5
+	mi.mesh = t
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(col, 0.85)
+	mi.material_override = m
+	add_child(mi)
+	mi.global_position = Vector3(pos.x, 0.03, pos.z)
+	mi.scale = Vector3(0.4, 0.1, 0.4)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(2.4, 0.1, 2.4), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.55)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## Se acaba el temblor: el dano depende de lo que hayas sacudido y el rival por fin puede moverse
+func _especial_fin() -> void:
+	_esp_panel.visible = false
+	estado = "lucha"
+	jugador.ocupado = false
+	jugador.reproducir("idle", 1.0, 0.25)
+	var dano := lerpf(float(especial.dano_min), float(especial.dano_max), _esp_fuerza)
+	var r: Array = rival.recibir(dano)
+	print("[duelo] TERREMOTO: fuerza %.2f -> %d de dano (%s)" % [_esp_fuerza, int(r[1]), r[0]])
+	_texto_flotante(rival, "%s  -%d" % [especial.nombre.to_upper(), int(r[1])], especial.color, true)
+	subcartel.text = "¡Devastador!" if _esp_fuerza >= 0.85 else ("¡Buen temblor!" if _esp_fuerza >= 0.45 else "Temblor flojito: ¡sacude más rápido!")
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if estado == "lucha":
 			subcartel.text = "")
+	_temblor = 0.7
+	_soltar_chispas(2 + int(float(r[1]) / 6.0))
+	if rival.muerto:
+		_soltar_chispas(30, 1.4)
+		_fin(jugador)
+	else:
+		rival.aturdir(0.7)
+		_ia_t = maxf(_ia_t, 1.0)

@@ -55,6 +55,7 @@ const LUCHADORES := {
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
 	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
+		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb"],
 		"nombre": ["Isopod", "Isopod Colt"], "forma": ["Isopod Pup", "Isopod Colt"]},
 }
@@ -74,3 +75,31 @@ static func tiene(luchador: String, progreso: Dictionary) -> bool:
 const VIDA_BASE := 100.0
 const ENERGIA_MAX := 100.0
 const COSTE_ESQUIVA := 6.0
+const VENTANA_PERFECTA := 0.3     # s antes del golpe en que un toque de escudo es esquiva perfecta
+
+
+## ATAQUES ESPECIALES: se compran en la tienda con chispas (progreso "especiales": [id, ...]) y sirven para
+## cualquier criatura. Uno por duelo. Mientras dura, el rival espera quieto a que termines.
+##   Terremoto: hay que mover el raton ARRIBA y ABAJO; cada sacudida (cambio de sentido tras un recorrido
+##   de al menos 'recorrido' px) suma fuerza. Con 'sacudidas' sacudidas el dano es el maximo.
+const ESPECIALES := [
+	{"id": "terremoto", "nombre": "Terremoto", "icono": "≋", "color": Color("#ffb347"), "tecla": KEY_T,
+	 "desc": "Hace temblar toda la arena. Mueve el ratón ARRIBA y ABAJO lo más rápido que puedas: cuanto más sacudas, más daño. El rival tiene que esperar a que acabes. Uno por duelo.",
+	 "precio": 120, "duracion": 3.5, "dano_min": 8.0, "dano_max": 40.0, "sacudidas": 18, "recorrido": 45.0},
+]
+
+
+static func especial(id: String) -> Dictionary:
+	for e in ESPECIALES:
+		if e.id == id:
+			return e
+	return {}
+
+
+## Los especiales que ya has comprado
+static func especiales_de(progreso: Dictionary) -> Array:
+	var r: Array = []
+	for id in progreso.get("especiales", []):
+		if not especial(String(id)).is_empty():
+			r.append(String(id))
+	return r

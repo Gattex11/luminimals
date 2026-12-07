@@ -1,30 +1,15 @@
 extends Control
-## TIENDA: aqui se gastan las chispas que sueltan los Lightdrog salvajes.
-##   Mejoras permanentes (por niveles) para tu Lightdrog y consumibles para el siguiente duelo.
-##   Todo se guarda en user://progreso.json: "chispas", "mejoras": {id: nivel}, "consumibles": {id: cantidad}.
-##   El duelo (combate.gd) aplica las mejoras al cargar.
+## TIENDA: aqui se gastan las chispas que sueltan los rivales en ATAQUES ESPECIALES (de momento, el Terremoto).
+##   No hay mejoras generales: lo que compras es una tecnica nueva que sirve para cualquiera de tus criaturas.
+##   Se guarda en user://progreso.json: "chispas" y "especiales": [id, ...]. El catalogo esta en
+##   datos_combate.gd (ESPECIALES) y el duelo (combate.gd) los pone en su boton especial.
 ## Musica: musica/tienda.mp3
 
+const DatosCombate := preload("res://scripts/datos_combate.gd")
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const ORO := Color("#ffe27a")
 const PANEL := Color(0.07, 0.09, 0.13, 0.92)
-
-## Catalogo. Para anadir algo nuevo basta con una entrada aqui y aplicarlo en combate.gd (_aplicar_mejoras)
-const MEJORAS := [
-	{"id": "vida", "nombre": "Coraza de escamas", "icono": "♥", "color": Color("#ff7a8a"),
-	 "desc": "Escamas más duras: +12 de vida máxima por nivel.", "precios": [40, 90, 150]},
-	{"id": "energia", "nombre": "Batería de alto voltaje", "icono": "⚡", "color": Color("#7fe8ff"),
-	 "desc": "La energía se recarga un 15 % más rápido por nivel.", "precios": [40, 90, 150]},
-	{"id": "dano", "nombre": "Colmillos cargados", "icono": "✦", "color": Color("#ffb347"),
-	 "desc": "Todos tus ataques hacen un 10 % más de daño por nivel.", "precios": [50, 110, 180]},
-	{"id": "reflejos", "nombre": "Reflejos felinos", "icono": "◎", "color": Color("#b58cff"),
-	 "desc": "La ventana de la esquiva perfecta dura 0,05 s más por nivel.", "precios": [60, 130]},
-]
-const CONSUMIBLES := [
-	{"id": "pila", "nombre": "Pila de reserva", "icono": "▮", "color": Color("#9dff8a"),
-	 "desc": "En el siguiente duelo la energía se recarga un 50 % más rápido. Se gasta al usarla.", "precio": 20, "max": 9},
-]
 
 var progreso: Dictionary = {}
 var chispas := 0
@@ -65,7 +50,7 @@ void fragment() {
 	titulo.position = Vector2(48, 28)
 	add_child(titulo)
 	var sub := Label.new()
-	sub.text = "Material del laboratorio de la Dra. Solé · se paga en chispas"
+	sub.text = "Ataques especiales del laboratorio de la Dra. Solé · se pagan en chispas · uno por duelo"
 	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	sub.add_theme_font_size_override("font_size", 18)
 	sub.position = Vector2(50, 86)
@@ -157,12 +142,8 @@ func _guardar() -> void:
 		f.store_string(JSON.stringify(progreso))
 
 
-func _nivel(id: String) -> int:
-	return int((progreso.get("mejoras", {}) as Dictionary).get(id, 0))
-
-
-func _cantidad(id: String) -> int:
-	return int((progreso.get("consumibles", {}) as Dictionary).get(id, 0))
+func _comprado(id: String) -> bool:
+	return DatosCombate.especiales_de(progreso).has(id)
 
 
 # --------------------------------------------------------------------- UI ----
@@ -170,20 +151,13 @@ func _pintar() -> void:
 	chispas_lbl.text = "✦ %d chispas" % chispas
 	for c in rejilla.get_children():
 		c.queue_free()
-	for it in MEJORAS:
-		var nv := _nivel(it.id)
-		var precios: Array = it.precios
-		var maximo := nv >= precios.size()
-		var precio: int = 0 if maximo else int(precios[nv])
-		rejilla.add_child(_carta(it, "Nivel %d / %d" % [nv, precios.size()], nv, precios.size(), precio, maximo,
-			_comprar_mejora.bind(it)))
-	for it in CONSUMIBLES:
-		var n := _cantidad(it.id)
-		rejilla.add_child(_carta(it, "Tienes %d" % n, -1, 0, int(it.precio), n >= int(it.max),
-			_comprar_consumible.bind(it)))
+	for it in DatosCombate.ESPECIALES:
+		var ya := _comprado(it.id)
+		rejilla.add_child(_carta(it, "Ya es tuyo · tecla %s en el duelo" % OS.get_keycode_string(it.tecla) if ya
+			else "Ataque especial", int(it.precio), ya, _comprar.bind(it)))
 
 
-func _carta(it: Dictionary, estado: String, nivel: int, niveles: int, precio: int, maximo: bool, cb: Callable) -> Control:
+func _carta(it: Dictionary, estado: String, precio: int, comprado: bool, cb: Callable) -> Control:
 	var col: Color = it.color
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(470, 230)
@@ -215,23 +189,14 @@ func _carta(it: Dictionary, estado: String, nivel: int, niveles: int, precio: in
 	desc.custom_minimum_size.x = 420
 	desc.add_theme_color_override("font_color", Color(1, 1, 1, 0.72))
 	v.add_child(desc)
-	if nivel >= 0:
-		var pips := HBoxContainer.new()
-		pips.add_theme_constant_override("separation", 6)
-		for i in niveles:
-			var pip := ColorRect.new()
-			pip.custom_minimum_size = Vector2(46, 8)
-			pip.color = col if i < nivel else Color(1, 1, 1, 0.12)
-			pips.add_child(pip)
-		v.add_child(pips)
 	var esp := Control.new()
 	esp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(esp)
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 18)
-	if maximo:
-		b.text = "Al máximo" if nivel >= 0 else "No caben más"
+	if comprado:
+		b.text = "✓  Comprado"
 		b.disabled = true
 	elif chispas < precio:
 		b.text = "✦ %d   ·   te faltan %d" % [precio, precio - chispas]
@@ -268,28 +233,14 @@ func _pagar(precio: int) -> bool:
 	return true
 
 
-func _comprar_mejora(it: Dictionary) -> void:
-	var nv := _nivel(it.id)
-	var precios: Array = it.precios
-	if nv >= precios.size() or not _pagar(int(precios[nv])):
+func _comprar(it: Dictionary) -> void:
+	if _comprado(it.id) or not _pagar(int(it.precio)):
 		return
-	var m: Dictionary = progreso.get("mejoras", {})
-	m[it.id] = nv + 1
-	progreso["mejoras"] = m
+	var e: Array = progreso.get("especiales", [])
+	e.append(it.id)
+	progreso["especiales"] = e
 	_guardar()
-	_decir("%s: nivel %d" % [it.nombre, nv + 1], it.color)
-	_pintar()
-
-
-func _comprar_consumible(it: Dictionary) -> void:
-	var n := _cantidad(it.id)
-	if n >= int(it.max) or not _pagar(int(it.precio)):
-		return
-	var c: Dictionary = progreso.get("consumibles", {})
-	c[it.id] = n + 1
-	progreso["consumibles"] = c
-	_guardar()
-	_decir("+1 %s" % it.nombre, it.color)
+	_decir("¡%s aprendido! Úsalo en el duelo con la tecla %s" % [it.nombre, OS.get_keycode_string(it.tecla)], it.color)
 	_pintar()
 
 

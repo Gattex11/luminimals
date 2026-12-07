@@ -49,9 +49,9 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
   - *Regla de oro*: el golpeado no se recupera antes de que el atacante termine su ataque.
   - Al final: el derrotado se tambalea, cae (ragdoll), y solo entonces se celebra.
 - **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
-- **Tienda**: mejoras permanentes (vida, recarga de energía, daño, reflejos) y consumibles.
+- **Tienda**: las chispas compran **ataques especiales**. El primero es el **Terremoto**: sacude el ratón arriba y abajo para hacer temblar la arena mientras el rival espera.
 - **Evolución**: cada victoria "algo está ocurriendo…" y tu criatura evoluciona en un prado al atardecer (Pup → Colt → Max). El Lightdrog se carga de rayos; el Skylance, de burbujas. Cada uno guarda su propia forma.
-- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats y ataques con tus mejoras). Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
+- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats, ataques y tus especiales). Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
 - **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 
 | Caza: rastreo | Caza: debilitar | Tienda |

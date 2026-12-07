@@ -63,7 +63,7 @@ var _eligiendo := ""             # se vino a elegir luchador (desde el mapa): a 
 var columna: VBoxContainer
 var pestanas: Array = []
 var chispas := 0
-var mejoras: Dictionary = {}     # compradas en la tienda (cambian las stats de la ficha)
+var especiales: Array = []       # ataques especiales comprados en la tienda (sirven para todas)
 var ficha_panel: PanelContainer
 var ficha_caja: VBoxContainer
 var cartas: Array = []
@@ -103,7 +103,7 @@ func _ready() -> void:
 		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
 			chispas = int(d.get("chispas", 0))
-			mejoras = d.get("mejoras", {})
+			especiales = DatosCombate.especiales_de(d)
 	if not d is Dictionary:
 		d = {}
 	for l in LINEAS:
@@ -288,7 +288,7 @@ func _ui() -> void:
 	ui.add_child(menu)
 	var tienda := Button.new()
 	tienda.text = "✦  Tienda"
-	tienda.tooltip_text = "Gasta tus chispas en mejoras para tu Lightdrog"
+	tienda.tooltip_text = "Gasta tus chispas en ataques especiales"
 	tienda.anchor_left = 1; tienda.anchor_right = 1
 	tienda.offset_left = -540; tienda.offset_right = -410; tienda.offset_top = 28; tienda.offset_bottom = 66
 	tienda.add_theme_color_override("font_color", Color("#ffe27a"))
@@ -588,7 +588,7 @@ func _lbl(t: String, tam: int, col: Color) -> Label:
 	return l
 
 
-## Stats y ataques (con las mejoras de la tienda ya aplicadas): lo mismo que usa el duelo
+## Stats y ataques: lo mismo que usa el duelo (y los especiales comprados en la tienda)
 func _ficha_combate(visible_: bool) -> void:
 	for c in ficha_caja.get_children():
 		c.queue_free()
@@ -596,23 +596,14 @@ func _ficha_combate(visible_: bool) -> void:
 	if not visible_:
 		ficha_caja.add_child(_lbl("???  Captura o evoluciona a esta criatura para ver sus ataques.", 15, Color(1, 1, 1, 0.5)))
 		return
-	var n_vida := int(mejoras.get("vida", 0))
-	var n_ene := int(mejoras.get("energia", 0))
-	var n_dano := int(mejoras.get("dano", 0))
-	var n_ref := int(mejoras.get("reflejos", 0))
-	var vida := DatosCombate.VIDA_BASE + 12.0 * n_vida
-	var regen := Luchador.REGEN_BASE * (1.0 + 0.15 * n_ene)
-	var mult := 1.0 + 0.10 * n_dano
-	var ventana := 0.3 + 0.05 * n_ref
 	var stats := GridContainer.new()
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 26)
 	stats.add_theme_constant_override("v_separation", 4)
 	var filas := [
-		["♥  Vida", "%d%s" % [int(vida), "  (+%d)" % (12 * n_vida) if n_vida > 0 else ""], Color("#ff7a8a")],
-		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(DatosCombate.ENERGIA_MAX), regen], Color("#7fe8ff")],
-		["✦  Daño", "×%.1f%s" % [mult, "  (mejora)" if n_dano > 0 else ""], Color("#ffb347")],
-		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), ventana], Color("#b58cff")],
+		["♥  Vida", "%d" % int(DatosCombate.VIDA_BASE), Color("#ff7a8a")],
+		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(DatosCombate.ENERGIA_MAX), Luchador.REGEN_BASE], Color("#7fe8ff")],
+		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), DatosCombate.VENTANA_PERFECTA], Color("#b58cff")],
 	]
 	for fila in filas:
 		stats.add_child(_lbl(fila[0], 15, fila[2]))
@@ -641,7 +632,7 @@ func _ficha_combate(visible_: bool) -> void:
 		h.add_child(v)
 		var num := VBoxContainer.new()
 		num.add_theme_constant_override("separation", 0)
-		var dl := _lbl("%d daño" % roundi(float(atk.dano) * mult), 17, Color("#ffd24d"))
+		var dl := _lbl("%d daño" % roundi(float(atk.dano)), 17, Color("#ffd24d"))
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		num.add_child(dl)
 		var cl := _lbl("%d energía" % int(atk.coste), 14, Color("#7fe8ff"))
@@ -649,3 +640,8 @@ func _ficha_combate(visible_: bool) -> void:
 		num.add_child(cl)
 		h.add_child(num)
 		ficha_caja.add_child(h)
+	for id in especiales:                         # los especiales de la tienda: una linea compacta
+		var e := DatosCombate.especial(id)
+		var col: Color = e.color
+		ficha_caja.add_child(_lbl("%s  ESPECIAL · %s  [%s]   %d-%d daño · uno por duelo" % [e.icono, e.nombre,
+			OS.get_keycode_string(e.tecla), int(e.dano_min), int(e.dano_max)], 14, col))

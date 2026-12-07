@@ -85,15 +85,11 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 
 ## Tienda (chispas)
 - Desde el Bestiario (botón «✦ Tienda»). Música: `musica/tienda.mp3`.
-- **Mejoras permanentes** (solo para tu Lightdrog, se aplican al cargar el duelo):
-  - Coraza de escamas: +12 vida máx./nivel (3 niveles: 40 / 90 / 150).
-  - Batería de alto voltaje: +15 % recarga de energía/nivel (3: 40 / 90 / 150).
-  - Colmillos cargados: +10 % daño/nivel (3: 50 / 110 / 180).
-  - Reflejos felinos: +0,05 s de ventana de esquiva perfecta/nivel (2: 60 / 130).
-- **Consumible**: Pila de reserva (20, máx. 9): en el siguiente duelo (o revancha) la energía se recarga un 50 % más rápido.
-- Se guarda en `progreso.json`: `mejoras` {id: nivel} y `consumibles` {id: cantidad}.
+- Las chispas **no compran mejoras generales**: compran **ataques especiales**, que sirven para todas tus criaturas (catálogo en `datos_combate.gd` → `ESPECIALES`). De momento solo hay uno:
+  - **Terremoto** (120 chispas, tecla T, uno por duelo): durante 3,5 s mueves el ratón ARRIBA y ABAJO; cada cambio de sentido tras recorrer ≥45 px es una sacudida, y 18 sacudidas dan el daño máximo (8 → 40). Mientras dura, el rival se queda aturdido encajando el temblor: no ataca, no se cubre ni esquiva, **espera a que acabes**. Solo se puede lanzar si tu criatura está libre y el rival no está a mitad de un ataque. Cada criatura tiembla a su manera (`anim_terremoto`; el Isopod salta en bola).
+- Se guarda en `progreso.json`: `especiales` [id, …].
 - **Primera caza = tutorial obligatorio**: al empezar cada fase (rastreo, debilitar, captura) sale una tarjeta con sus mecánicas y la caza queda en pausa. El botón «¡Entendido!» se activa a los 4 s (cuenta atrás «Léelo bien…»). Al capturarlo se guarda `tutorial_caza: true` y las siguientes cazas ya no paran.
-- **Ritmo del combate**: la energía se recarga a 6/s (antes 9/s) para unos duelos más pausados. Se ajusta en `luchador.gd` → `REGEN_BASE` (vale para los dos luchadores; la mejora de la tienda suma un 15 % por nivel sobre esa base).
+- **Ritmo del combate**: la energía se recarga a 6/s (antes 9/s) para unos duelos más pausados. Se ajusta en `luchador.gd` → `REGEN_BASE` (vale para todos los luchadores).
 - **Energía**: todos los combates (y revanchas) empiezan con la energía AL MÁXIMO; luego se recarga despacio (6/s). Así el inicio es explosivo y después hay que dosificar.
 
 ## La energía es un recurso precioso
@@ -105,5 +101,5 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 - **Escudo vs esquiva perfecta**: si tienes el escudo subido (y hasta 0,5 s después de bajarlo) NO puedes hacer esquiva perfecta; tocar el escudo fuera de tiempo también la bloquea 0,5 s. Así no se puede aporrear el escudo para forzarla: hay que elegir entre cubrirse o arriesgar a la esquiva (`BLOQUEO_ESQUIVA` en combate.gd).
 - **Escudo con retardo al soltar**: tras soltar, el escudo sigue activo 0,3 s (cubre y gasta energía). Bajar la guardia también tiene su compromiso (`ESCUDO_RETARDO` en combate.gd).
 - **Reparto de animaciones** (pedido): 1 Básico = **pisotón** (14 / 8, el más flojo) · 3 Rápido = **salto encima del rival** (attack0 acelerado, 22 / 14) · 2 Distancia = latido (34 / 19) · 4 Fuerte = sobrecarga (65 / 30).
-- **Tabla de ataques compartida** en `scripts/datos_combate.gd` (nombre, descripción, coste, daño, animación): la usan el duelo y la **ficha de combate del Bestiario** (stats + ataques con las mejoras de la tienda ya aplicadas). Ataques: Pisotón (básico) · Latido eléctrico (distancia) · Salto relámpago (rápido, con rayos al caer) · Sobrecarga (fuerte).
+- **Tabla de ataques compartida** en `scripts/datos_combate.gd` (nombre, descripción, coste, daño, animación): la usan el duelo y la **ficha de combate del Bestiario** (stats + ataques + los especiales comprados). Ataques: Pisotón (básico) · Latido eléctrico (distancia) · Salto relámpago (rápido, con rayos al caer) · Sobrecarga (fuerte).
 - **Reequilibrio (lo rápido se paga, lo lento se premia)**: Pisotón 12 energía / 8 daño · Salto relámpago 22 / 12 (rápido: peor rendimiento) · Latido eléctrico 28 / 20 (lento y telegrafiado: mejor rendimiento) · Sobrecarga 55 / 34. Valores en `datos_combate.gd`.
