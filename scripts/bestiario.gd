@@ -603,9 +603,11 @@ func _ficha_combate(visible_: bool) -> void:
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 26)
 	stats.add_theme_constant_override("v_separation", 4)
+	var st: Dictionary = DatosCombate.stats(sel + 1)
 	var filas := [
-		["♥  Vida", "%d" % int(DatosCombate.VIDA_BASE), Color("#ff7a8a")],
-		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(DatosCombate.ENERGIA_MAX), Luchador.REGEN_BASE], Color("#7fe8ff")],
+		["♥  Vida", "%d" % int(DatosCombate.vida(sel + 1)), Color("#ff7a8a")],
+		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(st.energia), float(st.regen)], Color("#7fe8ff")],
+		["✊  Fuerza", "daño ×%.1f" % float(st.fuerza), Color("#ffd24d")],
 		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), DatosCombate.VENTANA_PERFECTA], Color("#b58cff")],
 	]
 	for fila in filas:
@@ -635,7 +637,7 @@ func _ficha_combate(visible_: bool) -> void:
 		h.add_child(v)
 		var num := VBoxContainer.new()
 		num.add_theme_constant_override("separation", 0)
-		var dl := _lbl("%d daño" % roundi(float(atk.dano)), 17, Color("#ffd24d"))
+		var dl := _lbl("%d daño" % roundi(float(atk.dano) * float(st.fuerza)), 17, Color("#ffd24d"))
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		num.add_child(dl)
 		var cl := _lbl("%s s · %d energía" % [String.num(DatosCombate.golpe_en(atk), 1).replace(".", ","), int(DatosCombate.coste(atk))], 14, Color("#7fe8ff"))

@@ -100,12 +100,28 @@ static func tiene(luchador: String, progreso: Dictionary) -> bool:
 ## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
 const TORNEO := {"id": "torneo1", "nombre": "Coliseo Relámpago", "premio": 150, "rivales": [
-	{"luchador": "isopod", "vida": 100.0},
-	{"luchador": "skylance", "vida": 115.0},
-	{"luchador": "lightdrog", "vida": 130.0},
+	{"luchador": "isopod", "vida": 500.0},
+	{"luchador": "skylance", "vida": 550.0},
+	{"luchador": "lightdrog", "vida": 600.0},
 ]}
 
 const VIDA_BASE := 100.0
+## STATS POR FORMA (1 Pup, 2 Colt, 3 Max). "fuerza" multiplica el dano de los ataques (y del especial).
+## La vida crece mas que la fuerza y la energia: un duelo entre Max dura unas 2 veces lo que uno entre Pups,
+## y un Max contra un Pup lo arrasa (pega casi el doble y aguanta cinco veces mas).
+const FORMAS := [
+	{"vida": 100.0, "fuerza": 1.0, "energia": 100.0, "regen": 3.5},
+	{"vida": 250.0, "fuerza": 1.4, "energia": 130.0, "regen": 4.0},
+	{"vida": 500.0, "fuerza": 1.8, "energia": 160.0, "regen": 4.5},
+]
+
+
+static func stats(forma: int) -> Dictionary:
+	return FORMAS[clampi(forma, 1, FORMAS.size()) - 1]
+
+
+static func vida(forma: int) -> float:
+	return float(stats(forma).vida)
 const ENERGIA_MAX := 100.0
 const COSTE_ESQUIVA := 6.0
 const VENTANA_PERFECTA := 0.3     # s antes del golpe en que un toque de escudo es esquiva perfecta

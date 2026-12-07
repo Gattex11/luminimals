@@ -33,7 +33,8 @@ const PANEL_BG := Color(0.06, 0.07, 0.1, 0.86)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 var ataques_rival: Array = DatosCombate.ATAQUES   # los del rival (un Lightdrog salvaje, o el del torneo)
-var ronda := -1                # ronda del torneo (0..2); -1 = duelo normal
+var ronda := -1
+var _inicio_lucha := 0.0       # _reloj cuando acaba la cuenta atras (para medir lo que dura un duelo)                # ronda del torneo (0..2); -1 = duelo normal
 var luchador := "lightdrog"                # con quien luchas: Engine meta "luchador" (lo pone el bestiario)
 var ataques: Array = DatosCombate.ATAQUES  # los de tu criatura (tabla compartida con el bestiario: datos_combate.gd)
 
@@ -126,16 +127,19 @@ func _ready() -> void:
 	forma = DatosCombate.fase_de(luchador, _progreso)
 	jugador = Luchador.new()
 	jugador.nombre = datos.nombre[forma - 1]
+	jugador.poner_forma(DatosCombate.stats(forma))
 	jugador.position = Vector3(0, 0, -1.75)
 	add_child(jugador)
 	rival = Luchador.new()
 	rival.nombre = "Lightdrog salvaje"
+	rival.poner_forma(DatosCombate.stats(1))              # el salvaje es un Pup
 	var datos_rival: Dictionary = {}
 	if ronda >= 0:                                      # torneo: una forma Max con sus propios ataques
 		var rv: Dictionary = DatosCombate.TORNEO.rivales[ronda]
 		datos_rival = DatosCombate.LUCHADORES[rv.luchador]
 		path = base_dir.path_join(datos_rival.glb[-1])
 		rival.nombre = datos_rival.nombre[-1]
+		rival.poner_forma(DatosCombate.stats(3))
 		rival.vida_max = rv.vida
 		ataques_rival = datos_rival.ataques
 	rival.position = Vector3(0, 0, 1.75)
@@ -656,7 +660,7 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 	if estado != "lucha":
 		return
 	var objetivo = rival if quien == jugador else jugador
-	var r: Array = objetivo.recibir(atk.dano)
+	var r: Array = objetivo.recibir(atk.dano * quien.fuerza)
 	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
 		# REGLA DE ORO (NOTAS_DISENO.md): el golpeado no se recupera antes de que el atacante
 		# termine su ataque y vuelva a su sitio.
@@ -685,6 +689,7 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 
 
 func _fin(ganador_l) -> void:
+	print("[duelo] gana %s tras %.1f s de lucha" % [ganador_l.nombre, _reloj - _inicio_lucha])
 	estado = "fin"
 	_fin_reloj = -1.0
 	Engine.time_scale = 1.0
@@ -773,7 +778,7 @@ func _ia(delta: float) -> void:
 		return
 	var elegido: Dictionary = opciones[-1] if _rng.randf() < 0.6 else opciones[_rng.randi() % opciones.size()]
 	# a veces se guarda la energia para algo mas gordo
-	if elegido.tipo == "basico" and rival.energia < 60.0 and _rng.randf() < 0.35:
+	if elegido.tipo == "basico" and rival.energia < 0.6 * rival.energia_max and _rng.randf() < 0.35:
 		return
 	rival.atacar(elegido)
 
@@ -793,6 +798,7 @@ func _process(delta: float) -> void:
 			else:
 				cartel.text = ""
 				estado = "lucha"
+				_inicio_lucha = _reloj
 		"lucha":
 			var quiere := Input.is_key_pressed(KEY_SPACE) or _escudo_ui or _reloj < _auto_guardia_hasta
 			if quiere:
@@ -1335,7 +1341,7 @@ func _especial_fin() -> void:
 	estado = "lucha"
 	jugador.ocupado = false
 	jugador.reproducir("idle", 1.0, 0.25)
-	var dano := lerpf(float(especial.dano_min), float(especial.dano_max), _esp_fuerza)
+	var dano: float = lerpf(float(especial.dano_min), float(especial.dano_max), _esp_fuerza) * jugador.fuerza
 	var r: Array = rival.recibir(dano)
 	print("[duelo] TERREMOTO: fuerza %.2f -> %d de dano (%s)" % [_esp_fuerza, int(r[1]), r[0]])
 	_texto_flotante(rival, "%s  -%d" % [especial.nombre.to_upper(), int(r[1])], especial.color, true)

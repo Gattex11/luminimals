@@ -18,6 +18,15 @@ const REGEN_BASE := 3.5                 # energia por segundo: LENTA, la energia
 const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no debe atrapar en un bucle de esquivar sin atacar), pero sin energia no se puede
 const GUARDIA_DRENA := 8.0              # energia por segundo mientras se mantiene el escudo
 var regen := REGEN_BASE
+var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
+
+
+## Vida, fuerza y energia de su forma (1 Pup, 2 Colt, 3 Max)
+func poner_forma(st: Dictionary) -> void:
+	vida_max = float(st.vida)
+	fuerza = float(st.fuerza)
+	energia_max = float(st.energia)
+	regen = float(st.regen)
 var gain_db := -7.0                    # volumen de sus sonidos (por debajo de la musica)
 
 var cuerpo: Node3D                     # lleva el modelo (se mueve al esquivar / caer)
