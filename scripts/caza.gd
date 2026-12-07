@@ -434,7 +434,7 @@ func _label(capa: CanvasLayer, y: float, tam: int, col: Color) -> Label:
 
 
 ## Primera caza: tarjeta obligatoria con las mecanicas de la fase. La caza queda en pausa hasta que se
-## pulsa «¡Entendido!» (que se activa tras unos segundos, para que de tiempo a leerla)
+## pulsa «¡Entendido!» (al momento: quien ya lo sabe, lo salta)
 func _leer(f: String, despues: Callable) -> void:
 	if not _tutorial or _vistas.has(f):
 		despues.call()
@@ -448,22 +448,17 @@ func _leer(f: String, despues: Callable) -> void:
 	tarjeta.modulate.a = 0.0
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
-	tarjeta_btn.disabled = true
-	var espera := 0.6 if _auto else 4.0
-	for i in int(ceil(espera)):
-		get_tree().create_timer(float(i)).timeout.connect(func():
-			if tarjeta_btn.disabled:
-				tarjeta_btn.text = "Léelo bien…  (%d)" % int(ceil(espera - i)))
-	get_tree().create_timer(espera).timeout.connect(func():
-		tarjeta_btn.disabled = false
-		tarjeta_btn.text = "¡Entendido!"
-		if _auto:
-			_cerrar_tarjeta())
+	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
+	tarjeta_btn.text = "¡Entendido!"
+	tarjeta_btn.grab_focus()
+	if _auto:
+		get_tree().create_timer(0.6).timeout.connect(_cerrar_tarjeta)
 
 
 func _cerrar_tarjeta() -> void:
 	if not tarjeta.visible:
 		return
+	tarjeta_btn.release_focus()                # que Espacio vuelva a ser del juego
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func(): tarjeta.visible = false)
