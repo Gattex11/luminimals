@@ -676,10 +676,6 @@ func _viajar() -> void:
 	if l.get("torneo", false):
 		Engine.set_meta("torneo", 0)                             # el combate empieza por la primera ronda
 	var escena: String = l.escena
-	if l.id == "arrecife" and ResourceLoader.exists("res://intro/skylance.ogv"):
-		Engine.set_meta("intro_video", "res://intro/skylance.ogv")
-		Engine.set_meta("tras_intro", escena)
-		escena = "res://intro.tscn"
 	# zoom hacia el destino y fundido
 	_dist_obj = 7.2
 	_pitch_obj = clampf(asin(p.dir.y), -1.3, 1.3)
