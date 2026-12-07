@@ -7,6 +7,8 @@ a (+x, -y). Pasos:
   2. Gira -45 grados en Z (cabeza hacia -Y, simetria en x = 0), lo centra en Y y lo apoya en el suelo.
   3. Mascara de las manchas magenta del albedo (tono 285-335, saturacion > 0.35, brillo > 0.4), limpia de
      motas sueltas y con el borde suavizado -> textura de emision (rosa saturado) con fuerza EMISION.
+     Solo brillan las franjas del lomo: el rosa de las puntas de patas y garras (caras por debajo de
+     ALTURA_LOMO de la altura total) se apaga, que ademas no es simetrico.
 Uso: blender --background isopod_max_original.blend --python iso_max_preparar.py -- <dir_texturas> <salida.blend>
 """
 import bpy, bmesh, sys, os, math
@@ -16,6 +18,7 @@ from mathutils import Matrix
 args = sys.argv[sys.argv.index('--') + 1:]
 TEX, SALIDA = args[0], args[1]
 EMISION = 6.0
+ALTURA_LOMO = 0.3                                  # fraccion de la altura: por debajo, sin brillo
 NOMBRE = 'IsoMax'
 
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
@@ -100,6 +103,34 @@ m = filtro(filtro(m, np.min, 1), np.max, 2)           # fuera motas sueltas, y u
 for _ in range(2):                                    # borde suave
     p = np.pad(m, 1, mode='edge')
     m = sum(p[1 + dy:H + 1 + dy, 1 + dx:W + 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9.0
+# fuera el rosa de las caras bajas (puntas de patas y garras): se borran sus triangulos en el espacio UV
+uvs = me.uv_layers.active.data
+zmax = max(v.co.z for v in me.vertices)
+apagadas = 0
+for pol in me.polygons:
+    if pol.center.z >= ALTURA_LOMO * zmax:
+        continue
+    t = np.array([uvs[i].uv[:] for i in pol.loop_indices]) % 1.0 * (W, H)
+    x0, y0 = np.floor(t.min(0)).astype(int) - 2
+    x1, y1 = np.ceil(t.max(0)).astype(int) + 3
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+    if x1 <= x0 or y1 <= y0 or m[y0:y1, x0:x1].max() == 0:
+        continue
+    gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+    dentro = np.zeros(gx.shape, bool)
+    for k in range(1, len(t) - 1):                    # abanico de triangulos, con 3 px de margen (el borde suavizado)
+        a, b, c = t[0], t[k], t[k + 1]
+        den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(den) < 1e-12:
+            continue
+        l1 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / den
+        l2 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / den
+        l3 = 1 - l1 - l2
+        tol = 3.0 / max(np.ptp(t[[0, k, k + 1]], 0).max(), 1.0)
+        dentro |= (l1 > -tol) & (l2 > -tol) & (l3 > -tol)
+    m[y0:y1, x0:x1][dentro] = 0
+    apagadas += 1
+print('[iso_max] caras bajas con rosa apagado: %d' % apagadas)
 rosa = np.clip(px * 1.15 + np.array([0.12, -0.05, 0.1]), 0, 1)      # el mismo rosa, mas vivo
 em = np.concatenate([rosa * m[..., None], np.ones((H, W, 1), np.float32)], -1)
 img = bpy.data.images.new('IsoMax_emision', W, H)
