@@ -11,6 +11,7 @@ Va despues de pez_pel_limpia.py y antes de pez_anim.py:
 import bpy, bmesh, sys
 from mathutils import Vector
 from mathutils.kdtree import KDTree
+from mathutils.bvhtree import BVHTree
 
 TOL = 0.002                  # m: tolerancia al buscar cada cara por su centro
 CENTROS = [
@@ -23,7 +24,17 @@ CENTROS = [
 ]
 PASADAS = 80                 # relajacion del pliegue (borde fijo): hasta quedar como una membrana tensa
 CRECER = 1                   # anillos de caras que se anaden alrededor del pliegue
-PASADAS_BORDE = 4            # repaso suave del anillo de alrededor, para que no quede escalon
+BOLSA = [(0.033, 0.121, 0.672)]   # la bolsa de dentro de la raiz izquierda (la derecha, su espejo)
+RADIO_BOLSA = 0.035          # m: caras de la bolsa que se estiran
+HUECO_MAX = 6                # aristas: agujeritos de la piel que se cierran junto a la bolsa
+QUILLA_SEMILLAS = [(0.008, 0.201, 0.671), (0.014, 0.167, 0.689), (0.02, 0.221, 0.668), (0.014, 0.174, 0.693)]
+QUILLA_CAJA = (0.04, 0.09, 0.2, 0.725)    # |x| max, y min, y max, z max donde puede crecer la quilla (m)
+QUILLA_ANG = 0.61            # rad (35 grados): no cruza aristas mas vivas que esto
+QUILLA_SUBE = 0.04           # m: hasta donde se busca el vientre por encima de la tira
+QUILLA_DENTRO = -0.002       # m: la tira queda un pelo por debajo de la panza (la tapa por fuera, sin pelearse con ella)
+QUILLA_ANILLOS = 3           # anillos de vertices alrededor por los que se reparte la subida
+QUILLA_PASADAS = 150         # pasadas del reparto suave
+PASADAS_BORDE = 4          # repaso suave del anillo de alrededor, para que no quede escalon
 
 ob = bpy.data.objects['Pez']; me = ob.data
 bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bm.verts.ensure_lookup_table()
@@ -56,7 +67,85 @@ antes = {v: v.co.copy() for v in dentro}
 relajar(dentro, PASADAS, 0.5)                     # el pliegue se estira hasta su borde
 relajar(anillo + dentro, PASADAS_BORDE, 0.3)      # y la union con la piel de alrededor, suave
 mov = max(((v.co - antes[v]).length for v in dentro), default=0.0)
+print('[lamina] vertices del pliegue %d (movidos hasta %.1f cm), anillo %d' % (len(dentro), mov * 100, len(anillo)))
 toc = {v.index for v in dentro + anillo}
+
+# BOLSA: entre las dos aletas, detras de su raiz, la piel tenia un agujerito y por dentro de cada raiz una bolsa
+# honda; desde abajo se veia negro. Se cierra el agujerito y la bolsa se estira igual que el pliegue.
+cerca = lambda p: min(min((p - Vector(c)).length, (p - Vector((-c[0], c[1], c[2]))).length) for c in BOLSA) < RADIO_BOLSA * 2
+borde = [e for e in bm.edges if e.is_boundary and cerca((e.verts[0].co + e.verts[1].co) / 2)]
+tapas = bmesh.ops.holes_fill(bm, edges=borde, sides=HUECO_MAX)['faces']
+uvl = bm.loops.layers.uv.active
+for f in tapas:                                   # color y material de la piel de al lado
+    vec = [l for v in f.verts for l in v.link_loops if l.face not in tapas]
+    if vec:
+        l0 = min(vec, key=lambda l: (l.face.calc_center_median() - f.calc_center_median()).length)
+        for l in f.loops:
+            l[uvl].uv = l0[uvl].uv.copy()
+        f.material_index = l0.face.material_index
+    f.smooth = True
+bm.faces.ensure_lookup_table()
+bolsa = {f for f in bm.faces if min(min((f.calc_center_median() - Vector(c)).length,
+                                         (f.calc_center_median() - Vector((-c[0], c[1], c[2]))).length) for c in BOLSA) < RADIO_BOLSA}
+dentro_b = [v for v in {v for f in bolsa for v in f.verts} if all(g in bolsa for g in v.link_faces)]
+anillo_b = list({v for f in bolsa for v in f.verts} - set(dentro_b))
+antes = {v: v.co.copy() for v in dentro_b}
+relajar(dentro_b, PASADAS, 0.5)
+relajar(anillo_b + dentro_b, PASADAS_BORDE, 0.3)
+mov = max(((v.co - antes[v]).length for v in dentro_b), default=0.0)
+print('[lamina] bolsa: agujeros cerrados %d, vertices %d (movidos hasta %.1f cm)' % (len(tapas), len(dentro_b), mov * 100))
+toc |= {v.index for v in dentro_b + anillo_b} | {v.index for f in tapas for v in f.verts}
+
+# QUILLA: justo detras de la raiz de las pelvicas, la parte de abajo del vientre (la quilla, por el centro) es una
+# segunda capa que cuelga 2-3 cm por debajo de la panza de verdad; por ese hueco se veia el fondo. La quilla se
+# reconoce creciendo desde unas caras semilla sin cruzar aristas vivas, y cada vertice suyo que tenga la panza justo
+# encima (una cara mirando hacia abajo a menos de QUILLA_SUBE) sube hasta ella; sus vecinos suben con suavidad
+# para que no queden escalones. Solo la parte de delante (hasta y = 0.2): mas atras la quilla ya es el vientre.
+bm.faces.ensure_lookup_table(); bm.verts.index_update(); bm.verts.ensure_lookup_table()
+kdq = KDTree(len(bm.faces))
+for f in bm.faces:
+    kdq.insert(f.calc_center_median(), f.index)
+kdq.balance()
+dentro_caja = lambda c: abs(c.x) < QUILLA_CAJA[0] and QUILLA_CAJA[1] < c.y < QUILLA_CAJA[2] and c.z < QUILLA_CAJA[3]
+tira = set()
+for c in QUILLA_SEMILLAS:
+    _, i, d = kdq.find(Vector(c))
+    if d < 0.005:
+        tira.add(i)
+pila = list(tira)
+while pila:
+    f = bm.faces[pila.pop()]
+    for e in f.edges:
+        for g in e.link_faces:
+            if g.index not in tira and dentro_caja(g.calc_center_median()) and f.normal.angle(g.normal, 0) < QUILLA_ANG:
+                tira.add(g.index); pila.append(g.index)
+bv = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces if f.index not in tira])
+resto_n = [f.normal.z for f in bm.faces if f.index not in tira]
+vq = {v for i in tira for v in bm.faces[i].verts}
+fijo = {}                                         # vertice -> cuanto sube (los que tienen la panza encima)
+for v in vq:
+    o = v.co + Vector((0, 0, 0.001)); sube = 0.0
+    while True:
+        hit = bv.ray_cast(o, Vector((0, 0, 1)), QUILLA_SUBE - sube)
+        if hit[0] is None:
+            break
+        if resto_n[hit[2]] < -0.3:                    # la panza (mira hacia abajo): aqui se pega
+            fijo[v] = hit[0].z + QUILLA_DENTRO - v.co.z
+            break
+        sube = hit[0].z - v.co.z; o = hit[0] + Vector((0, 0, 0.001))
+# la subida se reparte con suavidad por toda la zona (los de fuera no suben), sin escalones entre vecinos
+zona = set(vq)
+for _ in range(QUILLA_ANILLOS):
+    zona |= {e.other_vert(v) for v in list(zona) for e in v.link_edges}
+dz = {v: fijo.get(v, 0.0) for v in zona}
+libres = [v for v in zona if v not in fijo and all(e.other_vert(v) in zona for e in v.link_edges)]
+for _ in range(QUILLA_PASADAS):
+    dz.update({v: sum(dz[e.other_vert(v)] for e in v.link_edges) / len(v.link_edges) for v in libres})
+for v, d in dz.items():
+    if d > 1e-5:
+        v.co.z += d; toc.add(v.index)
+print('[lamina] quilla: %d caras, %d vertices con la panza encima (sube hasta %.1f cm), zona %d' %
+      (len(tira), len(fijo), max(fijo.values(), default=0) * 100, len(zona)))
 bm.to_mesh(me); me.update()
 if me.has_custom_normals:                         # normales propias de la malla: en la zona tocada, las suaves
     cn = [l.vector.copy() for l in me.corner_normals]
@@ -64,7 +153,6 @@ if me.has_custom_normals:                         # normales propias de la malla
         if l.vertex_index in toc:
             cn[l.index] = me.vertices[l.vertex_index].normal.copy()
     me.normals_split_custom_set(cn)
-print('[lamina] vertices del pliegue %d (movidos hasta %.1f cm), anillo %d' % (len(dentro), mov * 100, len(anillo)))
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if args:
