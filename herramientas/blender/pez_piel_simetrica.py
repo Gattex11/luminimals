@@ -1,6 +1,6 @@
 """(SKYLANCE PUP) PIEL SIMETRICA: la cabeza se horneo con una isla de textura por lado y quedaron distintas
 (la franja de delante de los ojos, los blancos de la boca). Cada texel del lado x>0 toma el color de su punto
-espejo (-x, y, z) del lado x<0 (que tiene mas resolucion). Vale para todas las texturas de la piel.
+espejo del lado x<0 (que tiene mas resolucion), respecto al EJE real del pez (la malla se tuerce unos cm). Vale para todas las texturas de la piel.
 Ademas, MORRO AZUL: la pintura traia una franja blanquecina por encima del pico hasta los ojos; en la mitad de
 arriba del morro (por delante de Y_OJOS) se rellena con el azul de alrededor, conservando el relieve pintado.
 Solo por encima de la boca; ni ojos ni encias se tocan.
@@ -15,6 +15,7 @@ from mathutils.kdtree import KDTree
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 Y_OJOS = -0.44               # por detras de esto no se toca (la cabeza ya tiene su azul)
+ANCHO_CUERPO = 0.13          # |x| desde el eje hasta donde es cuerpo (mas alla: alas y aletas pares)
 OJO_R = 0.024                # radio alrededor de cada ojo (el iris) que no se toca
 
 ob = bpy.data.objects['Pez']; me = ob.data
@@ -98,11 +99,35 @@ for nombre, tris in tris_por_img.items():
     iy, ix = np.nonzero(cub)
     P = np.einsum('nk,nkd->nd', bar[iy, ix], V[TV[tri_id[iy, ix]]])
     datos[nombre] = (img, px, cub, iy, ix, P, px[iy, ix, :3].copy())
-# lado x<0 de todas las texturas en un solo arbol
+# EJE DEL PEZ: la malla no es simetrica al milimetro (el cuerpo se tuerce unos cm); el espejo se hace respecto a
+# la linea central de cada rodaja de y (el centro del cuerpo sin las alas), no respecto a x = 0
+_ys = np.arange(V[:, 1].min(), V[:, 1].max() + 0.02, 0.02)
+_xc = []
+for y in _ys:
+    sel = V[(np.abs(V[:, 1] - y) < 0.02) & (np.abs(V[:, 0]) < 0.15), 0]
+    _xc.append((np.percentile(sel, 5) + np.percentile(sel, 95)) / 2 if len(sel) > 8 else np.nan)
+_xc = np.array(_xc); _ok = ~np.isnan(_xc)
+_xc = np.convolve(np.interp(_ys, _ys[_ok], _xc[_ok]), np.ones(5) / 5, 'same')     # suave a lo largo del cuerpo
+
+
+def eje(y):
+    return np.interp(y, _ys, _xc)
+
+
+def lado(P):
+    return P[:, 0] - eje(P[:, 1])            # <0 lado fuente, >0 lado que se copia
+
+
+def espejo(p):
+    return (2.0 * float(eje(p[1])) - p[0], p[1], p[2])
+
+
+print('[simetria] eje del pez: x de %.3f a %.3f' % (_xc.min(), _xc.max()))
+# lado fuente de todas las texturas en un solo arbol
 fuente_col = []
-kd = KDTree(sum(int((d[5][:, 0] < -0.002).sum()) for d in datos.values()))
+kd = KDTree(sum(int((lado(d[5]) < -0.002).sum()) for d in datos.values()))
 for img, px, cub, iy, ix, P, col in datos.values():
-    for k in np.nonzero(P[:, 0] < -0.002)[0]:
+    for k in np.nonzero(lado(P) < -0.002)[0]:
         kd.insert(P[k], len(fuente_col)); fuente_col.append(col[k])
 kd.balance()
 fuente_col = np.array(fuente_col)
@@ -111,6 +136,8 @@ amar = np.concatenate([d[5][(d[6][:, 0] > 0.55) & (d[6][:, 1] > 0.35) & (d[6][:,
                        for d in datos.values()])
 ojos = [amar[amar[:, 0] < 0].mean(0), amar[amar[:, 0] > 0].mean(0)] if len(amar) else []
 print('[simetria] ojos en', [tuple(np.round(o, 3)) for o in ojos])
+# lo que hay que mover el espejo del ojo derecho para caer en el izquierdo
+DELTA_OJO = (ojos[0] - np.array([-ojos[1][0], ojos[1][1], ojos[1][2]])) if len(ojos) else np.zeros(3)
 # borde de arriba de la boca por y: lo mas alto de lo oscuro de dentro de la boca (la franja va por ENCIMA)
 oscuro = np.concatenate([d[5][(d[6].max(1) < 0.22) & (d[5][:, 1] < Y_OJOS) & (np.abs(d[5][:, 0]) < 0.08)] for d in datos.values()])
 yb = np.arange(-1.05, Y_OJOS + 0.02, 0.02)
@@ -201,23 +228,30 @@ def rellenar(px, cub, mascara, mezcla, iteraciones=500):
 # 2) lado x>0 <- su espejo; 3) morro azul (rellenar la franja); escribir
 for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
     orig = col.copy()
-    pos = np.nonzero(P[:, 0] > 0.002)[0]
+    pos = np.nonzero(lado(P) > 0.002)[0]
     n_cp = 0
     # primero en la MISMA textura (si no, el ojo coge el color de la mejilla de la otra) y si no, en todas
-    negs = np.nonzero(P[:, 0] < -0.002)[0]
+    negs = np.nonzero(lado(P) < -0.002)[0]
     kd1 = KDTree(len(negs))
     for k in negs:
         kd1.insert(P[k], int(k))
     kd1.balance()
     for k in pos:
         p = P[k]
-        q = (-p[0], p[1], p[2])
+        q = np.array(espejo(p))
+        if len(ojos):                            # los ojos no estan a la misma altura: alrededor del ojo, ojo con ojo
+            d_ojo = float(np.linalg.norm(p - ojos[1]))
+            if d_ojo < OJO_R * 1.6:
+                continue                         # el ojo se queda con su pintura (la malla de cada ojo es distinta)
+            q = q + DELTA_OJO * float(suave(0.12, 0.05, d_ojo))
         _, j, d = kd1.find(q)
-        if j is not None and d < 0.01:
+        if j is not None and d < 0.015:
             col[k] = orig[j]; n_cp += 1
             continue
         _, j, d = kd.find(q)
-        if j is not None and d < 0.01:
+        # la otra textura; en el CUERPO (no en las alas, que comparten textura entre lados) se acepta mas
+        # distancia: la malla se tuerce unos cm
+        if j is not None and d < (0.08 if abs(lado(p[None])[0]) < ANCHO_CUERPO else 0.015):
             col[k] = fuente_col[j]; n_cp += 1
     px[iy, ix, :3] = col
     # morro azul: mascara de la franja (algo ensanchada para pillar su borde) y relleno desde alrededor
