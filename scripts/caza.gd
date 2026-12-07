@@ -5,11 +5,15 @@ extends Node3D
 ##   2. DEBILITAR: el Lightdrog salvaje salta de un sitio a otro y te ataca. Cuando su carga BRILLA (anillo
 ##      cian) haz clic sobre el para darle una descarga. Si va a atacarte, mantén ESPACIO (escudo) o el visor
 ##      pierde bateria. 3 descargas = debilitado. Bateria a 0 = se escapa y vuelves a rastrear.
-##   3. CAPTURA: manten el clic sobre el mientras forcejea hasta llenar el anillo.
+##   3. CAPTURA: un clic sobre el y se deshace en luz: ¡LUMINIMAL CAPTURADO! (captura_luz.gd)
+## La primera vez, una sola tarjeta al empezar lo explica todo (TUTORIAL); despues la caza no se para.
 ## Al capturarlo se guarda en el progreso ("capturado": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2,... (capturas/caza_XX.png)
 
 const Luchador := preload("res://scripts/luchador.gd")
+const CapturaLuz := preload("res://scripts/captura_luz.gd")
+## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
+const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo y aparecerá.\n\n2 · COMBATE — Cuando su anillo brille en CIAN («¡CLIC AHORA!»), haz clic sobre él: 3 descargas lo debilitan. Bordes ROJOS = va a atacarte: mantén ESPACIO para cubrirte. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, haz clic sobre él y ¡es tuyo!"
 const PUP := "criaturas/propias/perro_dragon1.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -436,14 +440,14 @@ func _label(capa: CanvasLayer, y: float, tam: int, col: Color) -> Label:
 ## Primera caza: tarjeta obligatoria con las mecanicas de la fase. La caza queda en pausa hasta que se
 ## pulsa «¡Entendido!» (al momento: quien ya lo sabe, lo salta)
 func _leer(f: String, despues: Callable) -> void:
-	if not _tutorial or _vistas.has(f):
+	if not _tutorial or f != "rastreo" or _vistas.has(f):    # todo se explica de una vez, al empezar
 		despues.call()
 		return
 	_vistas[f] = true
 	_pausa = true
 	_al_cerrar = despues
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	tarjeta_txt.text = ayuda.text.replace("CÓMO SE HACE · ", "PRIMERA CAZA · ")
+	tarjeta_txt.text = TUTORIAL
 	tarjeta.visible = true
 	tarjeta.modulate.a = 0.0
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
@@ -462,7 +466,7 @@ func _cerrar_tarjeta() -> void:
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func(): tarjeta.visible = false)
-	ayuda_panel.visible = true
+	ayuda_panel.visible = false
 	_pausa = false
 	_pulsado = false
 	if _al_cerrar.is_valid():
@@ -482,7 +486,7 @@ func _ayuda_fase(f: String) -> void:
 		_:
 			t = ""
 	ayuda.text = t
-	ayuda_panel.visible = t != ""
+	ayuda_panel.visible = false                  # sin carteles por fase: no cortan el ritmo de la caza
 	if t != "":
 		ayuda_panel.modulate.a = 0.0
 		create_tween().tween_property(ayuda_panel, "modulate:a", 1.0, 0.5)
@@ -612,7 +616,7 @@ func _aparecer() -> void:
 	_doctora("«¡Ahí está! Tienes que debilitarlo antes de poder capturarlo.»")
 	if musica:
 		musica.play()
-		create_tween().tween_property(musica, "volume_db", -14.0, 1.5)
+		create_tween().tween_property(musica, "volume_db", -5.0, 1.5)
 	get_tree().create_timer(2.4).timeout.connect(func():
 		fase = "debilitar"
 		bicho.reproducir("idle")
@@ -734,9 +738,9 @@ func _debilitado() -> void:
 	captura = 0.0
 	bicho.reproducir("defeat", 0.7, 0.1)
 	bicho._sfx("gimoteo", 0.0)
-	_decir("¡Está débil!", "Mantén el clic sobre él hasta llenar el anillo para capturarlo.")
+	_decir("¡Está débil!", "¡Haz clic sobre él para capturarlo!")
 	_ayuda_fase("captura")
-	_doctora("«¡Ahora! Mantén el visor fijo sobre él, no le dejes escapar.»")
+	_doctora("«¡Ahora! ¡Captúralo!»")
 	_pulsado = false
 	_leer("captura", func(): pass)
 
@@ -747,43 +751,38 @@ func _capturar(delta: float) -> void:
 	if _auto:
 		encima = true
 		_pulsado = true
-	if _pulsado and encima:
-		captura = minf(1.0, captura + delta / 3.0)
-		if not sfx_captura.playing:
-			sfx_captura.play()
-	else:
-		captura = maxf(0.0, captura - delta * 0.35)
+	if _pulsado and encima:                      # un clic encima basta
+		_capturado()
+		return
 	# forcejea: pequenos tirones
 	if fmod(_t, 0.9) < delta:
 		bicho._sfx("grunido_corto", -6.0)
 		var tw := create_tween()
 		tw.tween_property(bicho.cuerpo, "position", Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.1, 0.1)), 0.12)
 		tw.tween_property(bicho.cuerpo, "position", Vector3.ZERO, 0.2)
-	if captura >= 1.0:
-		_capturado()
 
 
 func _capturado() -> void:
 	fase = "capturado"
 	_pulsado = false
-	# se convierte en luz y entra en el visor
+	captura = 1.0
+	sfx_captura.play()
+	# se ilumina entero y se deshace en luz
 	_poner_brillo()
-	var tw := create_tween()
-	tw.tween_method(_brillo, 0.0, 1.0, 0.6)
-	tw.tween_property(bicho.cuerpo, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	CapturaLuz.transformar(self, bicho, _centro_bicho(), CIAN, _brillo, func():      # se transforma en luz y estalla
 		bicho.visible = false
-		flash.color = Color(1, 1, 1, 1)
-		create_tween().tween_property(flash, "color:a", 0.0, 1.2)
-		_decir("¡LIGHTDROG CAPTURADO!", "Ahora es tu compañero.")
+		flash.color = Color(1, 1, 1, 0.8)
+		create_tween().tween_property(flash, "color:a", 0.0, 0.9)
+		CapturaLuz.cartel(flash.get_parent(), "Lightdrog", "Ahora es tu compañero  ·  +25 chispas")
+		_decir("", "")
 		_ayuda_fase("")
 		_doctora("«¡Increíble! Cuídalo bien… Mira el mapa: hay nuevas señales.»"))
-	if musica:
-		create_tween().tween_property(musica, "volume_db", -80.0, 2.0)
 	_guardar()
 	var fin := create_tween()
-	fin.tween_interval(4.5)
+	fin.tween_interval(6.5)                          # la transformacion en luz (~1,8 s) y el cartel
 	fin.tween_property(fundido, "color:a", 1.0, 1.0)
+	if musica:                                       # la musica sigue hasta el fundido
+		fin.parallel().tween_property(musica, "volume_db", -80.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://mapa.tscn"))

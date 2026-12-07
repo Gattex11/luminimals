@@ -6,12 +6,13 @@ extends Node3D
 ##      cruzalos (raton o WASD para moverte) para no quedarte atras. Bajo el agua, entre arcos de roca, y al
 ##      final salta fuera del agua y PLANEA sobre las olas. Hacen falta MIN_AROS de N_AROS: si no, se escapa y
 ##      se repite el recorrido.
-##   3. CAPTURA: agotado, se queda sobre las olas. MANTEN el clic encima de el hasta llenar el anillo (cuantos
-##      mas aros hayas cruzado, mas rapido se llena).
+##   3. CAPTURA: agotado, se queda sobre las olas. Un clic sobre el y se deshace en luz (captura_luz.gd).
+## La primera vez, una sola tarjeta al empezar lo explica todo (TUTORIAL); despues la caza no se para.
 ## Al capturarlo se guarda en el progreso ("skylance": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/agua_XX.png) --desde=aros (empieza en el recorrido)
 
 const Luchador := preload("res://scripts/luchador.gd")
+const CapturaLuz := preload("res://scripts/captura_luz.gd")
 const PEZ := "criaturas/propias/skylance_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -23,6 +24,8 @@ const VEL := 12.5                      # m/s por el recorrido
 const VENTAJA := 10.0                  # metros que te saca el pez
 const MAX_OFF := 3.8                   # cuanto te puedes apartar de la linea del recorrido
 const ALTURA_INI := -8.0
+## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
+const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 7 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, haz clic sobre él y ¡es tuyo!"
 
 var base_dir := ""
 var cam: Camera3D
@@ -1072,14 +1075,14 @@ func _label(capa: CanvasLayer, y: float, tam: int, col: Color) -> Label:
 
 
 func _leer(f: String, despues: Callable) -> void:
-	if not _tutorial or _vistas.has(f):
+	if not _tutorial or f != "rastreo" or _vistas.has(f):    # todo se explica de una vez, al empezar
 		despues.call()
 		return
 	_vistas[f] = true
 	_pausa = true
 	_al_cerrar = despues
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	tarjeta_txt.text = ayuda.text.replace("CÓMO SE HACE · ", "ARRECIFE CRISTAL · ")
+	tarjeta_txt.text = TUTORIAL
 	tarjeta.visible = true
 	tarjeta.modulate.a = 0.0
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
@@ -1098,7 +1101,7 @@ func _cerrar_tarjeta() -> void:
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func(): tarjeta.visible = false)
-	ayuda_panel.visible = true
+	ayuda_panel.visible = false
 	_pausa = false
 	_pulsado = false
 	if _al_cerrar.is_valid():
@@ -1115,7 +1118,7 @@ func _ayuda_fase(f: String) -> void:
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[MANTÉN CLIC]  Deja el clic izquierdo pulsado con el ratón encima de él.\n\n[SIGUE]  Se sacude para escapar: síguelo con el ratón.\n\n[AROS]  Cuantos más aros cruzaste, más rápido se llena el anillo."
 	ayuda.text = t
-	ayuda_panel.visible = t != ""
+	ayuda_panel.visible = false                  # sin carteles por fase: no cortan el ritmo de la caza
 	if t != "":
 		ayuda_panel.modulate.a = 0.0
 		create_tween().tween_property(ayuda_panel, "modulate:a", 1.0, 0.5)
@@ -1315,7 +1318,7 @@ func _aparecer() -> void:
 	_doctora("«¡Ahí está! Va a salir disparado: ¡síguele y cruza los aros de luz que deja!»")
 	if musica:
 		musica.play()
-		create_tween().tween_property(musica, "volume_db", -13.0, 1.5)
+		create_tween().tween_property(musica, "volume_db", -5.0, 1.5)
 	get_tree().create_timer(2.6 if _desde != "aros" else 0.8).timeout.connect(func():
 		_ayuda_fase("aros")
 		_leer("aros", _cuenta_atras))
@@ -1515,7 +1518,8 @@ func _agotado() -> void:
 	bicho.reproducir("idle", 1.0, 0.4)
 	_mira_fin = p + Vector3(0, 0.35 * bicho.escala, 0)
 	_forcejeo_t = 0.8
-	_decir("¡Está agotado!", "Mantén el clic encima de él para capturarlo")
+	_decir("¡Está agotado!", "¡Haz clic sobre él para capturarlo!")
+	_pulsado = false
 	_doctora("«¡Lo has cansado! ¡Ahora, captúralo!»")
 	_ayuda_fase("captura")
 	_leer("captura", func(): pass)
@@ -1546,17 +1550,7 @@ func _capturar(delta: float) -> void:
 		_pulsado = true
 	var raton: Vector2 = hud.punto if _auto else get_viewport().get_mouse_position()
 	var dentro: bool = hud.punto.x > -900 and raton.distance_to(hud.punto) < hud.radio * 1.1
-	if _pulsado and dentro:
-		captura += delta * (0.16 + 0.03 * (aciertos - MIN_AROS))
-		_brillo(0.35 * captura)
-		if not sfx_escaneo.playing:
-			sfx_escaneo.play()
-	else:
-		captura = maxf(0.0, captura - delta * 0.12)
-		if sfx_escaneo.playing:
-			sfx_escaneo.stop()
-	if captura >= 1.0:
-		sfx_escaneo.stop()
+	if _pulsado and dentro:                      # un clic encima basta
 		_capturado()
 
 
@@ -1564,23 +1558,22 @@ func _capturado() -> void:
 	fase = "capturado"
 	_pulsado = false
 	sfx_captura.play()
+	captura = 1.0
 	_poner_brillo()
-	var tw := create_tween()
-	tw.tween_method(_brillo, 0.35, 1.0, 0.6)
-	tw.tween_property(bicho.cuerpo, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	CapturaLuz.transformar(self, bicho, _centro_pez(), CIAN, _brillo, func():      # se transforma en luz y estalla
 		bicho.visible = false
-		flash.color = Color(1, 1, 1, 1)
-		create_tween().tween_property(flash, "color:a", 0.0, 1.2)
-		_decir("¡SKYLANCE CAPTURADO!", "%d de %d aros  ·  +%d chispas" % [aciertos, N_AROS, _premio()])
+		flash.color = Color(1, 1, 1, 0.8)
+		create_tween().tween_property(flash, "color:a", 0.0, 0.9)
+		CapturaLuz.cartel(flash.get_parent(), "Skylance", "%d de %d aros  ·  +%d chispas" % [aciertos, N_AROS, _premio()])
+		_decir("", "")
 		_ayuda_fase("")
 		_doctora("«¡Un Skylance! Increíble… Tu equipo crece. Vuelve al mapa: hay más señales ahí fuera.»"))
-	if musica:
-		create_tween().tween_property(musica, "volume_db", -80.0, 2.5)
 	_guardar()
 	var fin := create_tween()
-	fin.tween_interval(5.0)
+	fin.tween_interval(6.5)                          # la transformacion en luz (~1,8 s) y el cartel
 	fin.tween_property(fundido, "color:a", 1.0, 1.0)
+	if musica:                                       # la musica sigue hasta el fundido
+		fin.parallel().tween_property(musica, "volume_db", -80.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://mapa.tscn"))
@@ -1610,7 +1603,7 @@ func _huida() -> void:
 		cam.global_transform = _cam_recorrido()
 		_yo_bajo = true
 		if musica:
-			musica.volume_db = -13.0
+			musica.volume_db = -5.0
 		_cuenta_atras())
 	re.tween_property(fundido, "color:a", 0.0, 0.6)
 

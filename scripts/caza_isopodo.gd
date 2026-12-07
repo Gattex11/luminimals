@@ -5,13 +5,16 @@ extends Node3D
 ##      La MAREA sube: si se llena antes de encontrarlo, el agua lo cambia de piedra y se vuelven a bajar todas.
 ##   2. CALMA: al verte se enrosca en una BOLA acorazada y rueda a la poza. Deja el raton QUIETO: si lo mueves
 ##      deprisa o haces clic se asusta. Con calma, poco a poco se abre y sale a curiosear.
-##   3. CAPTURA: camina hacia una grieta de la roca. MANTEN el clic encima de el hasta llenar el anillo, pero
-##      siguelo con suavidad: un tiron brusco lo vuelve a cerrar en bola. Si llega a la grieta, se escapa y
-##      vuelve a esconderse bajo otra piedra.
+##   3. CAPTURA: camina hacia una grieta de la roca. Acercate con suavidad (un tiron brusco lo vuelve a cerrar
+##      en bola) y haz clic sobre el: se deshace en luz (captura_luz.gd). Si llega a la grieta, se escapa.
+## La primera vez, una sola tarjeta al empezar lo explica todo (TUTORIAL); despues la caza no se para.
 ## Al capturarlo se guarda en el progreso ("isopod": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/poza_XX.png)
 
 const Luchador := preload("res://scripts/luchador.gd")
+const CapturaLuz := preload("res://scripts/captura_luz.gd")
+## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
+const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: deja el ratón QUIETO y sin clic hasta que se abra.\n\n3 · CAPTURA — Saldrá hacia una grieta: acércate con suavidad (un tirón lo asusta) y haz clic sobre él antes de que llegue."
 const ISOPOD := "criaturas/propias/isopod_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -22,7 +25,6 @@ const R_POZA := 2.6
 const N_PIEDRAS := 8
 const T_MAREA := 70.0                          # segundos hasta que sube la marea
 const T_CALMA := 5.0                           # segundos de quietud para que se abra
-const T_CAPTURA := 3.2                         # segundos de clic encima para capturarlo
 const VEL_ISO := 0.2                           # m/s hacia la grieta
 const SUSTO_CALMA := 260.0                     # px/s de raton que le asustan mientras esta en bola
 const SUSTO_CAPTURA := 900.0                   # px/s: un tiron que lo vuelve a cerrar
@@ -645,7 +647,7 @@ func _ui() -> void:
 		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		st.loop_end = st.data.size() / (2 * (2 if st.stereo else 1))
 		musica.stream = st
-		musica.volume_db = -16.0
+		musica.volume_db = -8.0
 		add_child(musica)
 		musica.play()
 
@@ -674,14 +676,14 @@ func _label(capa: CanvasLayer, y: float, tam: int, col: Color) -> Label:
 
 
 func _leer(f: String, despues: Callable) -> void:
-	if not _tutorial or _vistas.has(f):
+	if not _tutorial or f != "rastreo" or _vistas.has(f):    # todo se explica de una vez, al empezar
 		despues.call()
 		return
 	_vistas[f] = true
 	_pausa = true
 	_al_cerrar = despues
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	tarjeta_txt.text = ayuda.text.replace("CÓMO SE HACE · ", "POZAS DE MAREA · ")
+	tarjeta_txt.text = TUTORIAL
 	tarjeta.visible = true
 	tarjeta.modulate.a = 0.0
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
@@ -700,7 +702,7 @@ func _cerrar_tarjeta() -> void:
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func(): tarjeta.visible = false)
-	ayuda_panel.visible = true
+	ayuda_panel.visible = false
 	_pausa = false
 	_pulsado = false
 	_velraton = 0.0
@@ -718,7 +720,7 @@ func _ayuda_fase(f: String) -> void:
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[MANTÉN CLIC]  Deja el clic izquierdo pulsado con el ratón encima de él.\n\n[SUAVE]  Síguelo despacio: un tirón brusco lo vuelve a cerrar en bola.\n\n[GRIETA]  Si llega a la grieta, se escapa y se esconde bajo otra piedra."
 	ayuda.text = t
-	ayuda_panel.visible = t != ""
+	ayuda_panel.visible = false                  # sin carteles por fase: no cortan el ritmo de la caza
 	if t != "":
 		ayuda_panel.modulate.a = 0.0
 		create_tween().tween_property(ayuda_panel, "modulate:a", 1.0, 0.5)
@@ -1000,7 +1002,8 @@ func _empieza_captura() -> void:
 	var d: Vector3 = grieta - bicho.position
 	bicho.rotation.y = atan2(d.x, d.z)
 	bicho.reproducir("walk", 0.7, 0.3)
-	_decir("¡Captúralo!", "Mantén el clic encima de él  ·  síguelo con suavidad")
+	_pulsado = false
+	_decir("¡Captúralo!", "Haz clic sobre él  ·  acércate con suavidad")
 	_callar(2.5)
 
 
@@ -1021,17 +1024,7 @@ func _capturar(delta: float) -> void:
 	if _velraton > SUSTO_CAPTURA and not _auto:
 		_asustado()
 		return
-	if _pulsado and dentro:
-		captura += delta / T_CAPTURA
-		_brillo(0.35 * captura)
-		if not sfx_escaneo.playing:
-			sfx_escaneo.play()
-	else:
-		captura = maxf(0.0, captura - delta * 0.15)
-		if sfx_escaneo.playing:
-			sfx_escaneo.stop()
-	if captura >= 1.0:
-		sfx_escaneo.stop()
+	if _pulsado and dentro:                      # un clic encima basta
 		_capturado()
 
 
@@ -1062,7 +1055,7 @@ func _escapa() -> void:
 		bicho.visible = false
 		bicho.cuerpo.scale = Vector3.ONE * bicho.escala)
 	_decir("Se ha metido en la grieta…", "Ha salido por debajo de las rocas: búscalo otra vez")
-	_doctora("«¡Casi! Mantén el clic encima de él todo el rato. Vuelve a seguir la señal.»")
+	_doctora("«¡Casi! Haz clic sobre él antes de que llegue a la grieta. Vuelve a seguir la señal.»")
 	var re := create_tween()
 	re.tween_interval(3.0)
 	re.tween_property(fundido, "color:a", 1.0, 0.5)
@@ -1085,23 +1078,22 @@ func _capturado() -> void:
 	fase = "capturado"
 	_pulsado = false
 	sfx_captura.play()
+	captura = 1.0
 	_poner_brillo()
-	var tw := create_tween()
-	tw.tween_method(_brillo, 0.35, 1.0, 0.6)
-	tw.tween_property(bicho.cuerpo, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	CapturaLuz.transformar(self, bicho, _centro_iso(), LILA, _brillo, func():      # se transforma en luz y estalla
 		bicho.visible = false
-		flash.color = Color(1, 1, 1, 1)
-		create_tween().tween_property(flash, "color:a", 0.0, 1.2)
-		_decir("¡ISOPOD CAPTURADO!", "+%d chispas" % _premio())
+		flash.color = Color(1, 1, 1, 0.8)
+		create_tween().tween_property(flash, "color:a", 0.0, 0.9)
+		CapturaLuz.cartel(flash.get_parent(), "Isopod", "+%d chispas" % _premio())
+		_decir("", "")
 		_ayuda_fase("")
 		_doctora("«¡Un Isopod! Con paciencia se consigue todo. Ya lo tienes en el bestiario.»"))
-	if musica:
-		create_tween().tween_property(musica, "volume_db", -80.0, 4.0)
 	_guardar()
 	var fin := create_tween()
-	fin.tween_interval(5.0)
+	fin.tween_interval(6.5)                          # la transformacion en luz (~1,8 s) y el cartel
 	fin.tween_property(fundido, "color:a", 1.0, 1.0)
+	if musica:                                       # la musica sigue hasta el fundido
+		fin.parallel().tween_property(musica, "volume_db", -80.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://mapa.tscn"))
