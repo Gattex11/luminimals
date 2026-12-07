@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Luminimals" width="720">
+</p>
+
 # ⚡ Luminimals — Invizimals Fanmade
 
 **Luminimals** es un **fanmade de [Invizimals](https://es.wikipedia.org/wiki/Invizimals)**, la saga de PSP/PS Vita de cazar criaturas invisibles con la cámara y combatir con ellas. Está hecho por fans, desde cero, con **Godot 4** y un *pipeline* de **Blender** escrito en Python: criaturas, historia, música y mecánicas **propias**, con el espíritu de los Invizimals de siempre.
@@ -9,6 +13,8 @@
 > ⚠️ **Proyecto no oficial.** Luminimals es un fanmade sin ánimo de lucro: **no está afiliado ni respaldado** por Sony Interactive Entertainment, Novarama ni por los titulares de la marca *Invizimals*, que pertenece a sus respectivos propietarios. **No incluye ni distribuye ningún contenido de los juegos originales** (modelos, texturas, sonidos, música ni código): todo lo que hay aquí está hecho para este proyecto.
 
 Es mi **primer proyecto abierto**: si te apetece hacer un fork, proponer ideas, arreglar algo o añadir tu propia criatura, **¡bienvenidísimo!** 🙌
+
+![Menú de inicio con el logo de Luminimals](docs/capturas/menu.jpg)
 
 ![Combate: el Lightdrog Max cae encima del rival con el Salto relámpago](docs/capturas/combate_salto_relampago.jpg)
 
