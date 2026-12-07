@@ -27,7 +27,7 @@ const FICHAS := [
 const FICHAS_SKY := [
 	{"id": "sky_pup", "nombre": "Skylance Pup", "fase": "Fase 1", "glb": "criaturas/propias/skylance_pup.glb",
 	 "retrato": "retratos/skylance_pup.png", "retrato_escala": 0.8, "tipo": "Agua",
-	 "texto": "Un pez volador joven, tímido y rapidísimo. Cuando se asusta salta del agua y planea sobre las olas dejando aros de luz. Aún le quedan manchas blancas en la cara."},
+	 "texto": "Un pez volador joven, tímido y rapidísimo. Cuando se asusta salta del agua y planea sobre las olas dejando aros de luz. Como todavía es una cría, aún no tiene todo su color: el morro y la cara conservan manchas blancas que se le irán volviendo azules al crecer."},
 	{"id": "sky_colt", "nombre": "Skylance Colt", "fase": "Fase 2", "glb": "criaturas/propias/skylance_colt.glb",
 	 "retrato": "retratos/skylance_colt.png", "tipo": "Agua",
 	 "texto": "Su evolución: aletas como velas y una cresta afilada. Corta las olas a tanta velocidad que los pescadores lo confunden con un relámpago azul."},
