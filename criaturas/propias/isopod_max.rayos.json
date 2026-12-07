@@ -1,0 +1,15 @@
+{
+ "_electrico": false,
+ "_escala": 2.2,
+ "_material": {
+  "metal": 0.0,
+  "brillo": 0.32,
+  "plastico": 0.5
+ },
+ "_golpes": {
+  "attack0": 0.96,
+  "ataque_pisoton": 1.52,
+  "ataque_latido": 1.44,
+  "ataque_sobrecarga": 1.76
+ }
+}

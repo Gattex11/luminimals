@@ -56,8 +56,8 @@ const LUCHADORES := {
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
 	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
-		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb"],
-		"nombre": ["Isopod", "Isopod Colt"], "forma": ["Isopod Pup", "Isopod Colt"]},
+		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
+		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
 }
 
 

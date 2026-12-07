@@ -43,8 +43,9 @@ const FICHAS_ISO := [
 	{"id": "iso_colt", "nombre": "Isopod Colt", "fase": "Fase 2", "glb": "criaturas/propias/isopod_colt.glb",
 	 "retrato": "retratos/isopod_colt.png", "retrato_escala": 0.8, "tipo": "Agua",
 	 "texto": "Al crecer se alarga y le salen pinzas junto a la boca y diez patas largas de araña. Corre por las rocas como un cangrejo, escupe chorros de agua de mar y, si lo acorralan, se cierra en una bola de púas."},
-	{"id": "iso_max", "nombre": "Isopod Max", "fase": "Fase 3", "glb": "", "retrato": "", "tipo": "Agua",
-	 "texto": "La forma definitiva del Isopod. Aún nadie la ha visto."},
+	{"id": "iso_max", "nombre": "Isopod Max", "fase": "Fase 3", "glb": "criaturas/propias/isopod_max.glb",
+	 "retrato": "retratos/isopod_max.png", "retrato_escala": 0.8, "tipo": "Agua",
+	 "texto": "La forma definitiva: un gigante de las profundidades, largo como un ciempiés, con catorce patas y dos garras. Las manchas rosas de su coraza brillan en la oscuridad del fondo marino. Si se enrolla, es una rueda acorazada imparable."},
 ]
 
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).

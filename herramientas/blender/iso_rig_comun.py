@@ -57,11 +57,13 @@ def _islas(me):
     return islas
 
 
-def riggear(ob, nombre_rig, huesos, antenas=(), patas=(), pieza_suelta=None, voxel=0.012, tag='iso_rig'):
+def riggear(ob, nombre_rig, huesos, antenas=(), patas=(), pieza_suelta=None, voxel=0.012, tag='iso_rig', tol_espejo=1e-5):
     """huesos: [(nombre, cabeza, punta, padre)] solo los del lado +X (y los centrales).
     antenas: [(hueso_base, hueso_punta, padre, a0, a1, a2, radio, filtro(V)->mascara)] del lado L (+X).
     patas: [[huesos de una pata .L], ...] para que cada vertice de pata se quede solo con la suya.
-    pieza_suelta(centro: Vector) -> hueso (o None = dejar los pesos del bone heat)."""
+    pieza_suelta(centro: Vector) -> hueso (o None = dejar los pesos del bone heat).
+    tol_espejo: distancia maxima a la pareja reflejada de cada vertice (exacto en mallas espejadas por
+    script; algo mas en una malla que ya vino simetrica a mano: el lado +X copia los pesos de su pareja)."""
     scn = bpy.context.scene
     scn.render.fps = 25
     me = ob.data
@@ -192,6 +194,19 @@ def riggear(ob, nombre_rig, huesos, antenas=(), patas=(), pieza_suelta=None, vox
                 W[i] = {hb: 1.0}
             n_sueltas += 1
 
+    # ------------------------------------------------------------ huecos del bone heat
+    # (pinchos o aletas finas que el proxy remallado no llega a cubrir): el peso del vertice pesado mas cercano
+    con = [i for i, w in enumerate(W) if sum(w.values()) > 0]
+    n_huecos = len(W) - len(con)
+    if n_huecos and con:
+        kdc = KDTree(len(con))
+        for k, i in enumerate(con):
+            kdc.insert(V[i], k)
+        kdc.balance()
+        for i, w in enumerate(W):
+            if sum(w.values()) <= 0:
+                W[i] = dict(W[con[kdc.find(V[i])[1]]])
+
     # ------------------------------------------------------------ simetria
     kdm = KDTree(len(V))
     for i, p in enumerate(V):
@@ -199,7 +214,7 @@ def riggear(ob, nombre_rig, huesos, antenas=(), patas=(), pieza_suelta=None, vox
     kdm.balance()
     for i in np.nonzero(V[:, 0] > 1e-6)[0]:
         _, j, d = kdm.find((-V[i, 0], V[i, 1], V[i, 2]))
-        assert d < 1e-5
+        assert d < tol_espejo, (i, d)
         W[i] = {espejo(n): w for n, w in W[j].items()}
 
     sin_peso = 0
@@ -211,6 +226,6 @@ def riggear(ob, nombre_rig, huesos, antenas=(), patas=(), pieza_suelta=None, vox
             sin_peso += 1
         for n, val in w.items():
             G[n].add([i], val / tot, 'REPLACE')
-    print('[%s] %d huesos, antenas %d vertices, piezas sueltas %d de %d, patas corregidas %d, sin peso %d' % (
-        tag, len(ad.bones), n_ant, n_sueltas, len(islas) - 1, n_patas, sin_peso))
+    print('[%s] %d huesos, antenas %d vertices, piezas sueltas %d de %d, patas corregidas %d, huecos rellenados %d, sin peso %d' % (
+        tag, len(ad.bones), n_ant, n_sueltas, len(islas) - 1, n_patas, n_huecos, sin_peso))
     return arm
