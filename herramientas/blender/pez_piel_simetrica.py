@@ -1,26 +1,15 @@
-"""(SKYLANCE PUP) PIEL DE CRIA: simetrica y con manchas blancas (aun no tiene todo su color).
-1. SIMETRIA: la cabeza se horneo con una isla de textura por lado y quedaron distintas (la franja blanca
-   de delante de los ojos, los blancos de la boca). Cada texel del lado x>0 toma el color de su punto espejo
-   (-x, y, z) del lado x<0 (que tiene mas resolucion). Vale para todas las texturas de la piel.
-2. MANCHAS BLANCAS, solo en la CARA: una franja en el pico y manchitas en las mejillas, de borde de nube. Se calculan
-   con |x| (posicion en el cuerpo), asi salen iguales a los dos lados. Alas y aletas no se tocan.
+"""(SKYLANCE PUP) PIEL SIMETRICA: la cabeza se horneo con una isla de textura por lado y quedaron distintas
+(la franja de delante de los ojos, los blancos de la boca). Cada texel del lado x>0 toma el color de su punto
+espejo (-x, y, z) del lado x<0 (que tiene mas resolucion). Vale para todas las texturas de la piel; el color
+no se toca (sin manchas: la piel se queda como la pintada).
 Va DESPUES de pez_cabeza_limpia.py (pup) y antes de pez_anim.py.
-Uso: blender --background pez_cabeza.blend --python pez_manchas.py -- <salida.blend>
+Uso: blender --background pez_cabeza.blend --python pez_piel_simetrica.py -- <salida.blend>
 """
 import bpy, sys, math
 import numpy as np
-from mathutils import Vector, noise
 from mathutils.kdtree import KDTree
 
 OUT = sys.argv[sys.argv.index('--') + 1]
-BLANCO = np.array([0.86, 0.91, 0.98])
-# sillas: (y centro, medio ancho en y); se estrechan hacia el vientre
-SILLAS = [(-0.80, 0.02)]      # una franja en el pico (la de delante de los ojos ya viene en la textura)
-MOTAS = 0.30                  # umbral del ruido de las manchitas de las mejillas (mas alto = menos)
-Y_CARA = -0.48                # solo en la cara: por detras de esto, nada (el cuerpo con su color)
-FUERZA = 0.8                 # cuanto blanquea una mancha (1 = blanco del todo)
-ANCHO_CUERPO = 0.15           # |x| a partir del cual ya es ala/aleta: sin manchas
-
 ob = bpy.data.objects['Pez']; me = ob.data
 arm = bpy.data.objects.get('Pez_rig')
 if arm and arm.animation_data:
@@ -40,41 +29,6 @@ def imagen_de(mat):
         if n.type == 'TEX_IMAGE' and n.image:
             return n.image
     return None
-
-# centro del cuerpo en z por y (para saber que es lomo y que es vientre)
-ys = np.arange(V[:, 1].min(), V[:, 1].max(), 0.03)
-zc = []
-for y in ys:
-    s = V[(np.abs(V[:, 1] - y) < 0.02) & (np.abs(V[:, 0]) < 0.03)]
-    zc.append((s[:, 2].min() + s[:, 2].max()) / 2 if len(s) else np.nan)
-zc = np.array(zc); ok = ~np.isnan(zc)
-def zcentro(y):
-    return np.interp(y, ys[ok], zc[ok])
-
-def smooth(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-def mascara(P):
-    """blanco 0..1 en puntos P (N,3), simetrica en x: nubes blancas de borde suave (como la franja de la frente)"""
-    ax = np.abs(P[:, 0]); y = P[:, 1]; z = P[:, 2]
-    arriba = z - zcentro(y)
-    def ruido(esc, off):
-        return np.array([noise.noise(Vector((a * esc + off, b * esc, c * esc))) for a, b, c in zip(ax, y, z)])
-    n1 = ruido(9, 0.0); n2 = ruido(22, 3.7); n3 = ruido(50, 9.1)
-    nube = n1 + 0.5 * n2 + 0.25 * n3                     # -1.7..1.7, bordes de nube
-    yw = y + 0.035 * n1 + 0.015 * n2                      # sillas deformadas
-    m = np.zeros(len(P))
-    for yc, w in SILLAS:
-        ancho = w * (1 + 0.5 * n2) * smooth(-0.08, 0.03, arriba + 0.02 * n1)
-        m = np.maximum(m, smooth(ancho + 0.03, ancho - 0.01, np.abs(yw - yc)))
-    m *= smooth(-0.55, 0.15, nube)                        # la silla se deshace en nubes, no es una franja lisa
-    motas = smooth(MOTAS, MOTAS + 0.3, nube) * smooth(-0.09, -0.03, arriba) * smooth(0.07, 0.01, arriba)
-    m = np.maximum(m, motas)
-    m *= smooth(ANCHO_CUERPO, ANCHO_CUERPO - 0.03, ax)               # nada en alas ni aletas pares
-    m *= smooth(-1.02, -0.9, y)                                      # la punta del pico sin manchas
-    m *= smooth(Y_CARA + 0.06, Y_CARA - 0.04, y)                     # solo la cara
-    return m
 
 def rasterizar(img, tris):
     """texel -> (indice de triangulo, baricentricas) para los triangulos dados"""
@@ -141,7 +95,7 @@ for img, px, cub, iy, ix, P, col in datos.values():
         kd.insert(P[k], len(fuente_col)); fuente_col.append(col[k])
 kd.balance()
 fuente_col = np.array(fuente_col)
-# 2) lado x>0 <- su espejo; 3) manchas blancas; escribir
+# 2) lado x>0 <- su espejo, y escribir
 for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
     orig = col.copy()
     pos = np.nonzero(P[:, 0] > 0.002)[0]
@@ -162,15 +116,10 @@ for nombre, (img, px, cub, iy, ix, P, col) in datos.items():
         _, j, d = kd.find(q)
         if j is not None and d < 0.01:
             col[k] = fuente_col[j]; n_cp += 1
-    m = mascara(P)[:, None] * FUERZA
-    lum = col.mean(1, keepdims=True)
-    blanco = BLANCO * (0.75 + 0.35 * lum)                   # conserva algo del relieve pintado
-    col = col * (1 - m) + np.clip(blanco, 0, 1) * m
     px[iy, ix, :3] = col
     px[..., :3] = dilatar(px[..., :3], cub)
     img.pixels[:] = px.ravel(); img.pack()
-    print('[manchas] %s: %d texels, lado x>0 %d, copiados del espejo %d, %.1f%% con mancha'
-          % (nombre, len(P), len(pos), n_cp, 100 * float((m > 0.3).mean())))
+    print('[simetria] %s: %d texels, lado x>0 %d, copiados del espejo %d' % (nombre, len(P), len(pos), n_cp))
 
 if arm and arm.get('_accion'):
     arm.animation_data.action = bpy.data.actions[arm['_accion']]
