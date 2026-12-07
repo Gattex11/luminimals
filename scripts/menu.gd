@@ -64,6 +64,7 @@ func _ready() -> void:
 	_btn_nueva = _boton("Iniciar juego" if not tiene else "Nueva partida", _nueva.bind(tiene), not tiene)
 	caja.add_child(_btn_nueva)
 	caja.add_child(_boton("Laboratorio de criaturas", func(): _ir("res://main.tscn"), false))
+	caja.add_child(_boton("Canciones", func(): _ir("res://canciones.tscn"), false))
 	caja.add_child(_boton("Salir", func(): get_tree().quit(), false))
 
 	fundido = ColorRect.new()
