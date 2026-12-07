@@ -636,7 +636,7 @@ func _ficha_combate(visible_: bool) -> void:
 		var dl := _lbl("%d daño" % roundi(float(atk.dano)), 17, Color("#ffd24d"))
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		num.add_child(dl)
-		var cl := _lbl("%d energía" % int(atk.coste), 14, Color("#7fe8ff"))
+		var cl := _lbl("%s s · %d energía" % [String.num(DatosCombate.golpe_en(atk), 1).replace(".", ","), int(DatosCombate.coste(atk))], 14, Color("#7fe8ff"))
 		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		num.add_child(cl)
 		h.add_child(num)

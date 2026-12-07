@@ -102,4 +102,13 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 - **Escudo con retardo al soltar**: tras soltar, el escudo sigue activo 0,3 s (cubre y gasta energía). Bajar la guardia también tiene su compromiso (`ESCUDO_RETARDO` en combate.gd).
 - **Reparto de animaciones** (pedido): 1 Básico = **pisotón** (14 / 8, el más flojo) · 3 Rápido = **salto encima del rival** (attack0 acelerado, 22 / 14) · 2 Distancia = latido (34 / 19) · 4 Fuerte = sobrecarga (65 / 30).
 - **Tabla de ataques compartida** en `scripts/datos_combate.gd` (nombre, descripción, coste, daño, animación): la usan el duelo y la **ficha de combate del Bestiario** (stats + ataques + los especiales comprados). Ataques: Pisotón (básico) · Latido eléctrico (distancia) · Salto relámpago (rápido, con rayos al caer) · Sobrecarga (fuerte).
+- **Ritmo por tipo de ataque** (`datos_combate.gd` → `TIPOS`): cada tipo conecta SIEMPRE en el mismo instante y cuesta lo mismo, sea cual sea la criatura. La animación va a la velocidad justa para golpear en ese instante y, tras el golpe, se recupera a su ritmo (`vel_tras`).
+  | tipo | golpea a | energía | daño |
+  |---|---|---|---|
+  | rápido | 0,7 s | 22 | 12 |
+  | básico | 1,5 s | 12 | 8 |
+  | distancia | 1,8 s | 28 | 20 |
+  | fuerte | 2,2 s | 55 | 34 |
+  La ficha del Bestiario enseña «1,5 s · 12 energía» junto a cada ataque.
+- **Estándar de tamaños** (`_escala` del `.rayos.json`, la misma en duelo, evolución y laboratorio): dentro de una familia, el Colt mide ~1,7× la altura del Pup y el Max ~2,4× (referencia: Lightdrog 0,76 → 1,28 → 1,81 m). Isopod: Pup 0,85 (0,42 m), Colt 1,6 (0,71 m), Max 2,2 (1,0 m de alto y 2,75 m de largo).
 - **Reequilibrio (lo rápido se paga, lo lento se premia)**: Pisotón 12 energía / 8 daño · Salto relámpago 22 / 12 (rápido: peor rendimiento) · Latido eléctrico 28 / 20 (lento y telegrafiado: mejor rendimiento) · Sobrecarga 55 / 34. Valores en `datos_combate.gd`.

@@ -2,43 +2,66 @@ extends RefCounted
 ## DATOS DEL COMBATE compartidos por el duelo (combate.gd) y el bestiario (ficha de ataques y stats).
 ## Cambia aqui un coste o un dano y se actualiza en los dos sitios.
 
+## TIPOS DE ATAQUE: cada tipo conecta SIEMPRE en el mismo instante y cuesta lo mismo, sea cual sea la
+## criatura (cada una tiene su animacion, con el golpe en otro momento: la animacion va a la velocidad justa
+## para conectar a "golpe_en" segundos y, tras el golpe, se recupera a "vel_tras").
+##   tipo        golpea a   energia   dano   dano/energia
+##   rapido      0,7 s      22        12     0,55  casi sin preparacion: la velocidad se paga
+##   basico      1,5 s      12         8     0,67  el mas barato
+##   distancia   1,8 s      28        20     0,71  lento, rinde mucho
+##   fuerte      2,2 s      55        34     0,62  se ve venir de lejos, devastador
 ## EQUILIBRIO: lo RAPIDO se paga (peor dano por energia: cuesta esquivarlo); lo LENTO se premia (mejor
 ## dano por energia: se ve venir y se puede esquivar o bloquear).
-##   Pisoton 12/8 (0,67) · Salto 22/12 (0,55, el mas rapido) · Latido 28/20 (0,71, lento) · Sobrecarga 55/34 (0,62, lentisima)
+const TIPOS := {
+	"rapido": {"golpe_en": 0.7, "coste": 22.0, "vel_tras": 1.45},
+	"basico": {"golpe_en": 1.5, "coste": 12.0, "vel_tras": 1.2},
+	"distancia": {"golpe_en": 1.8, "coste": 28.0, "vel_tras": 1.0},
+	"fuerte": {"golpe_en": 2.2, "coste": 55.0, "vel_tras": 1.0},
+}
+
+
+static func coste(atk: Dictionary) -> float:
+	return float(TIPOS[atk.tipo].coste)
+
+
+static func golpe_en(atk: Dictionary) -> float:
+	return float(TIPOS[atk.tipo].golpe_en)
+
+
 const ATAQUES := [
 	{"tecla": KEY_1, "tipo": "basico", "nombre": "Pisotón", "desc": "Pisa fuerte y suelta un anillo de chispas. El más barato.",
-	 "anim": "ataque_pisoton", "vel": 1.2, "coste": 12.0, "dano": 8.0, "cd": 0.0, "pips": 1},
+	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Latido eléctrico", "desc": "Dispara una descarga desde el corazón. Lento, pero rinde mucho.",
-	 "anim": "ataque_latido", "vel": 1.0, "coste": 28.0, "dano": 20.0, "cd": 0.0, "pips": 2},
+	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "desc": "Salta encima del rival entre rayos. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "vel": 1.45, "coste": 22.0, "dano": 12.0, "cd": 0.0, "pips": 2},
+	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Sobrecarga", "desc": "Se carga hasta reventar en una tormenta. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "vel": 1.0, "coste": 55.0, "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
 ## El Skylance usa las mismas animaciones (en version voladora) y los mismos numeros: solo cambian
 ## los nombres y las descripciones, con ataques de agua en lugar de electricidad.
 const ATAQUES_SKY := [
 	{"tecla": KEY_1, "tipo": "basico", "nombre": "Coletazo", "desc": "Azota el aire con la cola y levanta una ola de espuma. El más barato.",
-	 "anim": "ataque_pisoton", "vel": 1.2, "coste": 12.0, "dano": 8.0, "cd": 0.0, "pips": 1},
+	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro a presión", "desc": "Dispara un chorro de agua desde el pico. Lento, pero rinde mucho.",
-	 "anim": "ataque_latido", "vel": 1.0, "coste": 28.0, "dano": 20.0, "cd": 0.0, "pips": 2},
+	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Picado", "desc": "Se lanza en flecha con el pico por delante. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "vel": 1.45, "coste": 22.0, "dano": 12.0, "cd": 0.0, "pips": 2},
+	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "vel": 1.0, "coste": 55.0, "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
 ## El Isopod: mismas teclas y numeros, pero sus ataques son de isopodo marino (ventosa, rodar en bola, chorro)
 const ATAQUES_ISO := [
 	{"tecla": KEY_1, "tipo": "basico", "nombre": "Rodillo", "desc": "Se enrosca en bola y rueda contra el rival. El más barato.",
-	 "anim": "ataque_pisoton", "vel": 1.2, "coste": 12.0, "dano": 8.0, "cd": 0.0, "pips": 1},
+	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro de marea", "desc": "Se alza sobre las patas de atrás y escupe agua a presión. Lento, pero rinde mucho.",
-	 "anim": "ataque_latido", "vel": 1.0, "coste": 28.0, "dano": 20.0, "cd": 0.0, "pips": 2},
+	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "desc": "Se lanza con la boca de ventosa por delante. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "vel": 1.45, "coste": 22.0, "dano": 12.0, "cd": 0.0, "pips": 2},
+	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "vel": 1.0, "coste": 55.0, "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).

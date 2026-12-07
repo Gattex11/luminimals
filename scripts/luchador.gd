@@ -4,6 +4,7 @@ extends Node3D
 
 const Rayos := preload("res://scripts/rayos.gd")
 const Ragdoll := preload("res://scripts/ragdoll.gd")
+const DatosCombate := preload("res://scripts/datos_combate.gd")
 
 signal golpe(quien, ataque)            # el ataque llega al rival en este instante
 signal empieza_ataque(quien, ataque)   # para que el rival pueda reaccionar (cubrirse / esquivar)
@@ -205,20 +206,26 @@ func tiempo_golpe(n: String) -> float:
 
 # --------------------------------------------------------------- acciones ----
 func puede_atacar(atk: Dictionary) -> bool:
-	return not (ocupado or muerto or ganador or _esquivando) and energia >= atk.coste \
+	return not (ocupado or muerto or ganador or _esquivando) and energia >= DatosCombate.coste(atk) \
 		and cooldown.get(atk.anim, 0.0) <= 0.0
+
+
+## Velocidad de la animacion de un ataque HASTA QUE CONECTA: la justa para golpear a los segundos de su tipo
+## (datos_combate.gd TIPOS), igual para todas las criaturas. Tras el golpe se recupera a "vel_tras".
+func velocidad(atk: Dictionary) -> float:
+	return clampf(tiempo_golpe(atk.anim) / DatosCombate.golpe_en(atk), 0.4, 2.5)
 
 
 func atacar(atk: Dictionary) -> bool:
 	if not puede_atacar(atk):
 		return false
-	energia -= atk.coste
+	energia -= DatosCombate.coste(atk)
 	cooldown[atk.anim] = atk.cd
 	ocupado = true
 	guardia = false
 	ataque = atk
 	_golpe_dado = false
-	reproducir(atk.anim, float(atk.get("vel", 1.0)))
+	reproducir(atk.anim, velocidad(atk))
 	empieza_ataque.emit(self, atk)
 	return true
 
@@ -425,6 +432,8 @@ func _process(delta: float) -> void:
 	var playing := ap.is_playing()
 	if not ataque.is_empty() and not _golpe_dado and n == ataque.anim and pos >= tiempo_golpe(n):
 		_golpe_dado = true
+		print("[duelo] %s: %s conecta a los %.2f s" % [nombre, ataque.nombre, pos / maxf(ap.speed_scale, 0.01)])
+		ap.speed_scale = float(DatosCombate.TIPOS[ataque.tipo].vel_tras)    # la recuperacion, a su ritmo
 		golpe.emit(self, ataque)
 	_tick_sfx(n, pos, playing)
 	rayos.tick(n, pos, playing)

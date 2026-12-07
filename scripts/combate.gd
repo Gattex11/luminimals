@@ -548,7 +548,7 @@ func _actualizar_ui() -> void:
 		var b: Button = cartas[i]
 		var g = glifos[i]
 		g.recarga = 0.0
-		g.energia_ok = jugador.energia >= a.coste
+		g.energia_ok = jugador.energia >= DatosCombate.coste(a)
 		g.activo = estado == "lucha" and jugador.puede_atacar(a)
 		b.disabled = not g.activo
 	if _esp_boton:
@@ -703,7 +703,7 @@ func _celebrar(ganador_l) -> void:
 
 
 func _jugador_ataca(i: int) -> void:
-	if estado == "lucha" and not jugador.atacar(ataques[i]) and jugador.energia < ataques[i].coste:
+	if estado == "lucha" and not jugador.atacar(ataques[i]) and jugador.energia < DatosCombate.coste(ataques[i]):
 		_falta_energia_t = 0.5
 
 
@@ -711,7 +711,7 @@ func _jugador_ataca(i: int) -> void:
 func _ia_reacciona(atk: Dictionary) -> void:
 	if rival.ocupado or rival.muerto:
 		return
-	var t_golpe: float = jugador.tiempo_golpe(atk.anim)
+	var t_golpe: float = jugador.tiempo_golpe(atk.anim) / jugador.velocidad(atk)   # en segundos reales
 	var dado := _rng.randf()
 	if dado < 0.2:
 		# esquiva perfecta justo antes de que llegue el golpe
