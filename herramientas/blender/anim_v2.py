@@ -78,6 +78,9 @@ class Rig:
 
     def apply(self, frame, chans):
         """chans: {(hueso, canal): grados}  y  {('root'|'hips', 'locy'|'locz'): metros}
+        ('rx'|'ry'|'rz'): grados alrededor de un eje del MUNDO (X lado, Y atras, Z arriba) en la pose de
+          reposo: para patas que no son ni verticales ni horizontales (p. ej. las de lado de una arana:
+          'rz' las lleva adelante/atras y 'ry' las sube/baja sin depender de como este girado el hueso)
         Si el rig tiene IK (hueso 'cog' + objetivos ik_*):
           ('root','locz') sube/baja el centro de masas (las patas se doblan solas),
           ('ik','legs'|'arms') = influencia del IK (0 = patas libres/FK),
@@ -99,7 +102,14 @@ class Rig:
                     c.keyframe_insert('influence', frame=frame)
         rots = {}
         locs = {}
+        ejes = {}
         for (bone, kind), val in chans.items():
+            if kind in ('rx', 'ry', 'rz'):
+                from mathutils import Vector as _V
+                w = _V(((1.0 if kind == 'rx' else 0.0), (1.0 if kind == 'ry' else 0.0), (1.0 if kind == 'rz' else 0.0)))
+                ejes.setdefault(bone, []).append(((self.arm.data.bones[bone].matrix_local.to_3x3().inverted() @ w).normalized(),
+                                                  math.radians(val)))
+                continue
             if kind in ('wx', 'wy', 'wz'):
                 # desplazamiento en metros en el espacio del rig (X = lado, Y = atras, Z = arriba)
                 from mathutils import Vector as _V
@@ -124,7 +134,14 @@ class Rig:
             rots[bone]['xyz'.index(ax)] += math.radians(val) * sg
         for pb in self.arm.pose.bones:
             pb.rotation_mode = 'XYZ'
-            pb.rotation_euler = rots.get(pb.name, (0.0, 0.0, 0.0))
+            if pb.name in ejes:
+                from mathutils import Euler as _E, Matrix as _M
+                m = _E(rots.get(pb.name, (0.0, 0.0, 0.0)), 'XYZ').to_matrix()
+                for eje, ang in ejes[pb.name]:
+                    m = _M.Rotation(ang, 3, eje) @ m
+                pb.rotation_euler = m.to_euler('XYZ', pb.rotation_euler)     # compatible con el anterior: sin saltos
+            else:
+                pb.rotation_euler = rots.get(pb.name, (0.0, 0.0, 0.0))
             pb.location = locs.get(pb.name, (0.0, 0.0, 0.0))
             pb.keyframe_insert('rotation_euler', frame=frame)
             pb.keyframe_insert('location', frame=frame)

@@ -40,8 +40,9 @@ const FICHAS_ISO := [
 	{"id": "iso_pup", "nombre": "Isopod Pup", "fase": "Fase 1", "glb": "criaturas/propias/isopod_pup.glb",
 	 "retrato": "retratos/isopod_pup.png", "retrato_escala": 0.8, "tipo": "Agua",
 	 "texto": "Un isópodo marino que vive bajo las piedras de las pozas de marea. Si se asusta se enrosca en una bola acorazada y no hay quien lo abra; con paciencia, sale a curiosear con sus antenas."},
-	{"id": "iso_colt", "nombre": "Isopod Colt", "fase": "Fase 2", "glb": "", "retrato": "", "tipo": "Agua",
-	 "texto": "Su evolución. Aún nadie la ha visto."},
+	{"id": "iso_colt", "nombre": "Isopod Colt", "fase": "Fase 2", "glb": "criaturas/propias/isopod_colt.glb",
+	 "retrato": "retratos/isopod_colt.png", "retrato_escala": 0.8, "tipo": "Agua",
+	 "texto": "Al crecer se alarga y le salen pinzas junto a la boca y diez patas largas de araña. Corre por las rocas como un cangrejo, escupe chorros de agua de mar y, si lo acorralan, se cierra en una bola de púas."},
 	{"id": "iso_max", "nombre": "Isopod Max", "fase": "Fase 3", "glb": "", "retrato": "", "tipo": "Agua",
 	 "texto": "La forma definitiva del Isopod. Aún nadie la ha visto."},
 ]

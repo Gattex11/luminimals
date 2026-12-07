@@ -55,8 +55,8 @@ const LUCHADORES := {
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
 	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
-		"glb": ["criaturas/propias/isopod_pup.glb"],
-		"nombre": ["Isopod"], "forma": ["Isopod Pup"]},
+		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb"],
+		"nombre": ["Isopod", "Isopod Colt"], "forma": ["Isopod Pup", "Isopod Colt"]},
 }
 
 
