@@ -15,7 +15,7 @@ var _ocupado := false
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -8.0))
+	add_child(load("res://scripts/musica_menu.gd").crear("jungla.mp3", -9.0))     # al entrar: Jungle Battle, con energia de combate
 	var fondo := TextureRect.new()
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fondo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
