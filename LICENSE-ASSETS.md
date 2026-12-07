@@ -18,6 +18,8 @@ Notas:
   a partir de **Natural Earth** (ne_50m_land, dominio público, https://www.naturalearthdata.com).
 - Los efectos `sfx/aro.wav`, `sfx/fallo.wav` y `sfx/submarino.wav` se sintetizan con
   `herramientas/audio/sinte_agua.py`.
+- La fuente **Exo 2** (`fuentes/Exo2-Italic.ttf`) es de The Exo 2 Project Authors, con licencia
+  **SIL Open Font License 1.1** (ver `fuentes/OFL.txt`); se descargó de Google Fonts.
 
 ## Medios generados con herramientas de IA
 

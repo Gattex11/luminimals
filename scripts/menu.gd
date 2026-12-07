@@ -12,6 +12,7 @@ var _ocupado := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = _tema()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	add_child(load("res://scripts/musica_menu.gd").crear("jungla.mp3", -9.0))     # al entrar: Jungle Battle, con energia de combate
 	# fondo blanco con hexagonos grises finos a los lados (shader: derivan despacio y les pasan ondas de luz)
@@ -40,7 +41,8 @@ func _ready() -> void:
 
 	var sub := Label.new()
 	sub.text = "INVIZIMALS FANMADE  ·  CAZADORES DE CRIATURAS"
-	sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_font_size_override("font_size", 19)
+	sub.add_theme_font_override("font", _fuente(700))
 	sub.add_theme_color_override("font_color", Color(0.35, 0.37, 0.45, 0.85))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.anchor_left = 0.0; sub.anchor_right = 1.0; sub.anchor_top = 0.4; sub.anchor_bottom = 0.4
@@ -81,35 +83,69 @@ const NARANJA := Color("#ff8a1a")
 const TINTA := Color("#2a2540")
 
 
+## Fuente del juego: Exo 2 cursiva (OFL, fuentes/), con el grosor que se pida (variable: 100-900)
+func _fuente(peso: int) -> Font:
+	var fv := FontVariation.new()
+	if ResourceLoader.exists("res://fuentes/Exo2-Italic.ttf"):
+		fv.base_font = load("res://fuentes/Exo2-Italic.ttf")
+		var ts := TextServerManager.get_primary_interface()
+		fv.variation_opentype = {ts.name_to_tag("wght"): peso}
+	return fv
+
+
+func _tema() -> Theme:
+	var th := Theme.new()
+	th.default_font = _fuente(800)
+	return th
+
+
+## Botones inclinados como las letras del logo. El principal en morado con brillo; al pasar el raton se
+## encienden en naranja y se desplazan un poco hacia la derecha.
 func _boton(texto: String, cb: Callable, principal: bool) -> Button:
 	var b := Button.new()
-	b.text = texto
-	b.custom_minimum_size = Vector2(460, 60)
+	b.text = texto.to_upper()
+	b.custom_minimum_size = Vector2(460, 62)
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_override("font", _fuente(900))
+	b.add_theme_font_size_override("font_size", 25)
 	b.add_theme_color_override("font_color", Color.WHITE if principal else TINTA)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_focus_color", Color.WHITE if principal else TINTA)
+	b.add_theme_color_override("font_outline_color", Color(0.12, 0.05, 0.25, 0.55))
+	b.add_theme_constant_override("outline_size", 6 if principal else 0)
 	for est in ["normal", "hover", "pressed", "focus"]:
 		var sb := StyleBoxFlat.new()
 		var encima: bool = est in ["hover", "pressed"]
-		if principal:
-			sb.bg_color = NARANJA if encima else MORADO
-			sb.border_color = NARANJA.darkened(0.2) if encima else MORADO.darkened(0.25)
+		sb.skew = Vector2(0.28, 0.0)                     # paralelogramo, como la cursiva del logo
+		if encima:
+			sb.bg_color = NARANJA
+			sb.border_color = Color("#ffd04a")
+			sb.shadow_color = Color(1.0, 0.55, 0.1, 0.45)
+			sb.shadow_size = 16
+		elif principal:
+			sb.bg_color = MORADO
+			sb.border_color = Color("#c79bff")
+			sb.shadow_color = Color(0.48, 0.24, 0.94, 0.4)
+			sb.shadow_size = 14
 		else:
-			sb.bg_color = MORADO if encima else Color(1, 1, 1, 0.92)
-			sb.border_color = MORADO if encima else Color(0.62, 0.64, 0.7)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(14)
-		sb.shadow_color = Color(0.2, 0.15, 0.35, 0.18)
-		sb.shadow_size = 8
+			sb.bg_color = Color(1, 1, 1, 0.95)
+			sb.border_color = Color(0.72, 0.7, 0.8)
+			sb.shadow_color = Color(0.2, 0.15, 0.35, 0.16)
+			sb.shadow_size = 8
+		sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 5
+		sb.set_corner_radius_all(6)
 		sb.shadow_offset = Vector2(0, 3)
 		b.add_theme_stylebox_override(est, sb)
 	b.mouse_entered.connect(func():
 		b.pivot_offset = b.size * 0.5
-		create_tween().tween_property(b, "scale", Vector2(1.04, 1.04), 0.12))
-	b.mouse_exited.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE, 0.12))
+		var tw := create_tween().set_parallel()
+		tw.tween_property(b, "scale", Vector2(1.05, 1.05), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "position:x", 12.0, 0.12))
+	b.mouse_exited.connect(func():
+		var tw := create_tween().set_parallel()
+		tw.tween_property(b, "scale", Vector2.ONE, 0.12)
+		tw.tween_property(b, "position:x", 0.0, 0.12))
 	b.pressed.connect(cb)
 	return b
 
@@ -178,7 +214,7 @@ func _continuar() -> void:
 func _nueva(habia: bool) -> void:
 	if habia and not _confirmar:
 		_confirmar = true
-		_btn_nueva.text = "¿Seguro? Se borra tu progreso (pulsa otra vez)"
+		_btn_nueva.text = "¿SEGURO? SE BORRA TODO (OTRA VEZ)"
 		return
 	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)
 	if f:
