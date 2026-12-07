@@ -67,17 +67,18 @@ const ATAQUES_ISO := [
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).
 ##   clave_fase: donde guarda user://progreso.json su forma actual (1 Pup, 2 Colt, 3 Max); evoluciona al ganar
 ##   clave_captura: la clave del progreso que dice si ya la tienes (se consigue en su caza del mapa)
+##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas)
 ##   glb: sus formas que ya existen (evoluciona hasta la ultima de la lista)
 const LUCHADORES := {
-	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true,
+	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true, "proyectil": "rayo",
 		"glb": ["criaturas/propias/perro_dragon1.glb", "criaturas/propias/lightdrog_colt.glb", "criaturas/propias/lightdrog_max.glb"],
 		"nombre": ["Lightdrog", "Lightdrog Colt", "Lightdrog Max"], "forma": ["Lightdrog Pup", "Lightdrog Colt", "Lightdrog Max"]},
-	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "clave_captura": "skylance", "electrico": false,
+	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "clave_captura": "skylance", "electrico": false, "proyectil": "chorro",
 		"escala_combate": [0.68, 0.76, 1.93],        # tamano en la arena por forma: el Max tan largo como el Lightdrog Max (3,9 m)
 		"camara_evo": {"alto": 0.8, "lejos": 1.6},     # el pez vuela mas alto y es mas largo: camara mas lejos
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
-	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false,
+	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false, "proyectil": "burbujas",
 		"escala_combate": [1.19, 2.24, 3.08],        # en la arena: el Max tan largo como el Lightdrog Max (3,9 m); en la caza el Pup sigue a 0,85
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],

@@ -14,6 +14,17 @@ const Glifo := preload("res://scripts/glifo.gd")
 const Hud := preload("res://scripts/hud_luchador.gd")
 const ChispaUI := preload("res://scripts/chispa_ui.gd")
 const Chispa3D := preload("res://scripts/chispa3d.gd")
+const Proyectil := preload("res://scripts/proyectil.gd")
+## ATAQUES QUE LLEGAN: los fisicos se lanzan contra el rival (embestida) y vuelven a su sitio; los de distancia
+## disparan un proyectil que vuela los ultimos VUELO segundos y llega justo cuando conecta el golpe.
+const VUELO := 0.55
+const MARGEN_CONTACTO := 0.12     # m que se quedan los morros al embestir (se tocan sin atravesarse)
+var _casa: Dictionary = {}        # luchador -> z de su sitio
+var _frente: Dictionary = {}      # luchador -> m del centro al morro
+var _alto: Dictionary = {}        # luchador -> altura del cuerpo
+var _estilo_proy: Dictionary = {}      # luchador -> estilo de su proyectil
+var _embestida: Dictionary = {}   # luchador -> Tween de ida o vuelta
+var _proy: Dictionary = {}        # luchador -> {"nodo", "desde", "hasta", "atk"}
 const PROGRESO := "user://progreso.json"
 const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
@@ -154,6 +165,8 @@ func _ready() -> void:
 	if datos_rival.has("escala_combate"):
 		rival.escala = float(datos_rival.escala_combate[-1])
 		rival.cuerpo.scale = Vector3.ONE * rival.escala
+	_estilo_proy[jugador] = String(datos.get("proyectil", "rayo"))
+	_estilo_proy[rival] = String(datos_rival.get("proyectil", "rayo"))
 	_colocar()
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
 	rival.rayos.objetivo = jugador
@@ -620,6 +633,12 @@ func _empezar() -> void:
 			musica.play()
 	jugador.reiniciar()
 	rival.reiniciar()
+	for l in [jugador, rival]:
+		_quitar_proyectil(l, false)
+		if _embestida.has(l) and _embestida[l]:
+			_embestida[l].kill()
+		_embestida.erase(l)
+		l.position.z = _casa.get(l, l.position.z)
 	if _vida_rival > 0.0:
 		rival.vida = _vida_rival
 	estado = "cuenta"
@@ -652,6 +671,8 @@ func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> v
 
 
 func _on_empieza_ataque(quien, atk: Dictionary) -> void:
+	if atk.tipo != "distancia":
+		_embestir(quien, atk)
 	if quien == jugador:
 		_ia_reacciona(atk)
 
@@ -661,6 +682,7 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 		return
 	var objetivo = rival if quien == jugador else jugador
 	var r: Array = objetivo.recibir(atk.dano * quien.fuerza)
+	_efecto_golpe(quien, objetivo, atk, r[0])
 	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
 		# REGLA DE ORO (NOTAS_DISENO.md): el golpeado no se recupera antes de que el atacante
 		# termine su ataque y vuelva a su sitio.
@@ -797,6 +819,8 @@ func _process(delta: float) -> void:
 				cartel.add_theme_color_override("font_color", ACCENT)
 			else:
 				cartel.text = ""
+				if ronda >= 0:
+					subcartel.text = ""          # el rotulo de la ronda, solo en la cuenta atras: no tapa la pelea
 				estado = "lucha"
 				_inicio_lucha = _reloj
 		"lucha":
@@ -850,6 +874,7 @@ func _process(delta: float) -> void:
 		_fin_reloj = -1.0
 		_empezar()                 # revancha automatica (despues de que el perdedor quede en ragdoll)
 		cartel.text = ""
+	_tick_ataques(delta)
 	# temblor de camara
 	_temblor = max(0.0, _temblor - delta)
 	var k := _temblor * 0.12
@@ -1099,6 +1124,14 @@ func _extension_z(l) -> Vector2:
 	return Vector2(mn, mx) if mx > mn else Vector2(-0.8, 0.8)
 
 
+func _altura(l) -> float:
+	var inv: Transform3D = l.global_transform.affine_inverse()
+	var mx := 0.0
+	for m in l.model.find_children("*", "MeshInstance3D", true, false):
+		mx = maxf(mx, (inv * m.global_transform * m.get_aabb()).end.y)
+	return mx if mx > 0.05 else 1.0
+
+
 ## Coloca a los luchadores segun su tamano (los grandes se echan atras para no atravesarse), agranda la arena
 ## para que quepan enteros y aleja la camara hasta que se les ve el cuerpo entero
 func _colocar() -> void:
@@ -1113,16 +1146,132 @@ func _colocar() -> void:
 	disco.top_radius = radio
 	disco.bottom_radius = radio + 0.2
 	_suelo_mat.set_shader_parameter("radio", radio)
-	# camara: la de siempre para los pequenos; para los grandes, mas lejos y algo mas alta en proporcion
-	var k := maxf(1.0, (atras_j + atras_r) / 6.6)
+	_casa = {jugador: jugador.position.z, rival: rival.position.z}
+	_frente = {jugador: ej.y, rival: er.y}
+	_alto = {jugador: _altura(jugador), rival: _altura(rival)}
 	if OS.get_cmdline_user_args().has("--cam_rival"):
 		return
-	var centro := Vector3(0, 0.1 * k, -0.6 * k)                 # algo hacia tu lado: tu criatura no queda tapada por los botones
-	cam.position = centro + Vector3(4.6, 4.6, -4.9) * k        # desde lejos y desde arriba (unos 35 grados)
-	cam.look_at(centro)
-	cam.far = maxf(cam.far, 60.0 * k)
+	# camara DE LADO: los dos a la misma distancia (tu a la derecha, el rival a la izquierda, como sus paneles),
+	# algo desde arriba, y lo bastante lejos para que quepan enteros de cola a cola
+	var cola_j: float = jugador.position.z + ej.x
+	var cola_r: float = rival.position.z - er.x
+	var largo := cola_r - cola_j
+	var alto: float = maxf(_alto[jugador], _alto[rival])
+	var pant := get_viewport().get_visible_rect().size
+	var tan_v := tan(deg_to_rad(cam.fov * 0.5))
+	var tan_h := tan_v * pant.x / maxf(pant.y, 1.0)
+	var dist := maxf(largo * 0.5 / (0.86 * tan_h), alto / (0.42 * tan_v))
+	var elev := deg_to_rad(18.0)
+	var mira := Vector3(0, alto * 0.4, (cola_j + cola_r) * 0.5)
+	cam.position = mira + Vector3(cos(elev), sin(elev), 0) * dist
+	cam.look_at(mira)
+	cam.far = maxf(cam.far, dist * 4.0)
 	_cam_base = cam.transform
-	print("[duelo] colocados: jugador z %.2f  rival z %.2f  arena %.2f  camara x%.2f" % [jugador.position.z, rival.position.z, radio, k])
+	print("[duelo] colocados: jugador z %.2f  rival z %.2f  arena %.2f  camara a %.2f m" % [jugador.position.z, rival.position.z, radio, dist])
+
+
+# ------------------------------------------------------ ataques que llegan ----
+func _otro(l):
+	return rival if l == jugador else jugador
+
+
+func _sentido(l) -> float:
+	return 1.0 if l == jugador else -1.0      # hacia donde mira (el jugador esta en -z y mira a +z)
+
+
+func _tamano(l) -> float:
+	return clampf(float(_alto.get(l, 1.0)) * 0.9, 0.7, 2.4)
+
+
+## Ataque fisico: se prepara en su sitio y en el ultimo tramo se lanza hasta tocar al rival justo al conectar
+func _embestir(quien, atk: Dictionary) -> void:
+	if not _casa.has(quien):
+		return
+	var otro = _otro(quien)
+	var hueco: float = absf(otro.position.z - _casa[quien]) - _frente[quien] - _frente[otro] - MARGEN_CONTACTO
+	if not otro.ataque.is_empty() and otro.ataque.tipo != "distancia":
+		hueco *= 0.5                             # los dos embisten a la vez: se encuentran en medio
+	if hueco <= 0.05:
+		return
+	var t := DatosCombate.golpe_en(atk)
+	var espera := t * (0.1 if atk.tipo == "rapido" else 0.45)
+	_parar_embestida(quien)
+	var tw := create_tween()
+	tw.tween_interval(espera)
+	tw.tween_property(quien, "position:z", _casa[quien] + _sentido(quien) * hueco, t - espera) 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_embestida[quien] = {"tw": tw, "vuelta": false}
+
+
+func _parar_embestida(l) -> void:
+	if _embestida.has(l) and _embestida[l].tw:
+		_embestida[l].tw.kill()
+	_embestida.erase(l)
+
+
+## Vuelve a su sitio (tras conectar, o si le interrumpen el ataque)
+func _volver(l, espera := 0.0) -> void:
+	if not _casa.has(l) or l.muerto or absf(l.position.z - _casa[l]) < 0.01:
+		return
+	_parar_embestida(l)
+	var dur := clampf(l.tiempo_hasta_libre() * 0.8, 0.3, 0.9)
+	var tw := create_tween()
+	tw.tween_interval(espera)
+	tw.tween_property(l, "position:z", _casa[l], dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_embestida[l] = {"tw": tw, "vuelta": true}
+
+
+## Donde conecta un ataque en el cuerpo de 'objetivo' (su morro, a media altura)
+func _punto_impacto(atacante, objetivo, altura: float) -> Vector3:
+	return Vector3(objetivo.cuerpo.global_position.x, objetivo.global_position.y + _alto[objetivo] * altura,
+		objetivo.position.z - _sentido(atacante) * _frente[objetivo] * 0.7)
+
+
+func _efecto_golpe(quien, objetivo, atk: Dictionary, resultado: String) -> void:
+	if atk.tipo == "distancia":
+		_quitar_proyectil(quien, true)
+	elif resultado != "esquiva":
+		Proyectil.impacto(self, _punto_impacto(quien, objetivo, 0.45), "golpe", _tamano(quien))
+	_volver(quien, 0.12)
+
+
+func _quitar_proyectil(l, con_impacto: bool) -> void:
+	if not _proy.has(l):
+		return
+	var d: Dictionary = _proy[l]
+	_proy.erase(l)
+	if con_impacto:
+		d.nodo.global_position = d.hasta
+		Proyectil.impacto(self, d.hasta, _estilo_proy.get(l, "rayo"), d.esc)
+	Proyectil.soltar(d.nodo)
+
+
+## Cada fotograma: proyectiles en vuelo (llegan justo al conectar) y vuelta a casa de los que embistieron
+func _tick_ataques(delta: float) -> void:
+	for l in [jugador, rival]:
+		var falta: float = l.tiempo_hasta_golpe()
+		if _proy.has(l):
+			var d: Dictionary = _proy[l]
+			if falta == INF or l.muerto:
+				_quitar_proyectil(l, false)          # le cortaron el ataque antes de soltarlo del todo
+				continue
+			var k := clampf(1.0 - falta / VUELO, 0.0, 1.0)
+			var pos: Vector3 = d.desde.lerp(d.hasta, k) + Vector3.UP * sin(k * PI) * 0.25 * d.esc
+			d.nodo.look_at_from_position(pos, pos + (d.hasta - d.desde), Vector3.UP)
+			Proyectil.animar(d.nodo, delta)
+		elif estado == "lucha" and not l.muerto and not l.ataque.is_empty() and l.ataque.tipo == "distancia" 				and falta <= VUELO and _alto.has(l):
+			var otro = _otro(l)
+			var esc := _tamano(l)
+			var nodo := Proyectil.crear(_estilo_proy.get(l, "rayo"), esc)
+			add_child(nodo)
+			var desde := Vector3(l.cuerpo.global_position.x, l.global_position.y + _alto[l] * 0.6,
+				l.position.z + _sentido(l) * _frente[l] * 0.9)
+			nodo.global_position = desde
+			_proy[l] = {"nodo": nodo, "desde": desde, "hasta": _punto_impacto(l, otro, 0.45), "esc": esc}
+		# si le cortaron la embestida (o ya ha acabado su ataque), a su sitio
+		if (l.ataque.is_empty() or l.ganador) and _casa.has(l) and absf(l.position.z - _casa[l]) > 0.01:
+			var e: Dictionary = _embestida.get(l, {})
+			if e.is_empty() or not e.vuelta or not e.tw.is_running():
+				_volver(l)
 
 
 ## TORNEO: tras cada combate. Ganas -> siguiente ronda (la escena se recarga con el siguiente rival); ganas

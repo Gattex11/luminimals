@@ -1,0 +1,179 @@
+extends RefCounted
+## EFECTOS DE ATAQUE DEL DUELO (combate.gd):
+##   crear(estilo, escala)                -> Node3D que vuela del atacante al rival (ataques a distancia)
+##   impacto(padre, pos, estilo, escala)  -> estallido donde conecta un ataque (golpes fisicos y proyectiles)
+## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "burbujas" (Isopod),
+## "golpe" (solo impacto: chispazo blanco de un ataque cuerpo a cuerpo).
+
+const COLORES := {
+	"rayo": Color(0.55, 0.95, 1.0),
+	"chorro": Color(0.45, 0.8, 1.0),
+	"burbujas": Color(0.6, 0.9, 1.0),
+	"golpe": Color(1.0, 0.92, 0.6),
+}
+
+
+static func color(estilo: String) -> Color:
+	return COLORES.get(estilo, Color.WHITE)
+
+
+static func _mat(col: Color, aditivo := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if aditivo:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
+static func _esfera(r: float, col: Color, aditivo := true) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 12
+	s.rings = 6
+	s.material = _mat(col, aditivo)
+	return s
+
+
+## Estela de particulas en coordenadas del mundo (se queda atras mientras el proyectil avanza)
+static func _estela(r: float, col: Color, cantidad: int, vida: float, gravedad: float, aditivo := true) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.amount = cantidad
+	p.lifetime = vida
+	p.mesh = _esfera(r, Color.WHITE, aditivo)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = r * 2.0
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.4
+	p.gravity = Vector3(0, gravedad, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var g := Gradient.new()
+	g.set_color(0, Color(col, 0.9))
+	g.set_color(1, Color(col, 0.0))
+	p.color_ramp = g
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(1, 0.2))
+	p.scale_amount_curve = c
+	return p
+
+
+static func crear(estilo: String, escala: float) -> Node3D:
+	var n := Node3D.new()
+	var col := color(estilo)
+	var luz := OmniLight3D.new()
+	luz.light_color = col
+	luz.light_energy = 2.5
+	luz.omni_range = 1.6 * escala
+	n.add_child(luz)
+	match estilo:
+		"rayo":
+			var nucleo := MeshInstance3D.new()
+			nucleo.mesh = _esfera(0.09 * escala, Color(1, 1, 0.85))
+			n.add_child(nucleo)
+			var halo := MeshInstance3D.new()
+			halo.mesh = _esfera(0.2 * escala, Color(col, 0.45))
+			n.add_child(halo)
+			var chispas := _estela(0.022 * escala, col, 60, 0.35, 0.0)
+			chispas.initial_velocity_max = 1.2 * escala
+			n.add_child(chispas)
+			n.set_meta("gira", halo)
+		"chorro":
+			var cabeza := MeshInstance3D.new()
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.14 * escala
+			cap.height = 0.65 * escala
+			cap.material = _mat(Color(col, 0.85), false)
+			cabeza.mesh = cap
+			cabeza.rotation_degrees.x = 90.0        # tumbada en la direccion de vuelo (z local)
+			n.add_child(cabeza)
+			n.add_child(_estela(0.05 * escala, Color(0.75, 0.92, 1.0), 90, 0.45, -3.0 * escala, false))
+			n.add_child(_estela(0.03 * escala, Color.WHITE, 40, 0.3, -1.5 * escala))
+		"burbujas":
+			for i in 7:
+				var b := MeshInstance3D.new()
+				b.mesh = _esfera((0.09 + 0.04 * (i % 3)) * escala, Color(col, 0.6))
+				b.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.16 * escala
+				n.add_child(b)
+			var est := _estela(0.06 * escala, col, 40, 0.7, 0.6 * escala)
+			n.add_child(est)
+			n.set_meta("gira", n)
+	return n
+
+
+## Cada fotograma mientras vuela (girar el halo, hacer bailar las burbujas)
+static func animar(n: Node3D, delta: float) -> void:
+	if n.has_meta("gira"):
+		var g: Node3D = n.get_meta("gira")
+		if g == n:
+			for c in n.get_children():
+				if c is MeshInstance3D:
+					c.position += Vector3(sin(Time.get_ticks_msec() * 0.01 + c.get_index()), cos(Time.get_ticks_msec() * 0.013 + c.get_index()), 0) * 0.002
+		else:
+			g.rotate_y(delta * 9.0)
+			g.scale = Vector3.ONE * (0.85 + 0.25 * sin(Time.get_ticks_msec() * 0.03))
+
+
+## Suelta el proyectil: las estelas dejan de salir y se borra cuando se apagan
+static func soltar(n: Node3D) -> void:
+	for c in n.get_children():
+		if c is CPUParticles3D:
+			c.emitting = false
+		elif c is MeshInstance3D or c is OmniLight3D:
+			c.visible = false
+	n.get_tree().create_timer(0.8).timeout.connect(n.queue_free)
+
+
+static func impacto(padre: Node, pos: Vector3, estilo: String, escala: float) -> void:
+	var col := color(estilo)
+	var agua := estilo == "chorro" or estilo == "burbujas"
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = 70 if agua else 50
+	p.lifetime = 0.7 if agua else 0.4
+	p.mesh = _esfera((0.035 if agua else 0.025) * escala, Color.WHITE, not agua)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.1 * escala
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 1.0 * escala
+	p.initial_velocity_max = (3.0 if agua else 4.0) * escala
+	p.gravity = Vector3(0, -6.0 * escala if agua else 0.0, 0)
+	p.damping_min = 0.0 if agua else 6.0
+	p.damping_max = 0.0 if agua else 10.0
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(col, 0.0))
+	p.color_ramp = g
+	padre.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	# destello: una esfera que se hincha y se apaga, y una luz
+	var flash := MeshInstance3D.new()
+	flash.mesh = _esfera(0.25 * escala, Color(col.lerp(Color.WHITE, 0.4), 0.8))
+	padre.add_child(flash)
+	flash.global_position = pos
+	flash.scale = Vector3.ONE * 0.3
+	var luz := OmniLight3D.new()
+	luz.light_color = col
+	luz.light_energy = 5.0
+	luz.omni_range = 2.5 * escala
+	padre.add_child(luz)
+	luz.global_position = pos
+	var tw := padre.create_tween().set_parallel()
+	tw.tween_property(flash, "scale", Vector3.ONE * 1.4, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(flash.mesh.material, "albedo_color:a", 0.0, 0.25)
+	tw.tween_property(luz, "light_energy", 0.0, 0.35)
+	tw.chain().tween_interval(0.6)
+	tw.chain().tween_callback(func():
+		flash.queue_free()
+		luz.queue_free()
+		p.queue_free())
