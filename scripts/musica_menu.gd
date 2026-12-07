@@ -1,7 +1,7 @@
 extends AudioStreamPlayer
 ## Musica de MENU en bucle que sigue por donde iba al cambiar de escena (menu de inicio <-> laboratorio).
 ## Uso:  add_child(MusicaMenu.crear("laboratorio.mp3", -10.0))
-## Pistas: musica/laboratorio.mp3 (menu y laboratorio de criaturas), musica/tienda.mp3 (tienda).
+## Pistas: musica/laboratorio.mp3 (menu, mapa y laboratorio), musica/bestiario.mp3 (tus criaturas), musica/tienda.mp3 (tienda).
 
 var clave := ""
 

@@ -117,8 +117,8 @@ func _ready() -> void:
 		Engine.remove_meta("elegir_luchador")
 	elif Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")                # sin venir del coliseo no hay torneo
-	# musica del menu (la misma que el menu de inicio y el laboratorio: sigue por donde iba)
-	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -10.0))
+	# musica propia de tus criaturas, en bucle (sigue por donde iba al volver)
+	add_child(load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0))
 	_escena()
 	_ui()
 	_elegir(formas[_id()] - 1)
