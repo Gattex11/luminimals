@@ -11,6 +11,8 @@ var _ocupado := false
 
 
 func _ready() -> void:
+	if Engine.has_meta("musica_combate"):
+		Engine.remove_meta("musica_combate")      # el tema de un lugar del mapa no se cuela en otros duelos
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = _tema()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

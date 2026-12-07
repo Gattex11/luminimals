@@ -971,6 +971,8 @@ func _musica() -> void:
 	musica_victoria = _mp3("victoria.mp3", false, -1.0)
 	voz_ganaste = _mp3("you_won.mp3", false, 2.0)
 	var tema := "combate.mp3"
+	if Engine.has_meta("musica_combate"):              # el lugar del mapa pide su tema (la Arena del Puerto: el del menu)
+		tema = String(Engine.get_meta("musica_combate"))
 	if ronda >= 0:                                       # torneo: cada ronda con su tema
 		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
 	var path := base_dir.path_join("musica/" + tema)

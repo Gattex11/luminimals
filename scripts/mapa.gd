@@ -20,12 +20,13 @@ const PANEL_BG := Color(0.04, 0.06, 0.1, 0.9)
 ## req: clave del progreso que hace falta ("" = libre, "pronto" = aun no existe)
 ## hecho: clave del progreso que lo marca como completado
 ## tipo: historia (capitulos, gema dorada) · caza (criaturas extra, gema cian) · combate (rombo rojo)
+## musica: (combates) el tema del duelo, de musica/ (Engine meta "musica_combate"); sin ella, el de siempre
 const LUGARES := [
 	{"id": "patio", "nombre": "Patio del laboratorio", "tipo": "historia", "cap": "Capítulo 1 · El primer Lightdrog",
 	 "lat": 41.4, "lon": 2.2, "escena": "res://caza.tscn", "req": "", "hecho": "capturado",
 	 "texto": "Donde empezó todo. El visor de la Dra. Solé ha detectado una señal eléctrica entre las cajas del patio: un Lightdrog salvaje se esconde allí."},
 	{"id": "arena", "nombre": "Arena del Puerto", "tipo": "combate", "cap": "Combate",
-	 "lat": 40.7, "lon": -74.0, "escena": "res://bestiario.tscn", "req": "capturado", "hecho": "",
+	 "lat": 40.7, "lon": -74.0, "escena": "res://bestiario.tscn", "req": "capturado", "hecho": "", "musica": "jungla.mp3",
 	 "texto": "Una nave abandonada del puerto donde los cazadores ponen a prueba a sus criaturas. Elige en el bestiario con quién combatir y gana chispas."},
 	{"id": "arrecife", "nombre": "Arrecife Cristal", "tipo": "historia", "cap": "Capítulo 2 · Aros sobre las olas",
 	 "lat": 17.3, "lon": -87.5, "escena": "res://caza_agua.tscn", "req": "capturado", "hecho": "skylance",
@@ -78,6 +79,8 @@ var fundido: ColorRect
 
 
 func _ready() -> void:
+	if Engine.has_meta("musica_combate"):
+		Engine.remove_meta("musica_combate")      # de vuelta en el mapa: el proximo duelo elige otra vez
 	var elegir := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captura="):
@@ -673,6 +676,8 @@ func _viajar() -> void:
 	var l: Dictionary = p.lugar
 	if l.tipo == "combate" or l.get("torneo", false):
 		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
+		if l.has("musica"):
+			Engine.set_meta("musica_combate", l.musica)          # la primera batalla, con el tema del menu
 	if l.get("torneo", false):
 		Engine.set_meta("torneo", 0)                             # el combate empieza por la primera ronda
 	var escena: String = l.escena
