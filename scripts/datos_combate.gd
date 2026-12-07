@@ -99,10 +99,10 @@ static func tiene(luchador: String, progreso: Dictionary) -> bool:
 ## PRIMER TORNEO (Capitulo 3 del mapa: Coliseo Relampago). Tres rivales en su FORMA MAX, uno detras de otro:
 ## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
-## Cada ronda tiene su musica (musica/): la de siempre, la alternativa y, en la final, Jungle Battle.
+## Cada ronda tiene su musica (musica/): la de siempre, Tactical Pulse y, en la final, Jungle Battle.
 const TORNEO := {"id": "torneo1", "nombre": "Coliseo Relámpago", "premio": 150, "rivales": [
 	{"luchador": "isopod", "vida": 500.0, "musica": "combate.mp3"},
-	{"luchador": "skylance", "vida": 550.0, "musica": "combate_lyria_v1.mp3"},
+	{"luchador": "skylance", "vida": 550.0, "musica": "tactical_pulse.mp3"},
 	{"luchador": "lightdrog", "vida": 600.0, "musica": "jungla.mp3"},
 ]}
 
