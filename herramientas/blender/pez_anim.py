@@ -39,12 +39,14 @@ ELEVA = {'pup': 0.0, 'colt': 0.0, 'max': 0.20}[PERFIL]
 # Pose base que lo endereza (se suma a TODAS las animaciones). Calculada con las alturas de los huesos en reposo:
 # hips baja el morro (y sube la cola entera); spine/neck/head devuelven la cabeza a la horizontal y la cadena de
 # la cola se levanta tras la cadera y se relaja al final (era una S), para que todo quede casi en linea.
-# El lobulo inferior de la aleta (cola_inf) cuelga de tail2: gira lo mismo que tail3 + tail4 (-28.4), si no las dos
+# Al final, tail3/tail4 suben la aleta de la cola ~30 grados sobre eso para que quede una horquilla simetrica (antes
+# el lobulo de abajo colgaba casi vertical y el de arriba iba tumbado hacia atras).
+# El lobulo inferior de la aleta (cola_inf) cuelga de tail2: gira lo mismo que tail3 + tail4 (1.6), si no las dos
 # mitades de la aleta se separan y la membrana de arriba se arruga
 RECTO = {
     'colt': {('hips', 'up'): -17.8, ('spine', 'up'): 7.7, ('neck', 'up'): 2.1, ('head', 'up'): 6.6,
-             ('tail1', 'up'): 12.9, ('tail2', 'up'): 5.3, ('tail3', 'up'): -16.4, ('tail4', 'up'): -12.0,
-             ('cola_inf', 'up'): -28.4},
+             ('tail1', 'up'): 12.9, ('tail2', 'up'): 5.3, ('tail3', 'up'): -1.4, ('tail4', 'up'): 3.0,
+             ('cola_inf', 'up'): 1.6},
 }.get(PERFIL, {})
 FPS = 25
 T = A.track
