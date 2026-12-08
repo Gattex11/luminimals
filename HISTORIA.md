@@ -19,6 +19,7 @@
 - Víctor se obsesiona y se lo lleva a su amiga **Irene Solé**, científica. Los tres empiezan a investigar **en secreto**.
 - **Nora** no quiere perderse nada, así que va con ellos… a cambio de **guardar el secreto** (en el cole, a sus padres, a todo el mundo). Para una niña de 9 años, eso pesa 🤐
 - Lo que encuentran es una **versión rota**. Gracias a Irene consiguen **repararlo**: así nace el **visor** del juego, con el logo de Luminimals.
+- **El nombre "Luminimals" es suyo, un apodo**: se lo inventan ellos tres para poder hablar de las criaturas. Pero **no saben qué son**: ni de dónde vienen, ni qué quieren. Ponerles nombre no es entenderlas.
 - Más tarde, Irene te mete a ti en el secreto: eres su alumno de confianza.
 
 ## 🌑 FujinCorp y los Luminimals oscuros

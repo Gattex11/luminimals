@@ -21,7 +21,7 @@
 | 4 | 19–24 | **Laboratorio de Irene, de noche.** Irene examina el dispositivo con herramientas y una lupa con luz; Nora, con su bata, mira subida a un taburete, alucinando. | **Víctor:** *"Irene lo reparó. Y así nació el visor."* |
 | 5 | 24–29 | **POV.** Irene te pone el visor (con el logo) en las manos; lo levantas hacia la cara. | **Irene:** *"Confío en ti. Ahora es tuyo."* |
 | 6 | 29–35 | **POV a través del visor.** Una calle al anochecer, a oscuras por un apagón: de golpe aparecen cientos de chispas de luz flotando por todas partes. | **Víctor:** *"Míralo bien. Están por todas partes."* |
-| 7 | 35–40 | **Lightdrog** aparece delante de ti: pequeño, eléctrico, asustado; chisporrotea y se acerca con curiosidad. | **Víctor:** *"Los llamamos Luminimals."* |
+| 7 | 35–40 | **Lightdrog** aparece delante de ti: pequeño, eléctrico, asustado; chisporrotea y se acerca con curiosidad. | **Víctor:** *"No sabemos qué son. Los llamamos Luminimals."* |
 | 8 | 40–43 | **La furgo de FujinCorp** aparcada frente al cole, a la sombra, luces rojas encendidas. La música se corta; queda un zumbido grave. | — |
 | 9 | 43–46 | **Los guantes blancos** teclean en el portátil; en el mapa parpadea un punto rojo. | — |
 | 10 | 46–50 | **Nora sale del cole**, feliz, sin enterarse de nada. | — |
