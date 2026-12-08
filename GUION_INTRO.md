@@ -73,6 +73,29 @@ Propuesta: **Mini** para los planos 1, 8, 9 y 12 (≈ 20 créditos) y **Fast** p
 
 **Orden de trabajo:** primero el plano **1b** (Irene) como prueba de voz. Si la voz convence, seguimos plano a plano; nunca se lanzan todos de golpe.
 
+## 🎞️ Clips generados (2026-12-08)
+
+En `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\clips\`. Todos con audio nativo; las frases de Irene, con su voz de la intro original como referencia (`intro_video/a1.wav`).
+
+| # | Archivo | Modelo | Créditos |
+|---|---------|--------|----------|
+| 1 | `p01_ciudad_apagon.mp4` | Mini 5 s | 5 |
+| 1b | `p01b_irene_aula.mp4` | Fast 6 s | 15 |
+| 1c | `p01c_victor_lab.mp4` | Fast 6 s | 15 |
+| 2 | `p02_montana.mp4` | Fast 5 s | 12,5 |
+| 3 | `p03_dispositivo.mp4` | Mini 4 s | 4 |
+| 4 | `p04_irene_repara.mp4` | Fast 5 s | 12,5 |
+| 5 | `p05_irene_visor.mp4` | Fast 5 s | 12,5 |
+| 6 | `p06_calle_victor.mp4` | Fast 6 s | 15 |
+| 7 | `p07_caza_lightdrog.mp4` (Lightdrog se manifiesta en la calle) | Fast 7 s | 17,5 |
+| 8 | `p08_furgo.mp4` | Mini 4 s | 4 |
+| 9 | `p09_guantes.mp4` | Mini 4 s | 4 |
+| 10 | `p10_nora_cole.mp4` | Fast 4 s | 10 |
+| 11 | `p11_bienvenido.mp4` | Fast 6 s | 15 |
+| 12 | ❌ Logo: el generador lo rechazó por derechos de autor. Se hará en el montaje con la imagen fija del logo (zoom + destello). | — | 0 |
+
+**Total: 142 créditos.** Quedan ~78.
+
 ## ⚠️ Pendiente
 
 - Montaje final: ffmpeg no está instalado. Opciones: instalarlo, o montar en el editor de Higgsfield.
