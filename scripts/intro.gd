@@ -1,5 +1,5 @@
 extends Control
-## INTRO del juego: el video de la doctora Irene Sole (generado con Seedance) que nos cuenta como cazar al
+## INTRO del juego: el video de presentacion (clips de Seedance): Irene, Victor y Nora te meten en el secreto y cazas a tu primer
 ## Lightdrog. Se puede saltar (cualquier tecla o clic) y al acabar se va al mapa del mundo (Engine meta "tras_intro").
 ## Subtitulos junto al video (intro/intro.subs.json): [{"t0": s, "t1": s, "txt": "..."}].
 ## Pruebas: --captura=1,5,... guarda capturas en capturas/intro_XX.png
