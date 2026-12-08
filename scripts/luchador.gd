@@ -310,10 +310,9 @@ func recibir(dano: float) -> Array:
 		print("[duelo] %s: golpe esquivado" % nombre)
 		return ["esquiva", 0.0]
 	var tipo := "golpe"
-	# parar un golpe cuesta algo de energia (mas cuanto mas fuerte es, pero MUCHO menos de lo que le costo
-	# al rival lanzarlo: un fuerte de un Max, 61 de dano, cuesta ~12); si no llega, la GUARDIA SE ROMPE
-	var coste_bloqueo := 3.0 + dano * 0.15
-	if guardia and energia < coste_bloqueo:
+	# parar un golpe NO cuesta energia extra: el escudo ya se paga mientras lo mantienes (GUARDIA_DRENA).
+	# Solo si te has quedado a cero justo al llegar el golpe, la GUARDIA SE ROMPE
+	if guardia and energia <= 0.0:
 		guardia = false
 		energia = 0.0
 		tipo = "rotura"
@@ -323,7 +322,6 @@ func recibir(dano: float) -> Array:
 		dano *= 0.3
 		tipo = "bloqueo"
 		print("[duelo] %s: BLOQUEO con escudo" % nombre)
-		energia = max(0.0, energia - coste_bloqueo)
 		_sfx("cortocircuito_%d" % (randi() % 4 + 1), -4.0)
 		var mat := escudo.material_override as ShaderMaterial
 		mat.set_shader_parameter("golpe", 1.0)
