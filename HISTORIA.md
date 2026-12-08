@@ -10,7 +10,22 @@
 1. **Empiezan los apagones.** Primero barrios sueltos, luego ciudades enteras. La red eléctrica está bien, pero la energía desaparece.
 2. **Están llegando criaturas.** Por una **grieta** que nadie ha visto abrirse cruzan los **Luminimals**: criaturas hechas de energía, invisibles a simple vista, que **se alimentan de electricidad**. Unos pocos no se notan; miles dejan ciudades a oscuras.
 3. **Nadie sabe por qué vienen.** ¿Les atrae algo de aquí? ¿Huyen de algo del otro lado? Es la gran pregunta de la historia.
-4. **Solo una empresa puede verlos.** Luminimals tiene el **visor**, la única tecnología capaz de ver a las criaturas, comunicarse con ellas y vincularse en combate.
+4. **El visor nace de un hallazgo.** Víctor y Nora encuentran en la montaña un **dispositivo extraño** que emitía muchísima luz (por eso está medio estropeado). Con Irene lo investigan **en secreto** y de ahí sale el **visor**: la tecnología capaz de ver a las criaturas, comunicarse con ellas y vincularse en combate.
+5. **No son los únicos.** Un **equipo de investigación rival** ha detectado señales de energía que no pertenecen a este mundo, conoce esta tecnología **desde hace mucho más tiempo** y no les quita los ojos de encima.
+
+## 🏔️ El origen: el hallazgo en la montaña
+
+- Víctor sale de paseo por la montaña con Nora y ven una **luz enorme** entre las rocas: es un **dispositivo** que emite tanta luz que se ha quemado por dentro. Medio estropeado, pero funciona a ratos.
+- Víctor se obsesiona y se lo lleva a su amiga **Irene Solé**, científica. Los tres empiezan a investigar **en secreto**.
+- **Nora** no quiere perderse nada, así que va con ellos… a cambio de **guardar el secreto** (en el cole, a sus padres, a todo el mundo). Para una niña de 9 años, eso pesa 🤐
+- De ese dispositivo sale el **visor** del juego.
+
+## 🌑 El equipo rival y los Luminimals oscuros
+
+- Un **equipo de investigación** ha detectado **señales de energía que no son de este mundo** y vigila a Víctor, Irene y Nora.
+- Ellos **ya conocían esta tecnología, desde hace mucho más tiempo**.
+- Están haciendo **experimentos horribles** con Luminimals que acabarán creando **Luminimals oscuros**: criaturas corrompidas, enemigos duros del juego.
+- *Por decidir:* su nombre, quién lo dirige, cuánto saben del dispositivo de la montaña, y cómo se llaman los Luminimals oscuros dentro de la historia.
 
 ## 🧑‍🤝‍🧑 Personajes
 
@@ -29,9 +44,11 @@
 ### Nora Arnau
 - **9 años**, hermana pequeña de Víctor. Pelo rubio largo en una trenza gruesa, ojos verdes, piel clara con pecas, media sonrisa de niña lista que se entera de todo.
 - Víctor **se ha tenido que hacer cargo de ella**, y muchas veces **se la lleva al trabajo**.
+- **Por qué:** sus padres llevan **"Electricidad Arnau"**, una tienda de reparaciones eléctricas en un pueblo, y con los apagones van desbordados. Nora **se empeñó** en irse a la ciudad con Víctor para el cole; él aceptó encantado aunque es un desastre organizándose. Nadie ha desaparecido: la familia está bien.
+- Estaba con Víctor en la montaña cuando encontraron el dispositivo. **Guarda el secreto**, pero no quiere perderse nada.
 - Se la presenta como **estudiante de colegio**, pero tiene **su propia bata** con el logo de Luminimals para irse al laboratorio con **Irene**, que le encanta.
 - Look: sudadera mostaza, falda escocesa verde y azul marino, medias azul marino, deportivas blancas, mochila mostaza; encima, su bata blanca a su medida con las mangas remangadas, una linterna roja colgada del cuello (con tanto apagón, siempre va preparada) y una libreta con lápiz en el bolsillo.
-- *Por decidir:* por qué Víctor se hace cargo de ella; qué papel juega en la historia (¿ve o nota cosas que los mayores no?).
+- *Por decidir:* qué papel juega en la historia (¿ve o nota cosas que los mayores no?).
 
 ### Dra. Irene Solé
 - Científica, muy amiga de Víctor. Él pone la energía y la locura; ella, la ciencia y la cabeza.
@@ -80,10 +97,11 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 
 ## ❓ Abierto (por decidir)
 
-- ¿Por qué Víctor tiene que hacerse cargo de Nora?
-- ¿Quién dirige la empresa? ¿Víctor y Irene como cofundadores, sin "director"?
+- Si investigan en secreto, ¿cuándo y cómo pasa a ser "Luminimals" una empresa o proyecto con logo? (¿El logo nace como el nombre del proyecto de los tres?)
+- ¿De dónde salió el dispositivo de la montaña? ¿Tiene relación con el equipo rival?
+- El equipo rival: nombre, líder, y nombre de los Luminimals oscuros.
+- Revisar el borrador de la intro con el hallazgo en la montaña.
 - ¿Por qué vienen los Luminimals? ¿Huyen de algo, les atrae algo?
-- ¿Cómo empezó todo entre Víctor e Irene? (¿Víctor ve un rayo en bola corriendo de noche?)
 - Final: ¿se cierra la grieta, se deja abierto para una segunda parte?
 - ¿Va la escena de 1859 en la intro o se guarda para más adelante?
 
