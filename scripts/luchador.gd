@@ -21,6 +21,8 @@ const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con los 2 
 const ESCUDO_MIN := 2.0                 # s: una vez arriba, el escudo no baja antes (cubrirse es un compromiso)
 const ESCUDO_ARRANQUE := 0.5            # s desde que se pone en pose hasta que el escudo protege de verdad
 var _guardia_desde := 0.0
+var guardia_aleteando := false          # cubriendose sigue con su animacion de vuelo (el Skylance)
+var _meciendo := false
 var regen := REGEN_BASE
 var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
 
@@ -286,7 +288,8 @@ func poner_guardia(on: bool) -> void:
 	if guardia and not antes:
 		energia -= COSTE_ESCUDO
 		_guardia_desde = _reloj
-		reproducir("shield", 1.0, 0.1)          # se planta en pose: el escudo aun tarda ESCUDO_ARRANQUE en salir
+		# se planta en pose (o sigue aleteando si vuela): el escudo aun tarda ESCUDO_ARRANQUE en salir
+		reproducir("idle" if guardia_aleteando else "shield", 1.25 if guardia_aleteando else 1.0, 0.1)
 		escudo.scale = Vector3.ONE * 0.3
 		var tw := create_tween()
 		tw.tween_interval(ESCUDO_ARRANQUE)
@@ -479,6 +482,18 @@ func _process(delta: float) -> void:
 	elif not muerto:
 		energia = min(energia_max, energia + regen * delta)
 	escudo.visible = escudo_activo()
+	# cubriendose no se queda de piedra: respira, se mece y se echa un poco atras
+	if guardia and not muerto:
+		_meciendo = true
+		cuerpo.position.y = (0.5 + 0.5 * sin(_reloj * 3.4)) * 0.035 * escala
+		cuerpo.rotation.x = -0.07 + 0.035 * sin(_reloj * 2.3)
+		cuerpo.rotation.z = 0.03 * sin(_reloj * 1.7)
+	elif _meciendo:
+		_meciendo = false
+		if not muerto:
+			cuerpo.position.y = 0.0
+			cuerpo.rotation.x = 0.0
+			cuerpo.rotation.z = 0.0
 	if guardia:
 		(escudo.material_override as ShaderMaterial).set_shader_parameter("t", 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.01))
 	if ap == null or ap.assigned_animation == "":

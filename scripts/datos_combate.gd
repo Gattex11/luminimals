@@ -76,6 +76,7 @@ const LUCHADORES := {
 	"skylance": {"ataques": ATAQUES_SKY, "clave_fase": "fase_sky", "clave_captura": "skylance", "electrico": false, "proyectil": "chorro",
 		"escala_combate": [0.68, 0.76, 1.93],        # tamano en la arena por forma: el Max tan largo como el Lightdrog Max (3,9 m)
 		"camara_evo": {"alto": 0.8, "lejos": 1.6},     # el pez vuela mas alto y es mas largo: camara mas lejos
+		"guardia_aleteando": true,                    # al cubrirse no se congela en la pose: sigue aleteando para mantenerse a flote
 		"glb": ["criaturas/propias/skylance_pup.glb", "criaturas/propias/skylance_colt.glb", "criaturas/propias/skylance_max.glb"],
 		"nombre": ["Skylance", "Skylance Colt", "Skylance Max"], "forma": ["Skylance Pup", "Skylance Colt", "Skylance Max"]},
 	"isopod": {"ataques": ATAQUES_ISO, "clave_fase": "fase_iso", "clave_captura": "isopod", "electrico": false, "proyectil": "burbujas",

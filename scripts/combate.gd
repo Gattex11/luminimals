@@ -171,6 +171,8 @@ func _ready() -> void:
 		rival.escala = float(datos_rival.escala_combate[-1])
 		rival.cuerpo.scale = Vector3.ONE * rival.escala
 	_id[jugador] = luchador
+	jugador.guardia_aleteando = bool(datos.get("guardia_aleteando", false))
+	rival.guardia_aleteando = bool(datos_rival.get("guardia_aleteando", false))
 	_id[rival] = String(DatosCombate.TORNEO.rivales[ronda].luchador) if ronda >= 0 else "lightdrog"
 	_estilo_proy[jugador] = String(datos.get("proyectil", "rayo"))
 	_estilo_proy[rival] = String(datos_rival.get("proyectil", "rayo"))
