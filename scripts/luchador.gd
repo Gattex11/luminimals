@@ -19,6 +19,7 @@ const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no de
 const GUARDIA_DRENA := 4.0              # energia por segundo mientras se mantiene el escudo
 const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con los 2 s minimos, cubrirse cuesta >= 16 (mas que una esquiva perfecta, 6)
 const ESCUDO_MIN := 2.0                 # s: una vez arriba, el escudo no baja antes (cubrirse es un compromiso)
+const ESCUDO_ARRANQUE := 0.5            # s desde que se pone en pose hasta que el escudo protege de verdad
 var _guardia_desde := 0.0
 var regen := REGEN_BASE
 var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
@@ -245,6 +246,11 @@ func atacar(atk: Dictionary) -> bool:
 	return true
 
 
+## El escudo protege de verdad (no solo la pose): pasado ESCUDO_ARRANQUE desde que se subio
+func escudo_activo() -> bool:
+	return guardia and _reloj - _guardia_desde >= ESCUDO_ARRANQUE
+
+
 func poner_guardia(on: bool) -> void:
 	var antes := guardia
 	if antes and not on and _reloj - _guardia_desde < ESCUDO_MIN:
@@ -253,10 +259,14 @@ func poner_guardia(on: bool) -> void:
 	if guardia and not antes:
 		energia -= COSTE_ESCUDO
 		_guardia_desde = _reloj
-		reproducir("shield", 1.0, 0.1)          # se planta y gruñe
-		_sfx("chispazo_suave", -8.0)
+		reproducir("shield", 1.0, 0.1)          # se planta en pose: el escudo aun tarda ESCUDO_ARRANQUE en salir
 		escudo.scale = Vector3.ONE * 0.3
-		create_tween().tween_property(escudo, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var tw := create_tween()
+		tw.tween_interval(ESCUDO_ARRANQUE)
+		tw.tween_callback(func():
+			if guardia:
+				_sfx("chispazo_suave", -8.0))
+		tw.tween_property(escudo, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	elif antes and not guardia and not ocupado and not muerto and not ganador and not _esquivando:
 		reproducir("idle", 1.0, 0.18)
 
@@ -319,13 +329,13 @@ func recibir(dano: float) -> Array:
 	var tipo := "golpe"
 	# parar un golpe NO cuesta energia extra: el escudo ya se paga mientras lo mantienes (GUARDIA_DRENA).
 	# Solo si te has quedado a cero justo al llegar el golpe, la GUARDIA SE ROMPE
-	if guardia and energia <= 0.0:
+	if escudo_activo() and energia <= 0.0:
 		guardia = false
 		energia = 0.0
 		tipo = "rotura"
 		print("[duelo] %s: GUARDIA ROTA (sin energia)" % nombre)
 		_sfx("cortocircuito_1", -2.0)
-	elif guardia:
+	elif escudo_activo():                       # en pose pero sin escudo aun: el golpe entra entero
 		dano *= 0.3
 		tipo = "bloqueo"
 		print("[duelo] %s: BLOQUEO con escudo" % nombre)
@@ -441,7 +451,7 @@ func _process(delta: float) -> void:
 			guardia = false
 	elif not muerto:
 		energia = min(energia_max, energia + regen * delta)
-	escudo.visible = guardia
+	escudo.visible = escudo_activo()
 	if guardia:
 		(escudo.material_override as ShaderMaterial).set_shader_parameter("t", 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.01))
 	if ap == null or ap.assigned_animation == "":

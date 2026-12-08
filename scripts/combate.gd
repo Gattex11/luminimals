@@ -786,8 +786,9 @@ func _ia_reacciona(atk: Dictionary) -> void:
 			if estado == "lucha" and not rival.ocupado and rival.esquiva_perfecta():
 				_texto_flotante(rival, "Esquiva perfecta", Color("#bfe8ff")))
 	elif dado < 0.55 and rival.energia > 12.0:
-		get_tree().create_timer(max(0.05, t_golpe - 0.45)).timeout.connect(func():
-			_ia_guardia_hasta = _reloj + 0.7)
+		# el escudo tarda en salir (ESCUDO_ARRANQUE): se pone en pose con tiempo
+		get_tree().create_timer(max(0.05, t_golpe - 0.45 - rival.ESCUDO_ARRANQUE)).timeout.connect(func():
+			_ia_guardia_hasta = _reloj + 0.7 + rival.ESCUDO_ARRANQUE)
 
 
 func _ia(delta: float) -> void:
