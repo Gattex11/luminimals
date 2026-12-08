@@ -967,6 +967,11 @@ func _mp3(nombre: String, bucle: bool, db: float) -> AudioStreamPlayer:
 	return pl
 
 
+## De momento todas las batallas suenan con el tema principal (Jungle Battle).
+## Pon "" para volver a la musica por lugar del mapa / ronda del torneo.
+const TEMA_UNICO := "jungla.mp3"
+
+
 func _musica() -> void:
 	musica_victoria = _mp3("victoria.mp3", false, -1.0)
 	voz_ganaste = _mp3("you_won.mp3", false, 2.0)
@@ -975,6 +980,8 @@ func _musica() -> void:
 		tema = String(Engine.get_meta("musica_combate"))
 	if ronda >= 0:                                       # torneo: cada ronda con su tema
 		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
+	if TEMA_UNICO != "":                                 # de momento: todas las batallas con el tema principal
+		tema = TEMA_UNICO
 	var path := base_dir.path_join("musica/" + tema)
 	if not FileAccess.file_exists(path):
 		path = base_dir.path_join("musica/combate.mp3")

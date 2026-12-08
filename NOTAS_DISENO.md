@@ -67,6 +67,7 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 
 ## Música y voz
 
+- **De momento todas las batallas suenan con el tema principal** (`musica/jungla.mp3`, Jungle Battle): `TEMA_UNICO` en `scripts/combate.gd` manda sobre lo de abajo (ponlo a "" para volver a la música por lugar/ronda).
 - Combate: `musica/combate.mp3` («Ancient vs», en bucle, -1 dB). Efectos -7 dB (rival -10 dB).
 - **Al ganar**: se corta la música de combate, el locutor dice **"You won!"** (`musica/you_won.mp3`, voz IA
   generada con Artlist) y a los 0,9 s suena `musica/victoria.mp3` («¡Has Ganado!», una vez).

@@ -14,9 +14,9 @@ const BARRAS := 28
 
 ## [archivo de musica/, nombre, donde suena]
 const PISTAS := [
-	["jungla.mp3", "Jungle Battle", "Tema principal · menú, primera batalla y ronda 1 del torneo"],
-	["combate.mp3", "Combate", "Duelos y final del torneo"],
-	["tactical_pulse.mp3", "Tactical Pulse", "Torneo · ronda 2"],
+	["jungla.mp3", "Jungle Battle", "Tema principal · menú y todas las batallas"],
+	["combate.mp3", "Combate", "Sin usar de momento"],
+	["tactical_pulse.mp3", "Tactical Pulse", "Sin usar de momento"],
 	["beat_loop.mp3", "Beat Loop", "Caza del Lightdrog y persecución del Skylance"],
 	["laboratorio.mp3", "Laboratorio", "Mapa del mundo y laboratorio"],
 	["bestiario.mp3", "Mis criaturas", "Bestiario"],
