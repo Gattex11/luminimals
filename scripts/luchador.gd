@@ -118,40 +118,67 @@ func _mate(root: Node) -> void:
 			mat.rim_enabled = false
 
 
+## ESCUDO: una PARED de hexagonos de energia delante del morro (no una burbuja entera), ligeramente curvada
+## y a la medida de cada criatura (se mide su malla en el espacio del cuerpo)
 func _crear_escudo() -> void:
+	var mn := Vector3(INF, INF, INF)
+	var mx := -mn
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D()
+		var n: Node = m
+		while n != null and n != cuerpo:
+			xf = (n as Node3D).transform * xf if n is Node3D else xf
+			n = n.get_parent()
+		var b: AABB = xf * (m as MeshInstance3D).get_aabb()
+		mn = mn.min(b.position)
+		mx = mx.max(b.end)
+	if mx.x < mn.x:
+		mn = Vector3(-0.4, 0, -0.6)
+		mx = Vector3(0.4, 0.8, 0.6)
+	var alto := maxf(mx.y - mn.y, 0.3)
+	var ancho := maxf(mx.x - mn.x, alto) * 1.25
 	escudo = MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.75
-	sp.height = 1.1
-	escudo.mesh = sp
-	escudo.position = Vector3(0, 0.38, 0.05)
+	var q := QuadMesh.new()
+	q.size = Vector2(ancho, alto * 1.2)
+	q.subdivide_width = 16
+	q.subdivide_depth = 8
+	escudo.mesh = q
+	escudo.position = Vector3((mn.x + mx.x) * 0.5, mn.y + alto * 0.55, mx.z + alto * 0.18)
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform float t = 0.0;        // intensidad general
 uniform float golpe = 0.0;    // destello al bloquear
+uniform vec2 celdas = vec2(9.0, 7.0);
+uniform float curva = 0.0;    // los lados se doblan hacia atras
 float hexd(vec2 p) {
 	p = abs(p);
 	return max(dot(p, normalize(vec2(1.0, 1.7320508))), p.x);
 }
+void vertex() {
+	VERTEX.z -= curva * VERTEX.x * VERTEX.x;
+}
 void fragment() {
-	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2);
-	vec2 uv = UV * vec2(26.0, 13.0);
+	vec2 c = UV * 2.0 - 1.0;
+	float forma = 1.0 - smoothstep(0.62, 1.0, length(c * vec2(1.0, 1.15)));   // pared ovalada que se desvanece al borde
+	vec2 uv = UV * celdas * vec2(1.0, 1.7320508);
 	vec2 r = vec2(1.0, 1.7320508);
 	vec2 a = mod(uv, r) - r * 0.5;
 	vec2 b = mod(uv - r * 0.5, r) - r * 0.5;
 	vec2 g = dot(a, a) < dot(b, b) ? a : b;
-	float borde = smoothstep(0.40, 0.46, hexd(g));
-	float barrido = 0.5 + 0.5 * sin(UV.y * 18.0 - TIME * 6.0);
-	float chispa = step(0.985, fract(sin(dot(floor(uv * 2.0), vec2(12.9898, 78.233)) + floor(TIME * 14.0)) * 43758.5453));
+	float borde = smoothstep(0.38, 0.46, hexd(g));
+	float barrido = 0.5 + 0.5 * sin(UV.y * 14.0 - TIME * 6.0);
+	float chispa = step(0.975, fract(sin(dot(floor(uv * 1.0), vec2(12.9898, 78.233)) + floor(TIME * 12.0)) * 43758.5453));
 	vec3 col = vec3(0.25, 0.65, 1.0);
-	float k = rim * 1.3 + borde * (0.25 + 0.35 * barrido) + chispa * 1.5;
-	ALBEDO = (col * k + vec3(0.7, 0.9, 1.0) * golpe * (0.6 + rim)) * t;
+	float k = 0.12 + borde * (0.45 + 0.45 * barrido) + chispa * 0.9;
+	ALBEDO = (col * k + vec3(0.7, 0.9, 1.0) * golpe * (0.5 + borde)) * t * forma;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
+	mat.set_shader_parameter("celdas", Vector2(ancho / alto * 5.0, 5.0))
+	mat.set_shader_parameter("curva", 1.6 / maxf(ancho, 0.3))
 	escudo.material_override = mat
 	escudo.visible = false
 	cuerpo.add_child(escudo)

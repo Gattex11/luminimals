@@ -69,6 +69,7 @@ var _auto_guardia_hasta := 0.0
 var _auto_reacciono := false
 var _vida_rival := -1.0         # --vida_rival=N: el rival empieza con esa vida (pruebas)
 var _fin_reloj := -1.0          # en autojuego: revancha automatica tras el ragdoll (pruebas)
+var _escudo_fijo := false       # --escudo: tu escudo siempre subido (pruebas: ver la pared de hexagonos)
 var _solo := -1                 # --solo=N: en autojuego usa solo el ataque N (pruebas)
 var _capturas: Array = []       # --captura=4,9.5,...: segundos en los que guardar una captura
 
@@ -196,6 +197,8 @@ func _ready() -> void:
 			_auto = true
 		elif a.begins_with("--vida_rival="):
 			_vida_rival = float(a.get_slice("=", 1))
+		elif a == "--escudo":
+			_escudo_fijo = true
 		elif a.begins_with("--solo="):
 			_solo = int(a.get_slice("=", 1))
 		elif a.begins_with("--captura="):
@@ -832,7 +835,7 @@ func _process(delta: float) -> void:
 				estado = "lucha"
 				_inicio_lucha = _reloj
 		"lucha":
-			var quiere := Input.is_key_pressed(KEY_SPACE) or _escudo_ui or _reloj < _auto_guardia_hasta
+			var quiere := Input.is_key_pressed(KEY_SPACE) or _escudo_ui or _escudo_fijo or _reloj < _auto_guardia_hasta
 			if quiere:
 				_escudo_hasta = _reloj + ESCUDO_RETARDO
 			# al soltar, el escudo aguanta un momento mas (sigue cubriendo y gastando energia)
