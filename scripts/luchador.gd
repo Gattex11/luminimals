@@ -17,8 +17,8 @@ var energia := 100.0                   # se empieza el combate con la energia al
 const REGEN_BASE := 3.5                 # energia por segundo: LENTA, la energia es un recurso que hay que vigilar
 const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no debe atrapar en un bucle de esquivar sin atacar), pero sin energia no se puede
 const GUARDIA_DRENA := 4.0              # energia por segundo mientras se mantiene el escudo
-const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con el segundo minimo, cubrirse cuesta >= 12 (mas que una esquiva perfecta, 6)
-const ESCUDO_MIN := 1.0                 # s: una vez arriba, el escudo no baja antes (cubrirse es un compromiso)
+const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con los 2 s minimos, cubrirse cuesta >= 16 (mas que una esquiva perfecta, 6)
+const ESCUDO_MIN := 2.0                 # s: una vez arriba, el escudo no baja antes (cubrirse es un compromiso)
 var _guardia_desde := 0.0
 var regen := REGEN_BASE
 var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
@@ -248,7 +248,7 @@ func atacar(atk: Dictionary) -> bool:
 func poner_guardia(on: bool) -> void:
 	var antes := guardia
 	if antes and not on and _reloj - _guardia_desde < ESCUDO_MIN:
-		on = true                               # aun no ha pasado el segundo minimo: sigue arriba
+		on = true                               # aun no han pasado los 2 s minimos: sigue arriba
 	guardia = on and not ocupado and not muerto and not ganador and not _esquivando 		and (energia > COSTE_ESCUDO or (antes and energia > 0.0))
 	if guardia and not antes:
 		energia -= COSTE_ESCUDO
