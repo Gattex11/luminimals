@@ -26,6 +26,13 @@
 - Su obsesión es su luz y su sombra: es quien más horas pasa conectado y quien más se fascina con los antiguos (ver capa 4).
 - Look: chándal técnico azul marino con el logo bordado en el pecho, camiseta gris, joggers negros, zapatillas de trail grises con suela naranja, reloj deportivo negro.
 
+### Nora Arnau
+- **9 años**, hermana pequeña de Víctor. Pelo rubio largo en una trenza gruesa, ojos verdes, piel clara con pecas, media sonrisa de niña lista que se entera de todo.
+- Víctor **se ha tenido que hacer cargo de ella**, y muchas veces **se la lleva al trabajo**.
+- Se la presenta como **estudiante de colegio**, pero tiene **su propia bata** con el logo de Luminimals para irse al laboratorio con **Irene**, que le encanta.
+- Look: sudadera mostaza, falda escocesa verde y azul marino, medias azul marino, deportivas blancas, mochila mostaza; encima, su bata blanca a su medida con las mangas remangadas, una linterna roja colgada del cuello (con tanto apagón, siempre va preparada) y una libreta con lápiz en el bolsillo.
+- *Por decidir:* por qué Víctor se hace cargo de ella; qué papel juega en la historia (¿ve o nota cosas que los mayores no?).
+
 ### Dra. Irene Solé
 - Científica, muy amiga de Víctor. Él pone la energía y la locura; ella, la ciencia y la cabeza.
 - Lleva el **logo de Luminimals** bordado en la camisa.
@@ -73,6 +80,7 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 
 ## ❓ Abierto (por decidir)
 
+- ¿Por qué Víctor tiene que hacerse cargo de Nora?
 - ¿Quién dirige la empresa? ¿Víctor y Irene como cofundadores, sin "director"?
 - ¿Por qué vienen los Luminimals? ¿Huyen de algo, les atrae algo?
 - ¿Cómo empezó todo entre Víctor e Irene? (¿Víctor ve un rayo en bola corriendo de noche?)
@@ -84,6 +92,7 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 Fichas de personaje generadas (fuera del repo): `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\`
 - `01_irene_sole_ficha_logo.png`: Irene con el logo en la camisa.
 - `02_victor_joven_cara_peloatras.png` y `02_victor_joven_ficha.png`: Víctor (versión definitiva).
+- `05_nora_cara.png` y `05_nora_ficha.png`: Nora (mini científica).
 - `03_lightdrog_realista.png`: Lightdrog.
 - `04_visor.png` / `04_visor_logo.png`: el visor.
 - *(Descartado: `02_victor_arnau_*`, la versión de magnate de 52 años.)*
