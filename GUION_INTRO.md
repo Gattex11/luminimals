@@ -36,17 +36,17 @@
 
 | # | Imagen | Estado |
 |---|--------|--------|
-| 1 | Ciudad de noche | ❌ por generar |
-| 2 | Víctor y Nora en la montaña | ❌ por generar (refs: fichas de Víctor y Nora) |
-| 3 | El dispositivo chamuscado | ❌ por generar (diseño nuevo, distinto del visor) |
-| 4 | Irene y Nora en el laboratorio | ❌ por generar (refs: fichas de Irene y Nora) |
+| 1 | Ciudad de noche | ✅ `09_p01_ciudad_apagon.png` |
+| 2 | Víctor y Nora en la montaña | ✅ `09_p02_montana_hallazgo.png` (Nora aún sin bata) |
+| 3 | El dispositivo chamuscado | ✅ `09_p03_dispositivo.png` (diseño oficial del dispositivo) |
+| 4 | Irene y Nora en el laboratorio | ✅ `09_p04_laboratorio_irene_nora.png` |
 | 5 | POV con el visor | ✅ `04_visor_logo.png` |
-| 6 | Calle con chispas | ❌ por generar |
+| 6 | Calle con chispas | ✅ `09_p06_calle_chispas.png` |
 | 7 | Lightdrog | ✅ `03_lightdrog_realista.png` |
 | 8 | Furgo frente al cole | ✅ `08a_escena_furgo_cole.png` |
 | 9 | Guantes y portátil | ✅ `08b_escena_guantes_portatil.png` |
 | 10 | Nora sale del cole | ✅ `08c_escena_nora_sale_cole.png` |
-| 11 | Víctor, Nora e Irene en el laboratorio | ❌ por generar (refs: las tres fichas) |
+| 11 | Víctor, Nora e Irene en el laboratorio | ✅ `09_p11_bienvenido.png` |
 | 12 | Logo | ✅ `docs/logo.png` |
 
 Imágenes en `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\`. Cada imagen nueva cuesta ~2 créditos (6 imágenes ≈ 12 créditos).

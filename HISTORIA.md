@@ -30,6 +30,7 @@
 - Su **equipo de investigación** ha detectado **señales de energía que no son de este mundo** y vigila a Víctor, Irene y Nora.
 - Ellos **ya conocían esta tecnología, desde hace mucho más tiempo**.
 - Están haciendo **experimentos horribles** con Luminimals que acabarán creando **Luminimals oscuros**: criaturas corrompidas, enemigos duros del juego.
+- **Más adelante en la historia:** FujinCorp **secuestra a Nora**, porque ha detectado que lleva consigo **Luminimals muy peligrosos**. Nosotros vamos **al rescate**, luchando contra los Luminimals oscuros. (Esto explica por qué la vigilan desde la primera escena.)
 - *Por decidir:* quién la dirige, cuánto saben del dispositivo de la montaña, y cómo se llaman los Luminimals oscuros dentro de la historia.
 
 ## 🧑‍🤝‍🧑 Personajes
@@ -107,7 +108,7 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 - Si investigan en secreto, ¿cuándo y cómo pasa a ser "Luminimals" una empresa o proyecto con logo? (¿El logo nace como el nombre del proyecto de los tres?)
 - ¿De dónde salió el dispositivo de la montaña? ¿Tiene relación con el equipo rival?
 - FujinCorp: líder, y nombre de los Luminimals oscuros.
-- ¿Por qué FujinCorp vigila a Nora? ¿Qué apuntan en el portátil?
+- ¿Qué Luminimals peligrosos lleva Nora encima, y cómo llegaron a ella (¿desde el día de la montaña?) sin que nadie lo sepa?
 - Revisar el borrador de la intro con el hallazgo en la montaña.
 - ¿Por qué vienen los Luminimals? ¿Huyen de algo, les atrae algo?
 - Final: ¿se cierra la grieta, se deja abierto para una segunda parte?
