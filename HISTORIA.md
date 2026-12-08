@@ -20,12 +20,14 @@
 - **Nora** no quiere perderse nada, así que va con ellos… a cambio de **guardar el secreto** (en el cole, a sus padres, a todo el mundo). Para una niña de 9 años, eso pesa 🤐
 - De ese dispositivo sale el **visor** del juego.
 
-## 🌑 El equipo rival y los Luminimals oscuros
+## 🌑 FujinCorp y los Luminimals oscuros
 
-- Un **equipo de investigación** ha detectado **señales de energía que no son de este mundo** y vigila a Víctor, Irene y Nora.
+- **FujinCorp** son **los malos**. Logo: letras rojas brillantes con el mismo estilo de tipografía que el nuestro y un remolino de viento afilado alrededor (*Fūjin* es el dios del viento en la mitología japonesa: encaja con la capa de "los antiguos eran dioses").
+- **Persiguen a Víctor, Irene y Nora desde una furgoneta negra.**
+- Su **equipo de investigación** ha detectado **señales de energía que no son de este mundo** y vigila a Víctor, Irene y Nora.
 - Ellos **ya conocían esta tecnología, desde hace mucho más tiempo**.
 - Están haciendo **experimentos horribles** con Luminimals que acabarán creando **Luminimals oscuros**: criaturas corrompidas, enemigos duros del juego.
-- *Por decidir:* su nombre, quién lo dirige, cuánto saben del dispositivo de la montaña, y cómo se llaman los Luminimals oscuros dentro de la historia.
+- *Por decidir:* quién la dirige, cuánto saben del dispositivo de la montaña, y cómo se llaman los Luminimals oscuros dentro de la historia.
 
 ## 🧑‍🤝‍🧑 Personajes
 
@@ -99,7 +101,7 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 
 - Si investigan en secreto, ¿cuándo y cómo pasa a ser "Luminimals" una empresa o proyecto con logo? (¿El logo nace como el nombre del proyecto de los tres?)
 - ¿De dónde salió el dispositivo de la montaña? ¿Tiene relación con el equipo rival?
-- El equipo rival: nombre, líder, y nombre de los Luminimals oscuros.
+- FujinCorp: líder, y nombre de los Luminimals oscuros.
 - Revisar el borrador de la intro con el hallazgo en la montaña.
 - ¿Por qué vienen los Luminimals? ¿Huyen de algo, les atrae algo?
 - Final: ¿se cierra la grieta, se deja abierto para una segunda parte?
@@ -113,4 +115,5 @@ Fichas de personaje generadas (fuera del repo): `D:\INVIZIMALS_RESURRECTION\intr
 - `05_nora_cara.png` y `05_nora_ficha.png`: Nora (mini científica).
 - `03_lightdrog_realista.png`: Lightdrog.
 - `04_visor.png` / `04_visor_logo.png`: el visor.
+- `06_fujincorp_logo.png`: logo de FujinCorp.
 - *(Descartado: `02_victor_arnau_*`, la versión de magnate de 52 años.)*
