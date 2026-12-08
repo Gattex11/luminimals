@@ -27,7 +27,7 @@
 | 4 | 22–27 | **Laboratorio de Irene, de noche.** Irene examina el dispositivo con herramientas y una lupa con luz; Nora, con su bata, mira subida a un taburete, alucinando. La pantalla se enciende. | **Irene** (para sí, sonriendo): *"Ya está… funciona."* |
 | 5 | 27–32 | **POV.** Irene, delante de ti, te pone el visor (con el logo) en las manos. | **Irene:** *"Confío en ti. Ahora es tuyo."* |
 | 6 | 32–38 | **Calle al anochecer, a oscuras por un apagón.** Víctor a tu lado, señalando: de golpe aparecen cientos de chispas de luz flotando por todas partes. | **Víctor:** *"Míralo bien. No sabemos qué son… Los llamamos Luminimals."* |
-| 7 | 38–42 | **Tu primera caza (POV).** Sujetas el visor; en la pantalla, la mira se fija en **Lightdrog**, que chisporrotea en la calle, asustado y curioso. Víctor, agachado a tu lado, señala la pantalla y te explica qué hacer. | **Víctor:** *"Apúntale con el visor… despacio… ¡ahora!"* |
+| 7 | 38–42 | **Tu primera caza (POV).** Sujetas el visor; en la pantalla, la mira se fija en **Lightdrog**, que chisporrotea en la calle, asustado y curioso. Víctor, agachado a tu lado, señala la pantalla y te explica qué hacer. | **Víctor:** *"Apúntale con el visor… ¡ahora!"* → Lightdrog se deshace en **un haz de luz** que se mete en el visor: **capturado**. |
 | 8 | 42–45 | **La furgo de FujinCorp** aparcada frente al cole, a la sombra, luces rojas encendidas. La música se corta; queda un zumbido grave. | — |
 | 9 | 45–48 | **Los guantes blancos** teclean en el portátil; en el mapa parpadea un punto rojo. | — |
 | 10 | 48–52 | **Nora sale del cole**, feliz, sin enterarse de nada. | — |
@@ -87,7 +87,8 @@ En `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\clips\`. Todos con audio nati
 | 4 | `p04_irene_repara.mp4` | Fast 5 s | 12,5 |
 | 5 | `p05_irene_visor.mp4` | Fast 5 s | 12,5 |
 | 6 | `p06_calle_victor.mp4` | Fast 6 s | 15 |
-| 7 | `p07_caza_lightdrog.mp4` (Lightdrog se manifiesta en la calle) | Fast 7 s | 17,5 |
+| 7 | `p07_caza_lightdrog.mp4` (v2: lo captura en forma de luz) | Fast 7 s | 17,5 |
+| — | Repetidos: 6 (pronunciación de "Luminimals"), 7 (cambiaba de forma, "despacio" mal dicho) y 11 ("Erene"). Las v1 están en `clips/descartados/` | Fast | 47,5 |
 | 8 | `p08_furgo.mp4` | Mini 4 s | 4 |
 | 9 | `p09_guantes.mp4` | Mini 4 s | 4 |
 | 10 | `p10_nora_cole.mp4` | Fast 4 s | 10 |

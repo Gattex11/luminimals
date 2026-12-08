@@ -77,11 +77,10 @@
 **Capa 1 · El fenómeno** (el juego actual / la intro)
 Apagones, grieta, Luminimals por todas partes. Víctor te recluta, te enseña el visor y te presenta a Irene. Todo es emocionante; parece que se puede gestionar.
 
-### 👁️ El visor y la manifestación
-- A simple vista los Luminimals son **invisibles**: solo chispas, apagones, un zumbido. **El visor los revela**: los localiza, los fija en la mira y te deja verlos tal como son.
-- Pero el visor hace algo más que mirar: con él puedes **sacarlos a la vida real**. Al conectar con uno, el Luminimal es capaz de **manifestarse** fuera de la pantalla, en el mundo físico, chisporroteando entre coches, farolas y cables.
-- Se manifiestan **por poco tiempo**: mantenerlos en el mundo real gasta energía (de ellos y del visor). Es la base de los combates y de la caza.
-- Pregunta para más adelante: si con un visor reparado ya se pueden manifestar… ¿qué hace FujinCorp con una tecnología **más avanzada**?
+### 👁️ El visor y la captura
+- A simple vista los Luminimals son **invisibles**: solo chispas, apagones, un zumbido. **El visor los revela**: los localiza y te deja verlos tal como son.
+- **Capturar:** apuntas con el visor y fijas la mira; el Luminimal se deshace en **un haz de luz** que el visor absorbe. Queda guardado dentro, en forma de energía. (Así sale en el plano 7 de la intro.)
+- ❓ **Por decidir más adelante:** si se pueden volver a sacar al mundo real (manifestarse), cómo y cuánto tiempo.
 
 **Capa 2 · No es energía, está viva**
 La energía de los Luminimals **no se puede almacenar ni controlar**: se escapa, cambia, reacciona a las emociones de quien está conectado. Nadie entiende de verdad lo que tiene entre manos.
