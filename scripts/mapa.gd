@@ -5,7 +5,7 @@ extends Node3D
 ##   · COMBATE  (rojo):   sitios para pelear y ganar chispas
 ## Se desbloquean segun el progreso (user://progreso.json). Arrastra para girar, rueda para acercar, clic en un
 ## destino para ver su ficha y «Viajar».
-## Pruebas: --captura=t1,t2 (capturas/mapa_XX.png) --elegir=<id> (abre esa ficha) --ir (y viaja)
+## Pruebas: --captura=t1,t2 (capturas/mapa_XX.png) --elegir=<id> (abre esa ficha) --ir (y viaja) --bienvenida (tarjeta de Irene)
 
 const PROGRESO := "user://progreso.json"
 const DatosCombate := preload("res://scripts/datos_combate.gd")
@@ -66,6 +66,8 @@ var _saliendo := false
 var _capturas: Array = []
 var _auto_ir := false
 var _nuevos: Array = []                  # destinos que se acaban de desbloquear
+var _bienvenida: CanvasLayer             # tarjeta de Irene explicando el mapa (la primera vez)
+var _forzar_bienvenida := false          # --bienvenida: mostrarla siempre (pruebas)
 
 # UI
 var panel: PanelContainer
@@ -90,6 +92,8 @@ func _ready() -> void:
 			elegir = a.get_slice("=", 1)
 		elif a == "--ir":
 			_auto_ir = true
+		elif a == "--bienvenida":
+			_forzar_bienvenida = true
 	if FileAccess.file_exists(PROGRESO):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
@@ -138,7 +142,11 @@ func _ready() -> void:
 			nombres.append(LUGARES[i].nombre)
 		_avisar("¡NUEVO DESTINO!  " + ", ".join(nombres))
 	elif not bool(progreso.get("capturado", false)):
-		_avisar("La Dra. Soler te espera en el patio del laboratorio")
+		# partida nueva: la primera vez, Irene te explica el mapa antes de nada
+		if _forzar_bienvenida or not bool(progreso.get("bienvenida_mapa", false)):
+			_mostrar_bienvenida()
+		else:
+			_avisar("La Dra. Soler te espera en el patio del laboratorio")
 	if _auto_ir:
 		get_tree().create_timer(2.5).timeout.connect(_viajar)
 
@@ -609,6 +617,76 @@ func _ui() -> void:
 	create_tween().tween_property(fundido, "color:a", 0.0, 1.0)
 
 
+## Tarjeta de bienvenida al acabar la intro: que es el mapa, como moverse y a donde ir primero.
+func _mostrar_bienvenida() -> void:
+	_bienvenida = CanvasLayer.new()
+	_bienvenida.layer = 5
+	add_child(_bienvenida)
+	var velo := ColorRect.new()
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.color = Color(0, 0, 0, 0.55)
+	velo.mouse_filter = Control.MOUSE_FILTER_STOP       # el planeta no se mueve mientras lees
+	_bienvenida.add_child(velo)
+	var caja := PanelContainer.new()
+	caja.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.96), 18, Color(CIAN, 0.6), 2))
+	caja.set_anchors_preset(Control.PRESET_CENTER)
+	caja.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	caja.grow_vertical = Control.GROW_DIRECTION_BOTH
+	caja.custom_minimum_size = Vector2(780, 0)
+	velo.add_child(caja)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	caja.add_child(v)
+	var tag := _lbl(v, 16, ORO)
+	tag.text = "MENSAJE DE IRENE"
+	var tit := _lbl(v, 40, CIAN)
+	tit.text = "Mapa de operaciones"
+	var txt := RichTextLabel.new()
+	txt.bbcode_enabled = true
+	txt.fit_content = true
+	txt.scroll_active = false
+	txt.custom_minimum_size = Vector2(740, 0)
+	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	txt.add_theme_font_size_override("normal_font_size", 19)
+	txt.add_theme_font_size_override("bold_font_size", 19)
+	txt.text = ("Este es nuestro [b]mapa de operaciones[/b]. Desde aquí seguimos las señales de los Luminimals por todo el planeta y decidimos a dónde ir.\n\n"
+		+ "[color=#%s]◆ Dorado:[/color] misiones de la historia. Así avanzamos.\n" % ORO.to_html(false)
+		+ "[color=#%s]◆ Cian:[/color] cazas de otras criaturas.\n" % CIAN.to_html(false)
+		+ "[color=#%s]◆ Rojo:[/color] combates para ganar chispas.\n\n" % ROJO.to_html(false)
+		+ "Arrastra para girar el planeta, usa la rueda para acercarte y pulsa un destino para ver su ficha y viajar. "
+		+ "En la [b]Base[/b] te esperan tus criaturas y en la [b]Tienda[/b] puedes gastar las chispas en ataques especiales.")
+	v.add_child(txt)
+	var meta := _lbl(v, 28, Color("#ffe27a"))
+	meta.text = "¡Ve al patio del laboratorio y caza tu primer Luminimal!"
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	meta.custom_minimum_size.x = 740
+	var btn := Button.new()
+	btn.text = "¡Vamos!"
+	btn.custom_minimum_size = Vector2(0, 56)
+	btn.add_theme_font_size_override("font_size", 24)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.pressed.connect(_cerrar_bienvenida)
+	v.add_child(btn)
+	velo.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_interval(0.7)                              # despues del fundido de entrada
+	tw.tween_property(velo, "modulate:a", 1.0, 0.5)
+
+
+func _cerrar_bienvenida() -> void:
+	if _bienvenida == null:
+		return
+	var capa := _bienvenida
+	_bienvenida = null
+	var tw := create_tween()
+	tw.tween_property(capa.get_child(0), "modulate:a", 0.0, 0.35)
+	tw.tween_callback(capa.queue_free)
+	progreso["bienvenida_mapa"] = true
+	_guardar()
+	_avisar("La Dra. Soler te espera en el patio del laboratorio")
+
+
 func _avisar(t: String) -> void:
 	aviso.text = t
 	var tw := create_tween()
@@ -768,6 +846,11 @@ func _pin_bajo(pos: Vector2) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _saliendo:
+		return
+	if _bienvenida != null:                             # tarjeta abierta: Enter o espacio la cierran
+		if event is InputEventKey and event.pressed and not event.echo:
+			if (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+				_cerrar_bienvenida()
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
