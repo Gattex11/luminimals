@@ -90,6 +90,8 @@ Estar conectado demasiado tiempo tiene efectos. Poco a poco, sin prisa, sin conv
 
 ## 🎬 La intro (borrador de planos)
 
+> **Guion actualizado en [GUION_INTRO.md](GUION_INTRO.md)** (con el hallazgo en la montaña, Nora y FujinCorp). Lo de abajo es el primer borrador.
+
 1. *(Opcional)* 1859: un barco en plena tormenta, el mástil brillando y algo enorme moviéndose entre las nubes. Corte.
 2. Ciudad actual de noche: las luces se apagan barrio a barrio.
 3. Noticias y caos: otro apagón más esta semana.
