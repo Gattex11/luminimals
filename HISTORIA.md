@@ -121,4 +121,5 @@ Fichas de personaje generadas (fuera del repo): `D:\INVIZIMALS_RESURRECTION\intr
 - `04_visor.png` / `04_visor_logo.png`: el visor.
 - `06_fujincorp_logo.png`: logo de FujinCorp.
 - `07_furgoneta_fujincorp.png`: la furgoneta negra de FujinCorp.
+- `08a_escena_furgo_cole.png`, `08b_escena_guantes_portatil.png`, `08c_escena_nora_sale_cole.png`: la primera escena de FujinCorp, en tres planos separados que el montaje une (la furgo frente al cole · los guantes blancos en el portátil · Nora saliendo del cole). Se hace así a propósito: nunca en un mismo plano a Nora vigilada.
 - *(Descartado: `02_victor_arnau_*`, la versión de magnate de 52 años.)*
