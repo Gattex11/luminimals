@@ -95,12 +95,12 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 
 ## La energía es un recurso precioso
 - Recarga **lenta: 3,5/s** (`REGEN_BASE`). Empiezas cada duelo con 100: el ataque fuerte (65) no se puede encadenar; tras usarlo tardas ~19 s en tenerlo otra vez.
-- **Escudo**: gasta 3/s mientras lo mantienes y **parar golpes no cuesta nada extra** (lo que te quita el rival es vida, no energía). Si se te acaba la energía, el escudo cae; si llega un golpe justo a cero, **GUARDIA ROTA**: entra entero y te aturde.
+- **Escudo**: subirlo cuesta 8, mantenerlo 4/s, y una vez arriba **no baja antes de 1 s** (cubrirse cuesta como mínimo 12, más que una esquiva perfecta). **Parar golpes no cuesta nada extra** (lo que te quita el rival es vida, no energía). Si se te acaba la energía, el escudo cae; si llega un golpe justo a cero, **GUARDIA ROTA**: entra entero y te aturde.
 - **Esquiva perfecta**: cuesta 6 (barata a propósito: esquivar bien no debe dejarte sin energía para contraatacar). Sin energía no hay esquiva.
-- Con ≤ 5 de energía el glifo del escudo se apaga y la barra de energía parpadea al intentarlo. Vale igual para el rival.
+- Con ≤ 8 de energía (lo que cuesta subirlo) el glifo del escudo se apaga y la barra de energía parpadea al intentarlo. Vale igual para el rival.
 - **Costes de los ataques** (energía / daño): Básico 14 / 10 (el más barato y eficiente) · Rápido 22 / 11 (sale casi sin preparación: se paga la velocidad) · Distancia 34 / 19 · Fuerte 65 / 30.
 - **Escudo vs esquiva perfecta**: si tienes el escudo subido (y hasta 0,5 s después de bajarlo) NO puedes hacer esquiva perfecta; tocar el escudo fuera de tiempo también la bloquea 0,5 s. Así no se puede aporrear el escudo para forzarla: hay que elegir entre cubrirse o arriesgar a la esquiva (`BLOQUEO_ESQUIVA` en combate.gd).
-- **Escudo con retardo al soltar**: tras soltar, el escudo sigue activo 0,3 s (cubre y gasta energía). Bajar la guardia también tiene su compromiso (`ESCUDO_RETARDO` en combate.gd).
+- **Escudo con retardo al soltar**: pasado el segundo mínimo, al soltar el escudo sigue activo 0,3 s más (cubre y gasta energía). Bajar la guardia también tiene su compromiso (`ESCUDO_RETARDO` en combate.gd).
 - **Reparto de animaciones** (pedido): 1 Básico = **pisotón** (14 / 8, el más flojo) · 3 Rápido = **salto encima del rival** (attack0 acelerado, 22 / 14) · 2 Distancia = latido (34 / 19) · 4 Fuerte = sobrecarga (65 / 30).
 - **Tabla de ataques compartida** en `scripts/datos_combate.gd` (nombre, descripción, coste, daño, animación): la usan el duelo y la **ficha de combate del Bestiario** (stats + ataques + los especiales comprados). Ataques: Pisotón (básico) · Latido eléctrico (distancia) · Salto relámpago (rápido, con rayos al caer) · Sobrecarga (fuerte).
 - **Ritmo por tipo de ataque** (`datos_combate.gd` → `TIPOS`): cada tipo conecta SIEMPRE en el mismo instante y cuesta lo mismo, sea cual sea la criatura. La animación va a la velocidad justa para golpear en ese instante y, tras el golpe, se recupera a su ritmo (`vel_tras`).

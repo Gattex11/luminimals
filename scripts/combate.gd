@@ -615,7 +615,7 @@ func _actualizar_ui() -> void:
 	glifo_escudo.aviso = aviso
 	glifo_escudo.en_ventana = ventana
 	glifo_escudo.pulsado = jugador.guardia
-	glifo_escudo.activo = jugador.energia > 5.0          # sin energia: el escudo se apaga (ni bloqueo ni esquiva)
+	glifo_escudo.activo = jugador.guardia or jugador.energia > jugador.COSTE_ESCUDO          # sin energia: el escudo se apaga (ni bloqueo ni esquiva)
 	var bm := borde.material as ShaderMaterial
 	if ventana:
 		bm.set_shader_parameter("col", Color(0.5, 0.92, 1.0))
@@ -934,7 +934,7 @@ func _escudo_toque() -> void:
 		elif jugador.energia < jugador.COSTE_ESQUIVA:
 			_falta_energia_t = 0.6
 			_texto_flotante(jugador, "Sin energía", Color("#ff9a7a"))
-	elif jugador.energia <= 5.0:
+	elif jugador.energia <= jugador.COSTE_ESCUDO:
 		_falta_energia_t = 0.6
 		_texto_flotante(jugador, "Sin energía para el escudo", Color("#ff9a7a"))
 
