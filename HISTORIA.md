@@ -55,6 +55,7 @@
 - **9 años**, hermana pequeña de Víctor. Pelo rubio largo en una trenza gruesa, ojos verdes, piel clara con pecas, media sonrisa de niña lista que se entera de todo.
 - Víctor **se ha tenido que hacer cargo de ella**, y muchas veces **se la lleva al trabajo**.
 - **Por qué:** sus padres llevan **"Electricidad Arnau"**, una tienda de reparaciones eléctricas en un pueblo, y con los apagones van desbordados. Nora **se empeñó** en irse a la ciudad con Víctor para el cole; él aceptó encantado aunque es un desastre organizándose. Nadie ha desaparecido: la familia está bien.
+- **Muchas veces se queda en el laboratorio con Irene**, porque Víctor no para quieto (siempre está fuera buscando sitios con energía).
 - Estaba con Víctor en la montaña cuando encontraron el dispositivo. **Guarda el secreto**, pero no quiere perderse nada.
 - Se la presenta como **estudiante de colegio**, pero tiene **su propia bata** con el logo de Luminimals para irse al laboratorio con **Irene**, que le encanta.
 - Look: sudadera mostaza, falda escocesa verde y azul marino, medias azul marino, deportivas blancas, mochila mostaza; encima, su bata blanca a su medida con las mangas remangadas, una linterna roja colgada del cuello (con tanto apagón, siempre va preparada) y una libreta con lápiz en el bolsillo.
