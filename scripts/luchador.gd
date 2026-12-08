@@ -30,6 +30,7 @@ func poner_forma(st: Dictionary) -> void:
 var gain_db := -7.0                    # volumen de sus sonidos (por debajo de la musica)
 
 var cuerpo: Node3D                     # lleva el modelo (se mueve al esquivar / caer)
+var baile: Node3D                      # encima del cuerpo: saltos, giros y estirones de los ataques (combate.gd)
 var model: Node3D
 var ap: AnimationPlayer
 var skel: Skeleton3D
@@ -61,8 +62,10 @@ var _golpes_cache: Dictionary = {}
 
 
 func cargar(path: String) -> bool:
+	baile = Node3D.new()
+	add_child(baile)
 	cuerpo = Node3D.new()
-	add_child(cuerpo)
+	baile.add_child(cuerpo)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	if doc.append_from_file(path, st) != OK:
@@ -410,6 +413,7 @@ func reiniciar() -> void:
 	cooldown.clear()
 	cuerpo.position = Vector3.ZERO
 	cuerpo.rotation = Vector3.ZERO
+	baile.transform = Transform3D.IDENTITY
 	cuerpo.scale = Vector3.ONE * escala
 	reproducir("idle")
 

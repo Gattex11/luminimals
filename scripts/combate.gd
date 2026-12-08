@@ -169,6 +169,8 @@ func _ready() -> void:
 	if datos_rival.has("escala_combate"):
 		rival.escala = float(datos_rival.escala_combate[-1])
 		rival.cuerpo.scale = Vector3.ONE * rival.escala
+	_id[jugador] = luchador
+	_id[rival] = String(DatosCombate.TORNEO.rivales[ronda].luchador) if ronda >= 0 else "lightdrog"
 	_estilo_proy[jugador] = String(datos.get("proyectil", "rayo"))
 	_estilo_proy[rival] = String(datos_rival.get("proyectil", "rayo"))
 	_colocar()
@@ -639,9 +641,9 @@ func _empezar() -> void:
 	rival.reiniciar()
 	for l in [jugador, rival]:
 		_quitar_proyectil(l, false)
-		if _embestida.has(l) and _embestida[l]:
-			_embestida[l].kill()
-		_embestida.erase(l)
+		_parar_embestida(l)
+		_pose.erase(l)
+		l.baile.transform = Transform3D.IDENTITY
 		l.position.z = _casa.get(l, l.position.z)
 	if _vida_rival > 0.0:
 		rival.vida = _vida_rival
@@ -675,8 +677,7 @@ func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> v
 
 
 func _on_empieza_ataque(quien, atk: Dictionary) -> void:
-	if atk.tipo != "distancia":
-		_embestir(quien, atk)
+	_embestir(quien, atk)                         # su coreografia (los de distancia tambien se mueven)
 	if quien == jugador:
 		_ia_reacciona(atk)
 
@@ -687,6 +688,8 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 	var objetivo = rival if quien == jugador else jugador
 	var r: Array = objetivo.recibir(atk.dano * quien.fuerza)
 	_efecto_golpe(quien, objetivo, atk, r[0])
+	if r[0] != "esquiva":
+		_retroceso(objetivo, {"bloqueo": 0.35, "rotura": 1.2}.get(r[0], 0.7 + atk.dano / 34.0 * 0.5))
 	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
 		# REGLA DE ORO (NOTAS_DISENO.md): el golpeado no se recupera antes de que el atacante
 		# termine su ataque y vuelva a su sitio.
@@ -1196,23 +1199,29 @@ func _tamano(l) -> float:
 	return clampf(float(_alto.get(l, 1.0)) * 0.9, 0.7, 2.4)
 
 
-## Ataque fisico: se prepara en su sitio y en el ultimo tramo se lanza hasta tocar al rival justo al conectar
+## ATAQUE: cada uno es una pequena COREOGRAFIA (saltos, giros, estirones) que acaba tocando al rival JUSTO
+## en el instante del golpe. Los de distancia no se acercan: saltan atras, apuntan y les empuja el disparo.
 func _embestir(quien, atk: Dictionary) -> void:
 	if not _casa.has(quien):
 		return
 	var otro = _otro(quien)
-	var hueco: float = absf(otro.position.z - _casa[quien]) - _frente[quien] - _frente[otro] - MARGEN_CONTACTO
-	if not otro.ataque.is_empty() and otro.ataque.tipo != "distancia":
-		hueco *= 0.5                             # los dos embisten a la vez: se encuentran en medio
-	if hueco <= 0.05:
-		return
+	var hueco := 0.0
+	if atk.tipo != "distancia":
+		hueco = absf(otro.position.z - _casa[quien]) - _frente[quien] - _frente[otro] - MARGEN_CONTACTO
+		if not otro.ataque.is_empty() and otro.ataque.tipo != "distancia":
+			hueco *= 0.5                         # los dos embisten a la vez: se encuentran en medio
+		hueco = maxf(hueco, 0.0)
+	var pasos := _pasos_ataque(quien, atk)
+	# los pasos duran justo lo que tarda el ataque en conectar (asi el contacto cae en el golpe)
+	var total := 0.0
+	for p in pasos:
+		total += float(p.d)
 	var t := DatosCombate.golpe_en(atk)
-	var espera := t * (0.1 if atk.tipo == "rapido" else 0.45)
-	_parar_embestida(quien)
-	var tw := create_tween()
-	tw.tween_interval(espera)
-	tw.tween_property(quien, "position:z", _casa[quien] + _sentido(quien) * hueco, t - espera) 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_embestida[quien] = {"tw": tw, "vuelta": false}
+	for p in pasos:
+		p.d = float(p.d) * t / maxf(total, 0.01)
+	_embestida[quien] = {"tw": _coreografia(quien, pasos, hueco), "vuelta": false}
+	if String(_id.get(quien, "")) == "skylance" and atk.tipo == "fuerte":
+		_remolino_fx(quien, pasos[0].d, pasos[1].d)
 
 
 func _parar_embestida(l) -> void:
@@ -1221,16 +1230,235 @@ func _parar_embestida(l) -> void:
 	_embestida.erase(l)
 
 
-## Vuelve a su sitio (tras conectar, o si le interrumpen el ataque)
+## Vuelve a su sitio (tras conectar, o si le interrumpen el ataque): un saltito atras y aterriza mullido
 func _volver(l, espera := 0.0) -> void:
-	if not _casa.has(l) or l.muerto or absf(l.position.z - _casa[l]) < 0.01:
+	if not _casa.has(l) or l.muerto or (absf(l.position.z - _casa[l]) < 0.01 and _en_reposo(l)):
 		return
-	_parar_embestida(l)
 	var dur := clampf(l.tiempo_hasta_libre() * 0.8, 0.3, 0.9)
+	var lejos: bool = absf(l.position.z - _casa[l]) > 0.4
+	var pasos: Array = [{"d": espera}] if espera > 0.0 else []
+	pasos.append_array([
+		{"d": dur * 0.72, "z": 0.0, "pos": Vector3.ZERO, "rot": Vector3.ZERO, "esc": Vector3(0.94, 1.08, 0.94),
+			"arco": 0.22 if lejos else 0.06, "curva": "inout", "cz": "out"},
+		{"d": dur * 0.1, "esc": Vector3(1.14, 0.84, 1.14), "curva": "out"},          # aterriza y se aplasta
+		{"d": dur * 0.18, "esc": Vector3.ONE, "curva": "out"},
+	])
+	_embestida[l] = {"tw": _coreografia(l, pasos, 0.0), "vuelta": true}
+
+
+## Encaja un golpe: el impacto le echa atras (cabeza arriba, se aplasta) y se recompone
+func _retroceso(l, fuerza: float) -> void:
+	if not _casa.has(l):
+		return
+	var pasos := [
+		{"d": 0.09, "pos": Vector3(0, 0.06 * fuerza, -0.32 * fuerza), "rot": Vector3(-0.32 * fuerza, 0, 0.14 * fuerza),
+			"esc": Vector3(1.1, 0.88, 1.1), "curva": "out"},
+		{"d": 0.55, "z": 0.0, "pos": Vector3.ZERO, "rot": Vector3.ZERO, "esc": Vector3.ONE, "curva": "inout"},
+	]
+	_embestida[l] = {"tw": _coreografia(l, pasos, 0.0), "vuelta": true}
+
+
+# -------------------------------------------------- coreografias de ataque ----
+## PASOS de cada ataque, por criatura y tipo. Cada paso lleva al luchador hasta esta pose en "d" segundos:
+##   z: fraccion del hueco hasta el rival (1 = le toca)   zm: metros extra hacia delante (negativo: atras)
+##   pos: desplazamiento del cuerpo (x lado, y altura, z delante)   rot: giro (x morro abajo, y vuelta, z alabeo)
+##   esc: estiron / aplaston   arco: salto (altura extra en mitad del paso)   temblor: vibracion
+##   curva / cz: suavizado del cuerpo / del avance ("lin", "in", "out", "inout")
+## pos, zm, arco y temblor van en "tamanos" de la criatura (los Max saltan mas alto que los Pup).
+## Las duraciones se reescalan para que el ultimo paso acabe JUSTO al conectar (datos_combate.gd TIPOS).
+const APLASTA := Vector3(1.18, 0.8, 1.18)
+const ESTIRA := Vector3(0.9, 1.16, 0.9)
+
+func _pasos_ataque(l, atk: Dictionary) -> Array:
+	var V := Vector3.ZERO
+	match String(_id.get(l, "lightdrog")) + "/" + String(atk.tipo):
+		# ---------------- LIGHTDROG: salta de un sitio a otro, todo nervio
+		"lightdrog/rapido":                         # Salto relampago: se encoge y vuela en arco encima del rival
+			return [
+				{"d": 0.14, "esc": APLASTA, "rot": Vector3(0.12, 0, 0), "curva": "out"},
+				{"d": 0.56, "z": 1.0, "esc": ESTIRA, "rot": Vector3(0.35, 0, 0), "arco": 0.75, "curva": "inout", "cz": "lin"},
+			]
+		"lightdrog/basico":                         # Pisoton: zigzag de saltos y cae encima pisando
+			return _zigzag(0.42, 0.55, Vector3(0.25, 0, 0))
+		"lightdrog/fuerte":                         # Sobrecarga: salta atras, se alza cargandose... y se estrella
+			return [
+				{"d": 0.3, "esc": APLASTA, "rot": Vector3(0.15, 0, 0), "curva": "out"},
+				{"d": 0.3, "zm": -0.3, "esc": ESTIRA, "arco": 0.3, "rot": V, "curva": "inout"},
+				{"d": 1.1, "zm": -0.3, "pos": Vector3(0, 0.5, 0), "rot": Vector3(-0.4, 0, 0), "esc": Vector3(1.06, 1.06, 1.06),
+					"temblor": 0.035, "curva": "out"},
+				{"d": 0.5, "z": 1.0, "zm": 0.0, "pos": V, "rot": Vector3(0.4, 0, 0), "esc": ESTIRA, "curva": "in", "cz": "in"},
+			]
+		"lightdrog/distancia":                      # Latido: brinco atras, apunta temblando y el disparo le empuja
+			return _disparo(0.0, Vector3(-0.15, 0, 0))
+		# ---------------- SKYLANCE: vuela, hace pasadas y remolinos
+		"skylance/rapido":                          # Picado: sube de golpe y cae en flecha
+			return [
+				{"d": 0.28, "zm": -0.2, "pos": Vector3(0, 0.5, 0), "rot": Vector3(-0.6, 0, 0), "esc": ESTIRA, "curva": "out"},
+				{"d": 0.42, "z": 1.0, "zm": 0.0, "pos": Vector3(0, 0.1, 0), "rot": Vector3(0.7, 0, 0), "esc": Vector3.ONE, "curva": "in", "cz": "in"},
+			]
+		"skylance/basico":                          # Coletazo: dos pasadas ladeandose y gira entero para azotar con la cola
+			return [
+				{"d": 0.4, "z": 0.35, "pos": Vector3(0.75, 0.28, 0), "rot": Vector3(0, 0.6, -0.5), "curva": "inout"},
+				{"d": 0.45, "z": 0.7, "pos": Vector3(-0.65, 0.32, 0), "rot": Vector3(0, -0.6, 0.5), "curva": "inout"},
+				{"d": 0.25, "z": 0.75, "pos": Vector3(0, 0.22, 0), "rot": Vector3(-0.3, 0, 0), "curva": "out"},
+				{"d": 0.4, "z": 1.0, "pos": Vector3(0, 0.15, 0), "rot": Vector3(0.25, TAU, 0), "curva": "in", "cz": "in"},
+			]
+		"skylance/fuerte":                          # Maremoto: sube, se pone a girar en remolino cada vez mas rapido y se lanza
+			return [
+				{"d": 0.4, "pos": Vector3(0, 0.3, 0), "esc": ESTIRA, "curva": "out"},
+				{"d": 1.3, "pos": Vector3(0, 0.45, 0), "rot": Vector3(0, TAU * 4.0, 0), "esc": Vector3.ONE, "temblor": 0.02, "curva": "in"},
+				{"d": 0.5, "z": 1.0, "pos": Vector3(0, 0.15, 0), "rot": Vector3(0.4, TAU * 5.0, 0), "curva": "in", "cz": "in"},
+			]
+		"skylance/distancia":                       # Chorro: se eleva, apunta hacia abajo y el chorro le echa atras
+			return _disparo(0.3, Vector3(0.2, 0, 0))
+		# ---------------- ISOPOD: acorazado, rueda y salta hecho una bola
+		"isopod/rapido":                            # Ventosa: se agacha y se lanza rasante
+			return [
+				{"d": 0.2, "zm": -0.15, "esc": Vector3(1.2, 0.75, 1.1), "curva": "out"},
+				{"d": 0.5, "z": 1.0, "zm": 0.0, "esc": Vector3(0.85, 1.0, 1.3), "rot": Vector3(0.15, 0, 0), "arco": 0.22,
+					"curva": "inout", "cz": "in"},
+			]
+		"isopod/basico":                            # Rodillo: se enrosca y rueda hacia el rival
+			return [
+				{"d": 0.25, "esc": Vector3(1.1, 0.85, 1.1), "rot": Vector3(-0.2, 0, 0), "curva": "out"},
+				{"d": 1.25, "z": 1.0, "esc": Vector3.ONE, "rot": Vector3(TAU * 2.0, 0, 0), "arco": 0.12, "curva": "in", "cz": "in"},
+			]
+		"isopod/fuerte":                            # Bola sismica: tiembla cogiendo impulso, salta (su animacion ya bota) dando la vuelta y cae a plomo
+			return [
+				{"d": 0.5, "esc": Vector3(1.22, 0.74, 1.22), "temblor": 0.03, "curva": "out"},
+				{"d": 0.9, "z": 0.5, "pos": Vector3(0, 0.2, 0), "rot": Vector3(PI, 0, 0), "esc": ESTIRA, "curva": "out", "cz": "lin"},
+				{"d": 0.8, "z": 1.0, "pos": V, "rot": Vector3(TAU, 0, 0), "esc": Vector3(1.2, 0.85, 1.2), "curva": "in", "cz": "lin"},
+			]
+		"isopod/distancia":                         # Chorro de marea: se alza sobre las patas de atras y escupe
+			return _disparo(0.12, Vector3(-0.45, 0, 0))
+	return _zigzag(0.42, 0.5, Vector3(0.2, 0, 0))   # cualquier otra: saltos en zigzag
+
+
+## Tres saltos: a un lado, al otro y encima del rival
+func _zigzag(lado: float, alto: float, rot_final: Vector3) -> Array:
+	return [
+		{"d": 0.15, "esc": APLASTA, "curva": "out"},
+		{"d": 0.35, "z": 0.35, "pos": Vector3(lado, 0, 0), "rot": Vector3(0, 0.5, 0), "esc": ESTIRA, "arco": alto * 0.8, "curva": "inout", "cz": "lin"},
+		{"d": 0.12, "esc": APLASTA, "curva": "out"},
+		{"d": 0.35, "z": 0.7, "pos": Vector3(-lado * 0.85, 0, 0), "rot": Vector3(0, -0.5, 0), "esc": ESTIRA, "arco": alto * 0.8, "curva": "inout", "cz": "lin"},
+		{"d": 0.1, "esc": APLASTA, "curva": "out"},
+		{"d": 0.43, "z": 1.0, "pos": Vector3.ZERO, "rot": rot_final, "esc": ESTIRA, "arco": alto, "curva": "inout", "cz": "lin"},
+	]
+
+
+## Ataque a distancia: brinco atras, apunta (temblando de la carga), el disparo le empuja y se queda en guardia.
+## El proyectil sale a VUELO s del golpe: el retroceso cae justo ahi.
+func _disparo(altura: float, apunta: Vector3) -> Array:
+	return [
+		{"d": 0.35, "zm": -0.22, "pos": Vector3(0, altura * 0.8, 0), "esc": ESTIRA, "arco": 0.28, "curva": "inout"},
+		{"d": 0.2, "esc": APLASTA, "curva": "out"},
+		{"d": 0.7, "pos": Vector3(0, altura, 0), "rot": apunta, "esc": Vector3.ONE, "temblor": 0.015, "curva": "inout"},
+		{"d": 0.15, "zm": -0.45, "pos": Vector3(0, altura * 1.1, 0), "rot": apunta + Vector3(-0.28, 0, 0),
+			"esc": Vector3(1.1, 0.9, 1.1), "curva": "out"},
+		{"d": 0.4, "pos": Vector3(0, altura * 0.7, 0), "rot": Vector3.ZERO, "esc": Vector3.ONE, "curva": "inout"},
+	]
+
+
+var _id: Dictionary = {}          # luchador -> "lightdrog" / "skylance" / "isopod" (que coreografias baila)
+var _pose: Dictionary = {}        # luchador -> {"pos", "rot", "esc"}: su pose de baile ahora mismo
+
+
+func _curva(k: float, c: String) -> float:
+	match c:
+		"in":
+			return k * k
+		"out":
+			return 1.0 - (1.0 - k) * (1.0 - k)
+		"inout":
+			return k * k * (3.0 - 2.0 * k)
+	return k
+
+
+func _en_reposo(l) -> bool:
+	var p: Dictionary = _pose.get(l, {})
+	return p.is_empty() or (p.pos.length() < 0.01 and p.rot.length() < 0.01 and (p.esc - Vector3.ONE).length() < 0.01)
+
+
+## Monta la coreografia: UN tween que mueve al luchador por la arena (z) y a su nodo "baile" a la vez
+func _coreografia(l, pasos: Array, hueco: float) -> Tween:
+	_parar_embestida(l)
+	var s := _tamano(l)
+	var c: float = float(_alto.get(l, 1.0)) * 0.45        # los giros, alrededor del centro del cuerpo
+	var pose: Dictionary = _pose.get(l, {"pos": Vector3.ZERO, "rot": Vector3.ZERO, "esc": Vector3.ONE})
+	var z_prev: float = l.position.z
+	var p_prev: Vector3 = pose.pos
+	var r_prev: Vector3 = Vector3(wrapf(pose.rot.x, -PI, PI), wrapf(pose.rot.y, -PI, PI), wrapf(pose.rot.z, -PI, PI))
+	var e_prev: Vector3 = pose.esc
+	var tw := create_tween()
+	for paso in pasos:
+		var d: float = maxf(float(paso.d), 0.01)
+		var z1 := z_prev
+		if paso.has("z") or paso.has("zm"):
+			z1 = _casa[l] + _sentido(l) * (hueco * float(paso.get("z", 0.0)) + float(paso.get("zm", 0.0)) * s)
+		var p1: Vector3 = paso.pos * s if paso.has("pos") else p_prev
+		var r1: Vector3 = paso.get("rot", r_prev)
+		var e1: Vector3 = paso.get("esc", e_prev)
+		var arco: float = float(paso.get("arco", 0.0)) * s
+		var tem: float = float(paso.get("temblor", 0.0)) * s
+		var cu := String(paso.get("curva", "inout"))
+		var cz := String(paso.get("cz", cu))
+		var za := z_prev
+		var pa := p_prev
+		var ra := r_prev
+		var ea := e_prev
+		tw.tween_method(func(k: float):
+			var kc := _curva(k, cu)
+			var temb := Vector3(_rng.randf_range(-tem, tem), _rng.randf_range(-tem, tem) * 0.5, _rng.randf_range(-tem, tem))
+			_poner_pose(l, lerpf(za, z1, _curva(k, cz)), pa.lerp(p1, kc) + Vector3.UP * arco * 4.0 * k * (1.0 - k) + temb,
+				ra.lerp(r1, kc), ea.lerp(e1, kc), c), 0.0, 1.0, d)
+		z_prev = z1
+		p_prev = p1
+		r_prev = r1
+		e_prev = e1
+	return tw
+
+
+## Coloca al luchador: z en la arena y su "baile" (gira alrededor del centro del cuerpo; se estira desde los pies)
+func _poner_pose(l, z: float, pos: Vector3, rot: Vector3, esc: Vector3, c: float) -> void:
+	if not is_instance_valid(l):
+		return
+	l.position.z = z
+	_pose[l] = {"pos": pos, "rot": rot, "esc": esc}
+	var giro := Basis.from_euler(rot)
+	var piv := Vector3(0, c, 0)
+	l.baile.transform = Transform3D(giro * Basis.from_scale(esc), pos + piv - giro * piv)
+
+
+## REMOLINO de agua alrededor del Skylance mientras gira (Maremoto)
+func _remolino_fx(l, espera: float, dura: float) -> void:
+	var raiz := Node3D.new()
+	l.baile.add_child(raiz)
+	var r: float = maxf(float(_frente.get(l, 1.0)) * 0.8, 0.6)
+	var h: float = float(_alto.get(l, 1.0))
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(0.35, 0.8, 1.0, 0.0)
+	for i in 4:
+		var aro := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r * (0.82 + 0.12 * i)
+		tm.outer_radius = tm.inner_radius + r * 0.07
+		aro.mesh = tm
+		aro.material_override = mat
+		aro.position.y = h * (0.1 + 0.28 * i)
+		aro.rotation = Vector3(0.18 * (i % 2 * 2 - 1), 0, 0.12 * (i - 1.5))
+		raiz.add_child(aro)
+	raiz.scale = Vector3(0.2, 0.2, 0.2)
 	var tw := create_tween()
 	tw.tween_interval(espera)
-	tw.tween_property(l, "position:z", _casa[l], dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_embestida[l] = {"tw": tw, "vuelta": true}
+	tw.tween_property(raiz, "scale", Vector3.ONE, dura * 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.55, dura * 0.4)
+	tw.tween_interval(dura * 0.5)
+	tw.tween_property(raiz, "scale", Vector3(1.8, 0.4, 1.8), 0.35)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.tween_callback(raiz.queue_free)
 
 
 ## Donde conecta un ataque en el cuerpo de 'objetivo' (su morro, a media altura)
@@ -1276,12 +1504,11 @@ func _tick_ataques(delta: float) -> void:
 			var esc := _tamano(l)
 			var nodo := Proyectil.crear(_estilo_proy.get(l, "rayo"), esc)
 			add_child(nodo)
-			var desde := Vector3(l.cuerpo.global_position.x, l.global_position.y + _alto[l] * 0.6,
-				l.position.z + _sentido(l) * _frente[l] * 0.9)
+			var desde: Vector3 = l.cuerpo.global_position + Vector3(0, _alto[l] * 0.6, _sentido(l) * _frente[l] * 0.9)
 			nodo.global_position = desde
 			_proy[l] = {"nodo": nodo, "desde": desde, "hasta": _punto_impacto(l, otro, 0.45), "esc": esc}
 		# si le cortaron la embestida (o ya ha acabado su ataque), a su sitio
-		if (l.ataque.is_empty() or l.ganador) and _casa.has(l) and absf(l.position.z - _casa[l]) > 0.01:
+		if (l.ataque.is_empty() or l.ganador) and _casa.has(l) and (absf(l.position.z - _casa[l]) > 0.01 or not _en_reposo(l)):
 			var e: Dictionary = _embestida.get(l, {})
 			if e.is_empty() or not e.vuelta or not e.tw.is_running():
 				_volver(l)
