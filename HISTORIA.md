@@ -23,7 +23,10 @@
 ## 🌑 FujinCorp y los Luminimals oscuros
 
 - **FujinCorp** son **los malos**. Logo: letras rojas brillantes con el mismo estilo de tipografía que el nuestro y un remolino de viento afilado alrededor (*Fūjin* es el dios del viento en la mitología japonesa: encaja con la capa de "los antiguos eran dioses").
-- **Persiguen a Víctor, Irene y Nora desde una furgoneta negra.**
+- **Persiguen a Víctor, Irene y Nora desde una furgoneta negra**: furgoneta grande de techo alto, negro mate, cristales tintados, defensa delantera, antenas y una cúpula de satélite en el techo, tiras de LED rojo, y el logo de FujinCorp en las puertas laterales.
+- Tienen **tecnología muy avanzada** y **saben cosas que nosotros no sabemos**.
+- **Misterio total, de momento:** no se les ve la cara (solo manos con guantes blancos, siluetas, cristales tintados) y no sabemos cuántos son ni nada más de ellos.
+- **Su primera escena:** desde la ventana de la furgoneta observan a **Nora saliendo del cole**, y alguien con **guantes blancos** apunta algo en un portátil. No sabemos qué apuntan ni por qué les interesa Nora 👀
 - Su **equipo de investigación** ha detectado **señales de energía que no son de este mundo** y vigila a Víctor, Irene y Nora.
 - Ellos **ya conocían esta tecnología, desde hace mucho más tiempo**.
 - Están haciendo **experimentos horribles** con Luminimals que acabarán creando **Luminimals oscuros**: criaturas corrompidas, enemigos duros del juego.
@@ -102,6 +105,7 @@ Narración: frases **cortas y sencillas** para que la voz generada las pronuncie
 - Si investigan en secreto, ¿cuándo y cómo pasa a ser "Luminimals" una empresa o proyecto con logo? (¿El logo nace como el nombre del proyecto de los tres?)
 - ¿De dónde salió el dispositivo de la montaña? ¿Tiene relación con el equipo rival?
 - FujinCorp: líder, y nombre de los Luminimals oscuros.
+- ¿Por qué FujinCorp vigila a Nora? ¿Qué apuntan en el portátil?
 - Revisar el borrador de la intro con el hallazgo en la montaña.
 - ¿Por qué vienen los Luminimals? ¿Huyen de algo, les atrae algo?
 - Final: ¿se cierra la grieta, se deja abierto para una segunda parte?
@@ -116,4 +120,5 @@ Fichas de personaje generadas (fuera del repo): `D:\INVIZIMALS_RESURRECTION\intr
 - `03_lightdrog_realista.png`: Lightdrog.
 - `04_visor.png` / `04_visor_logo.png`: el visor.
 - `06_fujincorp_logo.png`: logo de FujinCorp.
+- `07_furgoneta_fujincorp.png`: la furgoneta negra de FujinCorp.
 - *(Descartado: `02_victor_arnau_*`, la versión de magnate de 52 años.)*
