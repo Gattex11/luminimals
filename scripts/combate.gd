@@ -131,6 +131,10 @@ func _ready() -> void:
 		elif a.begins_with("--torneo="):                 # pruebas: --torneo=0 (ronda)
 			ronda = int(a.get_slice("=", 1))
 	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
+	if ronda >= 0 and Engine.has_meta("torneo_equipo"):    # torneo: cada ronda la pelea el Max que inscribiste para ella
+		var eq: Array = Engine.get_meta("torneo_equipo")
+		if ronda < eq.size():
+			luchador = String(eq[ronda])
 	if not DatosCombate.LUCHADORES.has(luchador):
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
@@ -1304,6 +1308,9 @@ func _torneo_resultado(gano: bool) -> void:
 		cab.add_theme_color_override("font_color", ACCENT)
 		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
 		subcartel.text = "Siguiente rival: %s" % sig.nombre[-1]
+		var eq: Array = Engine.get_meta("torneo_equipo", [])
+		if ronda + 1 < eq.size():
+			subcartel.text += "  ·  lucha tu %s" % DatosCombate.LUCHADORES[String(eq[ronda + 1])].nombre[-1]
 		_guardar_progreso()
 		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
 	else:
@@ -1361,6 +1368,8 @@ func _volver_base() -> void:
 	_guardar_progreso()
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")                    # salir (o acabar) deja el torneo
+	if Engine.has_meta("torneo_equipo"):
+		Engine.remove_meta("torneo_equipo")
 	var negro := ColorRect.new()
 	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	negro.color = Color(0, 0, 0, 0)

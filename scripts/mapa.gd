@@ -68,6 +68,16 @@ var _auto_ir := false
 var _nuevos: Array = []                  # destinos que se acaban de desbloquear
 var _bienvenida: CanvasLayer             # tarjeta de Irene explicando el mapa (la primera vez)
 var _forzar_bienvenida := false          # --bienvenida: mostrarla siempre (pruebas)
+var _revelando := -1                     # >= 0: presentando el destino nuevo _nuevos[_revelando]
+var _caja_nuevo: PanelContainer          # caja de texto que presenta cada destino nuevo
+var _cn_tag: Label
+var _cn_nombre: Label
+var _cn_texto: Label
+var _cn_boton: Button
+var _inscripcion: CanvasLayer            # ventana para inscribir tu equipo de 3 Max al torneo
+var _ins_opciones: Array = []            # OptionButton por ronda
+var _ins_error: Label
+var _ins_boton: Button
 
 # UI
 var panel: PanelContainer
@@ -100,8 +110,10 @@ func _ready() -> void:
 			progreso = d
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")              # un torneo a medias no sigue fuera del coliseo
+	if Engine.has_meta("torneo_equipo"):
+		Engine.remove_meta("torneo_equipo")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	add_child(load("res://scripts/musica_menu.gd").crear("laboratorio.mp3", -12.0))
+	add_child(load("res://scripts/musica_menu.gd").crear("mapa.mp3", -12.0))
 	_cielo()
 	_planeta()
 	_destinos()
@@ -137,10 +149,12 @@ func _ready() -> void:
 	dist = 22.0
 	_seleccionar(ini)
 	if not _nuevos.is_empty():
-		var nombres := []
+		# los destinos nuevos no aparecen de golpe: se presentan uno a uno con una caja de texto
 		for i in _nuevos:
-			nombres.append(LUGARES[i].nombre)
-		_avisar("¡NUEVO DESTINO!  " + ", ".join(nombres))
+			pins[i].nodo.visible = false
+			pins[i].nodo.scale = Vector3.ZERO
+		_revelando = 0
+		get_tree().create_timer(1.1).timeout.connect(_revelar_siguiente)
 	elif not bool(progreso.get("capturado", false)):
 		# partida nueva: la primera vez, Irene te explica el mapa antes de nada
 		if _forzar_bienvenida or not bool(progreso.get("bienvenida_mapa", false)):
@@ -687,6 +701,171 @@ func _cerrar_bienvenida() -> void:
 	_avisar("La Dra. Soler te espera en el patio del laboratorio")
 
 
+## Presenta el siguiente destino recien desbloqueado: la camara va hacia el, aparece y la caja lo explica.
+func _revelar_siguiente() -> void:
+	if _revelando < 0:
+		return
+	if _revelando >= _nuevos.size():
+		_revelando = -1
+		panel.visible = true
+		var tw := create_tween()
+		tw.tween_property(_caja_nuevo, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(func(): _caja_nuevo.visible = false)
+		return
+	if _caja_nuevo == null:
+		_crear_caja_nuevo()
+	var i: int = _nuevos[_revelando]
+	var l: Dictionary = LUGARES[i]
+	pins[i].nodo.visible = true                         # _process lo hace crecer desde cero
+	_seleccionar(i)
+	panel.visible = false                               # la caja ya cuenta lo mismo que la ficha
+	var col: Color = pins[i].col
+	var que: String = {"historia": "Nueva misión de la historia", "caza": "Nueva zona de caza"}.get(l.tipo, "Nuevo lugar de combate")
+	_cn_tag.text = "¡NUEVO DESTINO!  ·  %s  ·  %d/%d" % [que, _revelando + 1, _nuevos.size()]
+	_cn_tag.add_theme_color_override("font_color", col)
+	_cn_nombre.text = l.nombre
+	_cn_texto.text = l.texto
+	_cn_boton.text = "Siguiente  ➤" if _revelando < _nuevos.size() - 1 else "¡Entendido!"
+	_caja_nuevo.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.95), 16, Color(col, 0.7), 2))
+	_caja_nuevo.visible = true
+	_caja_nuevo.modulate.a = 0.0
+	create_tween().tween_property(_caja_nuevo, "modulate:a", 1.0, 0.35)
+	_revelando += 1
+
+
+func _crear_caja_nuevo() -> void:
+	var capa := CanvasLayer.new()
+	capa.layer = 4
+	add_child(capa)
+	_caja_nuevo = PanelContainer.new()
+	_caja_nuevo.anchor_top = 1; _caja_nuevo.anchor_bottom = 1
+	_caja_nuevo.offset_left = 36; _caja_nuevo.offset_right = 636
+	_caja_nuevo.offset_top = -64; _caja_nuevo.offset_bottom = -64
+	_caja_nuevo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	capa.add_child(_caja_nuevo)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_caja_nuevo.add_child(v)
+	_cn_tag = _lbl(v, 15, ORO)
+	_cn_nombre = _lbl(v, 32)
+	_cn_texto = _lbl(v, 17, Color(1, 1, 1, 0.85))
+	_cn_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cn_texto.custom_minimum_size.x = 560
+	_cn_boton = Button.new()
+	_cn_boton.custom_minimum_size = Vector2(0, 50)
+	_cn_boton.add_theme_font_size_override("font_size", 21)
+	_cn_boton.focus_mode = Control.FOCUS_NONE
+	_cn_boton.pressed.connect(_revelar_siguiente)
+	v.add_child(_cn_boton)
+
+
+## INSCRIPCION AL TORNEO: eliges que Luminimal Max tuyo pelea cada ronda (sin repetir).
+func _abrir_inscripcion() -> void:
+	var maxes: Array = DatosCombate.max_disponibles(progreso)
+	var rivales: Array = DatosCombate.TORNEO.rivales
+	if maxes.size() < rivales.size() or _inscripcion != null:
+		return
+	_inscripcion = CanvasLayer.new()
+	_inscripcion.layer = 6
+	add_child(_inscripcion)
+	var velo := ColorRect.new()
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.color = Color(0, 0, 0, 0.6)
+	velo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_inscripcion.add_child(velo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.add_child(centro)
+	var caja := PanelContainer.new()
+	caja.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.97), 18, Color(ORO, 0.7), 2))
+	caja.custom_minimum_size = Vector2(720, 0)
+	centro.add_child(caja)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	caja.add_child(v)
+	var tag := _lbl(v, 16, ORO)
+	tag.text = "INSCRIPCIÓN  ·  " + String(DatosCombate.TORNEO.nombre).to_upper()
+	var tit := _lbl(v, 34, Color(1, 1, 1))
+	tit.text = "Elige tu equipo de 3 Luminimals Max"
+	var expl := _lbl(v, 17, Color(1, 1, 1, 0.75))
+	expl.text = "Cada ronda la pelea un Luminimal distinto. Si pierdes una ronda quedas eliminado y el torneo vuelve a empezar desde la primera."
+	expl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	expl.custom_minimum_size.x = 680
+	_ins_opciones.clear()
+	for r in rivales.size():
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 16)
+		v.add_child(fila)
+		var info := _lbl(fila, 19)
+		info.text = "Ronda %d  ·  rival: %s" % [r + 1, DatosCombate.LUCHADORES[rivales[r].luchador].nombre[-1]]
+		info.custom_minimum_size.x = 380
+		var op := OptionButton.new()
+		op.custom_minimum_size = Vector2(280, 44)
+		op.add_theme_font_size_override("font_size", 19)
+		op.focus_mode = Control.FOCUS_NONE
+		for id in maxes:
+			op.add_item(DatosCombate.LUCHADORES[id].nombre[-1])
+		op.select(r % maxes.size())                     # al principio, cada uno en una ronda
+		op.item_selected.connect(func(_k): _validar_inscripcion())
+		fila.add_child(op)
+		_ins_opciones.append(op)
+	_ins_error = _lbl(v, 16, ROJO)
+	var botones := HBoxContainer.new()
+	botones.add_theme_constant_override("separation", 14)
+	v.add_child(botones)
+	var cancelar := Button.new()
+	cancelar.text = "Cancelar"
+	cancelar.custom_minimum_size = Vector2(200, 52)
+	cancelar.add_theme_font_size_override("font_size", 20)
+	cancelar.focus_mode = Control.FOCUS_NONE
+	cancelar.pressed.connect(_cerrar_inscripcion)
+	botones.add_child(cancelar)
+	_ins_boton = Button.new()
+	_ins_boton.text = "⚔  ¡Inscribirse!"
+	_ins_boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ins_boton.custom_minimum_size = Vector2(0, 52)
+	_ins_boton.add_theme_font_size_override("font_size", 22)
+	_ins_boton.focus_mode = Control.FOCUS_NONE
+	_ins_boton.add_theme_stylebox_override("normal", _estilo(Color(ORO, 0.22), 10, ORO, 2))
+	_ins_boton.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.42), 10, ORO, 2))
+	_ins_boton.add_theme_stylebox_override("disabled", _estilo(Color(1, 1, 1, 0.05), 10, Color(1, 1, 1, 0.15), 2))
+	_ins_boton.pressed.connect(_inscribirse.bind(maxes))
+	botones.add_child(_ins_boton)
+	_validar_inscripcion()
+
+
+## El mismo Luminimal no puede pelear dos rondas
+func _validar_inscripcion() -> void:
+	var usados := {}
+	var repetido := false
+	for op in _ins_opciones:
+		var k: int = op.selected
+		repetido = repetido or usados.has(k)
+		usados[k] = true
+	_ins_error.text = "Un mismo Luminimal no puede luchar en dos rondas" if repetido else ""
+	_ins_boton.disabled = repetido
+
+
+func _inscribirse(maxes: Array) -> void:
+	if _ins_boton.disabled:
+		return
+	var equipo := []
+	for op in _ins_opciones:
+		equipo.append(maxes[op.selected])
+	Engine.set_meta("torneo_equipo", equipo)
+	Engine.set_meta("torneo", 0)                         # el combate empieza por la primera ronda
+	Engine.set_meta("luchador", equipo[0])
+	Engine.set_meta("volver_a", "res://mapa.tscn")
+	_cerrar_inscripcion()
+	_ir_al_destino(pins[sel], "res://combate.tscn")
+
+
+func _cerrar_inscripcion() -> void:
+	if _inscripcion != null:
+		_inscripcion.queue_free()
+		_inscripcion = null
+
+
 func _avisar(t: String) -> void:
 	aviso.text = t
 	var tw := create_tween()
@@ -738,9 +917,16 @@ func _seleccionar(i: int) -> void:
 			p_boton.text = "⚔  Combatir" if l.tipo == "combate" else "➤  Viajar"
 	if l.id == "patio" and p.estado == "libre":
 		p_estado.text = "Empieza aquí tu aventura"
-	if l.get("torneo", false) and p.estado == "libre":
-		p_estado.text = "3 rondas seguidas  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
-		p_boton.text = "⚔  Entrar al torneo"
+	if l.get("torneo", false) and p.estado in ["libre", "hecho"]:
+		var n := DatosCombate.max_disponibles(progreso).size()
+		var falta := DatosCombate.TORNEO.rivales.size()
+		if n < falta:
+			p_estado.text = "Para inscribirte necesitas %d Luminimals en forma Max (tienes %d)" % [falta, n]
+			p_boton.text = "Inscripción cerrada"
+			p_boton.disabled = true
+		else:
+			p_estado.text = "3 rondas, un Max tuyo en cada una  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
+			p_boton.text = "⚔  Inscribirse al torneo"
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
 
@@ -752,13 +938,18 @@ func _viajar() -> void:
 	if p.estado in ["pronto", "bloqueado"]:
 		return
 	var l: Dictionary = p.lugar
-	if l.tipo == "combate" or l.get("torneo", false):
+	if l.get("torneo", false):
+		_abrir_inscripcion()                                     # el torneo se pelea con un equipo de 3 Max
+		return
+	if l.tipo == "combate":
 		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
 		if l.has("musica"):
 			Engine.set_meta("musica_combate", l.musica)          # la primera batalla, con el tema del menu
-	if l.get("torneo", false):
-		Engine.set_meta("torneo", 0)                             # el combate empieza por la primera ronda
-	var escena: String = l.escena
+	_ir_al_destino(p, l.escena)
+
+
+## Zoom hacia el destino y fundido a su escena
+func _ir_al_destino(p: Dictionary, escena: String) -> void:
 	# zoom hacia el destino y fundido
 	_dist_obj = 7.2
 	_pitch_obj = clampf(asin(p.dir.y), -1.3, 1.3)
@@ -851,6 +1042,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
 				_cerrar_bienvenida()
+		return
+	if _inscripcion != null:                            # inscripcion abierta: Escape la cierra
+		if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+			_cerrar_inscripcion()
+		return
+	if _revelando >= 0:                                 # presentando destinos nuevos: Enter o espacio pasan al siguiente
+		if event is InputEventKey and event.pressed and not event.echo:
+			if (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_revelar_siguiente()
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton

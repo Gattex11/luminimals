@@ -97,7 +97,17 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 static func tiene(luchador: String, progreso: Dictionary) -> bool:
 	return bool(progreso.get(LUCHADORES[luchador].clave_captura, luchador == "lightdrog"))
 
-## PRIMER TORNEO (Capitulo 3 del mapa: Coliseo Relampago). Tres rivales en su FORMA MAX, uno detras de otro:
+## Tus criaturas en FORMA MAX (las unicas que pueden inscribirse a un torneo), en el orden de LUCHADORES
+static func max_disponibles(progreso: Dictionary) -> Array:
+	var r := []
+	for id in LUCHADORES:
+		if tiene(id, progreso) and fase_de(id, progreso) == LUCHADORES[id].glb.size():
+			r.append(id)
+	return r
+
+## PRIMER TORNEO (Capitulo 3 del mapa: Coliseo Relampago). Para inscribirte necesitas un equipo de 3 Luminimals
+## en forma Max, uno para cada ronda (lo eliges en el mapa; Engine meta "torneo_equipo" = [id ronda 1, 2, 3]).
+## Tres rivales en su FORMA MAX, uno detras de otro:
 ## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
 ## Cada ronda tiene su musica (musica/): el tema principal (Jungle Battle, el del menu), Tactical Pulse y, en la final, la de combate.
