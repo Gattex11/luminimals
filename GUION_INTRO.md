@@ -27,7 +27,7 @@
 | 4 | 22–27 | **Laboratorio de Irene, de noche.** Irene examina el dispositivo con herramientas y una lupa con luz; Nora, con su bata, mira subida a un taburete, alucinando. La pantalla se enciende. | **Irene** (para sí, sonriendo): *"Ya está… funciona."* |
 | 5 | 27–32 | **POV.** Irene, delante de ti, te pone el visor (con el logo) en las manos. | **Irene:** *"Confío en ti. Ahora es tuyo."* |
 | 6 | 32–38 | **Calle al anochecer, a oscuras por un apagón.** Víctor a tu lado, señalando: de golpe aparecen cientos de chispas de luz flotando por todas partes. | **Víctor:** *"Míralo bien. No sabemos qué son… Los llamamos Luminimals."* |
-| 7 | 38–42 | **Lightdrog** aparece delante de ti: pequeño, eléctrico, asustado; chisporrotea y se acerca con curiosidad. | — *(sonidos de la criatura)* |
+| 7 | 38–42 | **Tu primera caza (POV).** Sujetas el visor; en la pantalla, la mira se fija en **Lightdrog**, que chisporrotea en la calle, asustado y curioso. Víctor, agachado a tu lado, señala la pantalla y te explica qué hacer. | **Víctor:** *"Apúntale con el visor… despacio… ¡ahora!"* |
 | 8 | 42–45 | **La furgo de FujinCorp** aparcada frente al cole, a la sombra, luces rojas encendidas. La música se corta; queda un zumbido grave. | — |
 | 9 | 45–48 | **Los guantes blancos** teclean en el portátil; en el mapa parpadea un punto rojo. | — |
 | 10 | 48–52 | **Nora sale del cole**, feliz, sin enterarse de nada. | — |
@@ -46,13 +46,13 @@
 |---|--------|--------|
 | 1 | Ciudad de noche | ✅ `09_p01_ciudad_apagon.png` |
 | 1b | Irene en el aula vacía (POV) | ✅ `09_p01b_aula_irene.png` |
-| 1c | Víctor en el laboratorio, plano medio a cámara | 🆕 falta (2 créditos) |
+| 1c | Víctor en el laboratorio, plano medio a cámara | ✅ `09_p01c_victor_lab_camara.png` |
 | 2 | Víctor y Nora en la montaña | ✅ `09_p02_montana_hallazgo.png` (Nora aún sin bata) |
 | 3 | El dispositivo chamuscado | ✅ `09_p03_dispositivo.png` (diseño oficial del dispositivo) |
 | 4 | Irene y Nora en el laboratorio | ✅ `09_p04_laboratorio_irene_nora.png` |
-| 5 | POV: Irene te da el visor (ella en cuadro) | 🆕 falta (2 créditos): el antiguo `04_visor_logo.png` no la enseña y ahora tiene que hablar en cámara |
-| 6 | Calle con chispas **y Víctor a tu lado** | 🆕 falta (2 créditos): editar `09_p06_calle_chispas.png` añadiendo a Víctor |
-| 7 | Lightdrog | ✅ `03_lightdrog_realista.png` |
+| 5 | POV: Irene te da el visor (ella en cuadro) | ✅ `09_p05_irene_te_da_visor.png` |
+| 6 | Calle con chispas **y Víctor a tu lado** | ✅ `09_p06_calle_chispas_victor.png` |
+| 7 | Tu primera caza: visor apuntando a Lightdrog y Víctor explicándote | ✅ `09_p07_cazando_lightdrog.png` |
 | 8 | Furgo frente al cole | ✅ `08a_escena_furgo_cole.png` |
 | 9 | Guantes y portátil | ✅ `08b_escena_guantes_portatil.png` |
 | 10 | Nora sale del cole | ✅ `08c_escena_nora_sale_cole.png` |
@@ -69,7 +69,7 @@ Precio por clip de 5 s (consultado el 2026-12-08):
 - Seedance 2.5 Flash: 25 créditos — demasiado caro para esto.
 
 Propuesta: **Mini** para los planos 1, 8, 9 y 12 (≈ 20 créditos) y **Fast** para 1b, 1c, 2, 3, 4, 5, 6, 7, 10 y 11 (≈ 125 créditos). Los planos con voz van en Fast, que sincroniza mejor los labios.
-**Total ≈ 145 créditos** de vídeo + 6 de las 3 imágenes nuevas ≈ **151**, con margen para repetir algún plano con voz (quedan ~229).
+**Total ≈ 145 créditos** de vídeo (las 4 imágenes nuevas ya están hechas, 8 créditos), con margen para repetir algún plano con voz (quedan ~229).
 
 **Orden de trabajo:** primero el plano **1b** (Irene) como prueba de voz. Si la voz convence, seguimos plano a plano; nunca se lanzan todos de golpe.
 
