@@ -39,7 +39,7 @@
 | # | Imagen | Estado |
 |---|--------|--------|
 | 1 | Ciudad de noche | ✅ `09_p01_ciudad_apagon.png` |
-| 1b | Irene en el aula vacía (POV) | ❌ por generar (ref: ficha de Irene) |
+| 1b | Irene en el aula vacía (POV) | ✅ `09_p01b_aula_irene.png` |
 | 2 | Víctor y Nora en la montaña | ✅ `09_p02_montana_hallazgo.png` (Nora aún sin bata) |
 | 3 | El dispositivo chamuscado | ✅ `09_p03_dispositivo.png` (diseño oficial del dispositivo) |
 | 4 | Irene y Nora en el laboratorio | ✅ `09_p04_laboratorio_irene_nora.png` |

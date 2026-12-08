@@ -48,6 +48,7 @@
 - Se lo cuenta a **Irene Solé**, científica y muy amiga suya, y de ahí nace todo.
 - Lleva el **logo de Luminimals con orgullo**. Es amistoso y cercano: es **el que te enseña a usar el visor** (el tutorial) y el que **te presenta a Irene**, sin sospechar nada.
 - Su obsesión es su luz y su sombra: es quien más horas pasa conectado y quien más se fascina con los antiguos (ver capa 4).
+- **Por qué va siempre en ropa de deporte:** sigue **recorriendo montañas y rincones buscando sitios con mucha presencia de energía**, por si hay más dispositivos, grietas o Luminimals. Corre, escala y siempre está listo para salir.
 - Look: chándal técnico azul marino con el logo bordado en el pecho, camiseta gris, joggers negros, zapatillas de trail grises con suela naranja, reloj deportivo negro.
 
 ### Nora Arnau
