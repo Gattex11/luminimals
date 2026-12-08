@@ -16,7 +16,7 @@
 ## 🏔️ El origen: el hallazgo en la montaña
 
 - Víctor sale de paseo por la montaña con Nora y ven una **luz enorme** entre las rocas: es un **dispositivo** que emite tanta luz que se ha quemado por dentro. Medio estropeado, pero funciona a ratos.
-- Víctor se obsesiona y se lo lleva a su amiga **Irene Solé**, científica. Los tres empiezan a investigar **en secreto**.
+- Víctor se obsesiona y se lo lleva a su amiga **Irene Soler**, científica. Los tres empiezan a investigar **en secreto**.
 - **Nora** no quiere perderse nada, así que va con ellos… a cambio de **guardar el secreto** (en el cole, a sus padres, a todo el mundo). Para una niña de 9 años, eso pesa 🤐
 - Lo que encuentran es una **versión rota**. Gracias a Irene consiguen **repararlo**: así nace el **visor** del juego, con el logo de Luminimals.
 - **El nombre "Luminimals" es suyo, un apodo**: se lo inventan ellos tres para poder hablar de las criaturas. Pero **no saben qué son**: ni de dónde vienen, ni qué quieren. Ponerles nombre no es entenderlas.
@@ -39,14 +39,14 @@
 
 ### Tú (el jugador)
 - Plano **POV**: nunca se le ve la cara, solo las manos sujetando el visor.
-- **Quién eres:** un **alumno fiel de las clases de Irene Solé**. Ella confía en ti: te cuenta el secreto y te pide ayuda para ir a su laboratorio.
+- **Quién eres:** un **alumno fiel de las clases de Irene Soler**. Ella confía en ti: te cuenta el secreto y te pide ayuda para ir a su laboratorio.
 - Allí te presenta a **Víctor y Nora**: ellos encontraron el dispositivo, y aunque no te conocen, **confían en la palabra de Irene** de que les serás de gran ayuda para entender qué son estas criaturas misteriosas.
 - Recibe un visor y aprende a combatir y vincularse con Luminimals salvajes para calmarlos.
 
 ### Víctor Arnau
 - **23 años**, pelo rizado castaño oscuro peinado hacia atrás y algo caído, pecas, sonrisa enorme. Deportista (corredor / escalador), lleno de energía.
 - **Se obsesiona y se fascina** con los Luminimals: es de los primeros en darse cuenta de que "ahí hay algo".
-- Se lo cuenta a **Irene Solé**, científica y muy amiga suya, y de ahí nace todo.
+- Se lo cuenta a **Irene Soler**, científica y muy amiga suya, y de ahí nace todo.
 - Lleva el **logo de Luminimals con orgullo**. Es amistoso y cercano: es **el que te enseña a usar el visor** (el tutorial) y el que **te presenta a Irene**, sin sospechar nada.
 - Su obsesión es su luz y su sombra: es quien más horas pasa conectado y quien más se fascina con los antiguos (ver capa 4).
 - **Por qué va siempre en ropa de deporte:** sigue **recorriendo montañas y rincones buscando sitios con mucha presencia de energía**, por si hay más dispositivos, grietas o Luminimals. Corre, escala y siempre está listo para salir.
@@ -62,7 +62,7 @@
 - Look: sudadera mostaza, falda escocesa verde y azul marino, medias azul marino, deportivas blancas, mochila mostaza; encima, su bata blanca a su medida con las mangas remangadas, una linterna roja colgada del cuello (con tanto apagón, siempre va preparada) y una libreta con lápiz en el bolsillo.
 - *Por decidir:* qué papel juega en la historia (¿ve o nota cosas que los mayores no?).
 
-### Dra. Irene Solé
+### Dra. Irene Soler
 - Científica, muy amiga de Víctor. Él pone la energía y la locura; ella, la ciencia y la cabeza.
 - **Da clases** (tú eres su alumno) y el **laboratorio es suyo**.
 - Fue ella quien **reparó** el dispositivo roto de la montaña y lo convirtió en el **visor**, con el logo y todo.

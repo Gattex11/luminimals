@@ -503,7 +503,7 @@ func _decir(t1: String, t2 := "") -> void:
 
 
 func _doctora(t: String) -> void:
-	doctora.text = "Dra. Solé (radio): " + t
+	doctora.text = "Dra. Soler (radio): " + t
 	doctora.modulate.a = 0.0
 	create_tween().tween_property(doctora, "modulate:a", 1.0, 0.5)
 

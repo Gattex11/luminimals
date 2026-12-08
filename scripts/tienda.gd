@@ -50,7 +50,7 @@ void fragment() {
 	titulo.position = Vector2(48, 28)
 	add_child(titulo)
 	var sub := Label.new()
-	sub.text = "Ataques especiales del laboratorio de la Dra. Solé · se pagan en chispas · uno por duelo"
+	sub.text = "Ataques especiales del laboratorio de la Dra. Soler · se pagan en chispas · uno por duelo"
 	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	sub.add_theme_font_size_override("font_size", 18)
 	sub.position = Vector2(50, 86)

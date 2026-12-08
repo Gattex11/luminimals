@@ -1142,7 +1142,7 @@ func _callar(espera := 2.5) -> void:
 
 
 func _doctora(t: String) -> void:
-	doctora.text = "Dra. Solé (radio): " + t
+	doctora.text = "Dra. Soler (radio): " + t
 	doctora.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(doctora, "modulate:a", 1.0, 0.5)

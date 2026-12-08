@@ -24,7 +24,7 @@ const PANEL_BG := Color(0.04, 0.06, 0.1, 0.9)
 const LUGARES := [
 	{"id": "patio", "nombre": "Patio del laboratorio", "tipo": "historia", "cap": "Capítulo 1 · El primer Lightdrog",
 	 "lat": 41.4, "lon": 2.2, "escena": "res://caza.tscn", "req": "", "hecho": "capturado",
-	 "texto": "Donde empezó todo. El visor de la Dra. Solé ha detectado una señal eléctrica entre las cajas del patio: un Lightdrog salvaje se esconde allí."},
+	 "texto": "Donde empezó todo. El visor de la Dra. Soler ha detectado una señal eléctrica entre las cajas del patio: un Lightdrog salvaje se esconde allí."},
 	{"id": "arena", "nombre": "Arena del Puerto", "tipo": "combate", "cap": "Combate",
 	 "lat": 40.7, "lon": -74.0, "escena": "res://bestiario.tscn", "req": "capturado", "hecho": "", "musica": "jungla.mp3",
 	 "texto": "Una nave abandonada del puerto donde los cazadores ponen a prueba a sus criaturas. Elige en el bestiario con quién combatir y gana chispas."},
@@ -138,7 +138,7 @@ func _ready() -> void:
 			nombres.append(LUGARES[i].nombre)
 		_avisar("¡NUEVO DESTINO!  " + ", ".join(nombres))
 	elif not bool(progreso.get("capturado", false)):
-		_avisar("La Dra. Solé te espera en el patio del laboratorio")
+		_avisar("La Dra. Soler te espera en el patio del laboratorio")
 	if _auto_ir:
 		get_tree().create_timer(2.5).timeout.connect(_viajar)
 

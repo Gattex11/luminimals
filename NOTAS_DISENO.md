@@ -77,7 +77,7 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 
 ## Inicio del juego y caza del primer Lightdrog
 - **Menú de inicio** (`menu.tscn`, lo abre el .bat): *Iniciar juego* / *Nueva partida* (pide confirmar si hay progreso), *Continuar*, *Laboratorio*, *Salir*.
-- **Nueva partida**: progreso a cero (`capturado: false`) → vídeo de la Dra. Solé → **caza** (`caza.tscn`) → Bestiario.
+- **Nueva partida**: progreso a cero (`capturado: false`) → vídeo de la Dra. Soler → **caza** (`caza.tscn`) → Bestiario.
 - **Caza en 3 fases**, en primera persona por el visor:
   1. **Rastreo**: el Lightdrog es invisible. Ratón para mirar; barras de señal + pitidos cada vez más rápidos. Con señal fuerte, mantener clic 1,4 s para escanearlo y que aparezca.
   2. **Debilitar**: salta de sitio y ataca. Clic sobre él solo cuando su anillo brilla en cian (3 descargas). Si ataca (bordes rojos), mantener ESPACIO; si no, el visor pierde 25 % de batería. Batería a 0 → se escapa y vuelta a rastrear.

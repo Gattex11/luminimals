@@ -97,6 +97,13 @@ En `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\clips\`. Todos con audio nati
 
 **Total: 157 créditos** (142 + la tercera toma del 11). Quedan ~16.
 
+## 🔁 Rehacer la intro original de Artlist (cuando se renueven los créditos, 18-dic)
+Los clips 1 y 3 de `intro_video/` tienen fallos de pronunciación. Mismo modelo (Seedance 2.0 Mini, 12 s, con audio) y misma imagen de Irene. Unos 1.440 créditos de Artlist por clip.
+- **Clip 1** (dice "visar" y "Ariran Soler"): *"Si estás viendo esto, el visor ya te ha elegido. Soy la doctora Irene Soler, y llevo once años persiguiendo algo que nadie más puede ver."*
+- **Clip 2** ✅ sin fallos.
+- **Clip 3** (dice "evoluna"): *"Para cazarla tendrás que encontrarla con el visor, vencerla en combate y recoger cada chispa que suelte. Y cuidado: cuanto más lucha, más evoluciona. Cuento contigo."*
+- Truco de pronunciación que funcionó en el plano 11: escribir la palabra normal y explicar cómo suena, sin separarla en sílabas.
+
 ## ⚠️ Pendiente
 
 - Montaje final: ffmpeg no está instalado. Opciones: instalarlo, o montar en el editor de Higgsfield.

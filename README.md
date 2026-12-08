@@ -42,7 +42,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 ## 🎮 Qué se puede hacer ya
 
-- **Menú de inicio** → *Iniciar juego*: una científica, la **Dra. Irene Solé**, te explica en vídeo cómo cazar criaturas eléctricas.
+- **Menú de inicio** → *Iniciar juego*: una científica, la **Dra. Irene Soler**, te explica en vídeo cómo cazar criaturas eléctricas.
 - **Mapa del mundo 3D**: la Tierra con sus continentes reales (datos de Natural Earth), con destinos de **historia** (dorados) y de **combate** (rojos) que se desbloquean al avanzar.
 - **La caza del primer Lightdrog** (en primera persona, a través del *visor*):
   1. **Rastreo**: es invisible; sigue la señal y los pitidos y mantén el clic para escanearlo.
