@@ -16,7 +16,7 @@ var energia_max := 100.0
 var energia := 100.0                   # se empieza el combate con la energia al maximo
 const REGEN_BASE := 3.5                 # energia por segundo: LENTA, la energia es un recurso que hay que vigilar
 const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no debe atrapar en un bucle de esquivar sin atacar), pero sin energia no se puede
-const GUARDIA_DRENA := 8.0              # energia por segundo mientras se mantiene el escudo
+const GUARDIA_DRENA := 3.0              # energia por segundo mientras se mantiene el escudo (poco: cubrirse no debe salir mas caro que atacar)
 var regen := REGEN_BASE
 var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
 
@@ -310,8 +310,9 @@ func recibir(dano: float) -> Array:
 		print("[duelo] %s: golpe esquivado" % nombre)
 		return ["esquiva", 0.0]
 	var tipo := "golpe"
-	# parar un golpe cuesta energia (mas cuanto mas fuerte es); si no llega, la GUARDIA SE ROMPE
-	var coste_bloqueo := 6.0 + dano * 0.6
+	# parar un golpe cuesta algo de energia (mas cuanto mas fuerte es, pero MUCHO menos de lo que le costo
+	# al rival lanzarlo: un fuerte de un Max, 61 de dano, cuesta ~12); si no llega, la GUARDIA SE ROMPE
+	var coste_bloqueo := 3.0 + dano * 0.15
 	if guardia and energia < coste_bloqueo:
 		guardia = false
 		energia = 0.0

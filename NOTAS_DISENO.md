@@ -95,7 +95,7 @@ Cómo se debe *sentir* el combate. Antes de cambiar el código del duelo
 
 ## La energía es un recurso precioso
 - Recarga **lenta: 3,5/s** (`REGEN_BASE`). Empiezas cada duelo con 100: el ataque fuerte (65) no se puede encadenar; tras usarlo tardas ~19 s en tenerlo otra vez.
-- **Escudo**: gasta 8/s mantenido y cada golpe parado cuesta 6 + 60 % del daño. Si no llega la energía, **GUARDIA ROTA**: el golpe entra entero y te aturde.
+- **Escudo**: gasta 3/s mantenido y cada golpe parado cuesta 3 + 15 % del daño (parar un fuerte de un Max, 61 de daño, cuesta ~12: cubrirse nunca sale más caro que el ataque del rival). Si no llega la energía, **GUARDIA ROTA**: el golpe entra entero y te aturde.
 - **Esquiva perfecta**: cuesta 6 (barata a propósito: esquivar bien no debe dejarte sin energía para contraatacar). Sin energía no hay esquiva.
 - Con ≤ 5 de energía el glifo del escudo se apaga y la barra de energía parpadea al intentarlo. Vale igual para el rival.
 - **Costes de los ataques** (energía / daño): Básico 14 / 10 (el más barato y eficiente) · Rápido 22 / 11 (sale casi sin preparación: se paga la velocidad) · Distancia 34 / 19 · Fuerte 65 / 30.
