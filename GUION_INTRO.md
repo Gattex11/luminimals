@@ -88,14 +88,14 @@ En `D:\INVIZIMALS_RESURRECTION\intro_v2_personajes\clips\`. Todos con audio nati
 | 5 | `p05_irene_visor.mp4` | Fast 5 s | 12,5 |
 | 6 | `p06_calle_victor.mp4` | Fast 6 s | 15 |
 | 7 | `p07_caza_lightdrog.mp4` (v2: lo captura en forma de luz) | Fast 7 s | 17,5 |
-| — | Repetidos: 6 (pronunciación de "Luminimals"), 7 (cambiaba de forma, "despacio" mal dicho) y 11 ("Erene"). Las v1 están en `clips/descartados/` | Fast | 47,5 |
+| — | Repetidos: 6 (pronunciación de "Luminimals"), 7 (cambiaba de forma, "despacio" mal dicho) y 11 (v1 "Erene", v2 "Irrrene"). Las tomas malas están en `clips/descartados/` | Fast | 62,5 |
 | 8 | `p08_furgo.mp4` | Mini 4 s | 4 |
 | 9 | `p09_guantes.mp4` | Mini 4 s | 4 |
 | 10 | `p10_nora_cole.mp4` | Fast 4 s | 10 |
-| 11 | `p11_bienvenido.mp4` | Fast 6 s | 15 |
+| 11 | `p11_bienvenido.mp4` (v3: "Irene" con la R suave, como en "pero") | Fast 6 s | 15 |
 | 12 | ❌ Logo: el generador lo rechazó por derechos de autor. Se hará en el montaje con la imagen fija del logo (zoom + destello). | — | 0 |
 
-**Total: 142 créditos.** Quedan ~78.
+**Total: 157 créditos** (142 + la tercera toma del 11). Quedan ~16.
 
 ## ⚠️ Pendiente
 
