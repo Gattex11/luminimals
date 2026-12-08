@@ -18,7 +18,8 @@
 - Víctor sale de paseo por la montaña con Nora y ven una **luz enorme** entre las rocas: es un **dispositivo** que emite tanta luz que se ha quemado por dentro. Medio estropeado, pero funciona a ratos.
 - Víctor se obsesiona y se lo lleva a su amiga **Irene Solé**, científica. Los tres empiezan a investigar **en secreto**.
 - **Nora** no quiere perderse nada, así que va con ellos… a cambio de **guardar el secreto** (en el cole, a sus padres, a todo el mundo). Para una niña de 9 años, eso pesa 🤐
-- De ese dispositivo sale el **visor** del juego.
+- Lo que encuentran es una **versión rota**. Gracias a Irene consiguen **repararlo**: así nace el **visor** del juego, con el logo de Luminimals.
+- Más tarde, Irene te mete a ti en el secreto: eres su alumno de confianza.
 
 ## 🌑 FujinCorp y los Luminimals oscuros
 
@@ -37,6 +38,8 @@
 
 ### Tú (el jugador)
 - Plano **POV**: nunca se le ve la cara, solo las manos sujetando el visor.
+- **Quién eres:** un **alumno fiel de las clases de Irene Solé**. Ella confía en ti: te cuenta el secreto y te pide ayuda para ir a su laboratorio.
+- Allí te presenta a **Víctor y Nora**: ellos encontraron el dispositivo, y aunque no te conocen, **confían en la palabra de Irene** de que les serás de gran ayuda para entender qué son estas criaturas misteriosas.
 - Recibe un visor y aprende a combatir y vincularse con Luminimals salvajes para calmarlos.
 
 ### Víctor Arnau
@@ -58,6 +61,8 @@
 
 ### Dra. Irene Solé
 - Científica, muy amiga de Víctor. Él pone la energía y la locura; ella, la ciencia y la cabeza.
+- **Da clases** (tú eres su alumno) y el **laboratorio es suyo**.
+- Fue ella quien **reparó** el dispositivo roto de la montaña y lo convirtió en el **visor**, con el logo y todo.
 - Lleva el **logo de Luminimals** bordado en la camisa.
 - Es la narradora de la intro actual y la primera que intuye que la energía de los Luminimals **no se comporta como la electricidad**.
 

@@ -1,31 +1,33 @@
 # Luminimals · Guion de la intro (v2)
 
 > Basado en [HISTORIA.md](HISTORIA.md). Duración objetivo: **~60 s**, 16:9.
-> Narra **Víctor**, hablándote a ti (el jugador). Frases **cortas y sencillas** para que la voz las pronuncie bien.
+> Dos voces que te hablan a ti (el jugador, alumno de Irene): **Irene** te mete en el secreto y **Víctor** te cuenta cómo empezó todo. Frases **cortas y sencillas** para que la voz las pronuncie bien.
 
 ## 🎙️ La voz
 
 - La narración se genera **aparte** (voz sintética), no dentro de los clips de vídeo: así podemos repetir solo la frase que salga mal y controlar la pronunciación.
 - Palabra delicada: **Luminimals** → pronunciación *Lu-mi-ní-mals*. Probar esa frase la primera.
 - Los clips se generan **sin diálogo**; solo ambiente (zumbido eléctrico, calle, viento).
+- **Dos voces:** Irene (adulta, serena, cálida) y Víctor (joven, enérgico, cercano).
 
 ## 🎬 Planos
 
-| # | Seg. | Plano | Narración (Víctor) |
-|---|------|-------|--------------------|
-| 1 | 0–4 | **Ciudad de noche.** Vista aérea; las luces se apagan barrio a barrio, de lejos hacia la cámara. Zumbido eléctrico que se corta. | *"Primero fueron los apagones."* |
-| 2 | 4–9 | **Montaña al atardecer.** Víctor y Nora de excursión entre rocas. Un destello blanco enorme sale de una grieta en la roca; Nora lo señala, Víctor se protege los ojos. | *"Luego, mi hermana y yo encontramos algo en la montaña."* |
-| 3 | 9–14 | **Primer plano del dispositivo** en las manos de Víctor: un aparato extraño, chamuscado, con grietas que brillan y parpadean. | *"Medio roto. Pero seguía brillando."* |
-| 4 | 14–19 | **Laboratorio de noche.** Irene examina el dispositivo con herramientas y una lupa con luz; Nora, con su bata, mira subida a un taburete, alucinando. | *"Se lo llevamos a Irene. Y así nació el visor."* |
-| 5 | 19–24 | **POV.** Tus manos reciben el visor (con el logo); lo levantas hacia la cara. | *"Ahora es tuyo."* |
-| 6 | 24–30 | **POV a través del visor.** Una calle al anochecer, a oscuras por un apagón: de golpe aparecen cientos de chispas de luz flotando por todas partes. | *"Míralo bien. Están por todas partes."* |
-| 7 | 30–35 | **Lightdrog** aparece delante de ti: pequeño, eléctrico, asustado; chisporrotea y se acerca con curiosidad. | *"Los llamamos Luminimals."* |
-| 8 | 35–38 | **La furgo de FujinCorp** aparcada frente al cole, a la sombra, luces rojas encendidas. La música se corta; queda un zumbido grave. | — |
-| 9 | 38–41 | **Los guantes blancos** teclean en el portátil; en el mapa parpadea un punto rojo. | — |
-| 10 | 41–45 | **Nora sale del cole**, feliz, sin enterarse de nada. | — |
-| 11 | 45–51 | **Laboratorio.** Víctor se gira hacia la cámara con su sonrisa enorme; Nora asoma detrás de él, Irene al fondo levanta la vista. | *"Bienvenido al equipo."* |
-| 12 | 51–56 | **Logo de LUMINIMALS** con un estallido de luz. | — |
-| 13 | 56–58 | **Remate:** pantalla negra… el punto rojo parpadea una vez. *Bip.* Negro. | — |
+| # | Seg. | Plano | Narración |
+|---|------|-------|-----------|
+| 1 | 0–4 | **Ciudad de noche.** Vista aérea; las luces se apagan barrio a barrio, de lejos hacia la cámara. Zumbido eléctrico que se corta. | — *(solo sonido)* |
+| 1b | 4–9 | **Aula vacía, al acabar la clase (POV).** Pizarra con fórmulas, sillas recogidas. Irene se acerca a ti con su bata y una mirada seria pero cálida. | **Irene:** *"Eres mi mejor alumno. Necesito tu ayuda… y que guardes un secreto."* |
+| 2 | 9–14 | **Montaña al atardecer.** Víctor y Nora de excursión entre rocas. Un destello blanco enorme sale de una grieta en la roca; Nora lo señala, Víctor se protege los ojos. | **Víctor:** *"Mi hermana y yo encontramos algo en la montaña."* |
+| 3 | 14–19 | **Primer plano del dispositivo** en las manos de Víctor: un aparato extraño, chamuscado, con grietas que brillan y parpadean. | **Víctor:** *"Estaba roto. Pero seguía brillando."* |
+| 4 | 19–24 | **Laboratorio de Irene, de noche.** Irene examina el dispositivo con herramientas y una lupa con luz; Nora, con su bata, mira subida a un taburete, alucinando. | **Víctor:** *"Irene lo reparó. Y así nació el visor."* |
+| 5 | 24–29 | **POV.** Irene te pone el visor (con el logo) en las manos; lo levantas hacia la cara. | **Irene:** *"Confío en ti. Ahora es tuyo."* |
+| 6 | 29–35 | **POV a través del visor.** Una calle al anochecer, a oscuras por un apagón: de golpe aparecen cientos de chispas de luz flotando por todas partes. | **Víctor:** *"Míralo bien. Están por todas partes."* |
+| 7 | 35–40 | **Lightdrog** aparece delante de ti: pequeño, eléctrico, asustado; chisporrotea y se acerca con curiosidad. | **Víctor:** *"Los llamamos Luminimals."* |
+| 8 | 40–43 | **La furgo de FujinCorp** aparcada frente al cole, a la sombra, luces rojas encendidas. La música se corta; queda un zumbido grave. | — |
+| 9 | 43–46 | **Los guantes blancos** teclean en el portátil; en el mapa parpadea un punto rojo. | — |
+| 10 | 46–50 | **Nora sale del cole**, feliz, sin enterarse de nada. | — |
+| 11 | 50–56 | **Laboratorio.** Víctor se gira hacia la cámara con su sonrisa enorme; Nora asoma detrás de él, Irene al fondo levanta la vista. | **Víctor:** *"Si Irene confía en ti, nosotros también. Bienvenido al equipo."* |
+| 12 | 56–61 | **Logo de LUMINIMALS** con un estallido de luz. | — |
+| 13 | 61–63 | **Remate:** pantalla negra… el punto rojo parpadea una vez. *Bip.* Negro. | — |
 
 ### Reglas del montaje
 - Los planos **8, 9 y 10 van siempre separados**: nunca en un mismo plano a Nora vigilada. El montaje (furgo → guantes → Nora) cuenta la historia solo.
@@ -37,6 +39,7 @@
 | # | Imagen | Estado |
 |---|--------|--------|
 | 1 | Ciudad de noche | ✅ `09_p01_ciudad_apagon.png` |
+| 1b | Irene en el aula vacía (POV) | ❌ por generar (ref: ficha de Irene) |
 | 2 | Víctor y Nora en la montaña | ✅ `09_p02_montana_hallazgo.png` (Nora aún sin bata) |
 | 3 | El dispositivo chamuscado | ✅ `09_p03_dispositivo.png` (diseño oficial del dispositivo) |
 | 4 | Irene y Nora en el laboratorio | ✅ `09_p04_laboratorio_irene_nora.png` |
@@ -58,8 +61,8 @@ Precio por clip de 5 s (consultado el 2026-12-08):
 - **Seedance 2.0 Fast** (720p): 12,5 créditos — para planos con personajes.
 - Seedance 2.5 Flash: 25 créditos — demasiado caro para esto.
 
-Propuesta: **Mini** para los planos 1, 8, 9 y 12 (≈ 20 créditos) y **Fast** para 2, 3, 4, 5, 6, 7, 10 y 11 (≈ 100 créditos).
-**Total ≈ 120 créditos** de vídeo + ≈ 12 de imágenes, con margen para repetir algún plano (quedaban ~244).
+Propuesta: **Mini** para los planos 1, 8, 9 y 12 (≈ 20 créditos) y **Fast** para 1b, 2, 3, 4, 5, 6, 7, 10 y 11 (≈ 112 créditos).
+**Total ≈ 132 créditos** de vídeo + 2 de la imagen del aula, con margen para repetir algún plano (quedaban ~230).
 
 ## ⚠️ Pendiente
 
