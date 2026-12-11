@@ -275,6 +275,11 @@ func clear() -> void:
 			ll[3].queue_free()
 	_llamas.clear()
 	_fuego = {}
+	_flujos.clear()
+	if _flujo_mi and is_instance_valid(_flujo_mi):
+		_flujo_mi.queue_free()
+	_flujo_mi = null
+	_flujo_mesh = null
 	if _aura_luz and is_instance_valid(_aura_luz):
 		_aura_luz.queue_free()
 	_aura_luz = null
@@ -360,6 +365,8 @@ func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
 	_setup_relampagos()
 	if not _fuego.is_empty():
 		_setup_fuego()
+	if data.has("_flujos"):
+		_setup_flujos()
 	if not _aura.is_empty() and not _anclas_tipo("aura").is_empty():
 		_aura_luz = OmniLight3D.new()
 		_aura_luz.light_color = Color(0.45, 0.85, 1.0)
@@ -383,7 +390,12 @@ func _setup_relampagos() -> void:
 		# Blender (x, y, z) -> glTF/Godot (x, z, -y), en el espacio del esqueleto
 		var p := Vector3(float(a[1]), float(a[3]), -float(a[2]))
 		var off: Vector3 = _skel.get_bone_global_rest(bi).affine_inverse() * p
-		_anclas.append([bi, off, String(a[4]) if a.size() > 4 else "", float(a[5]) if a.size() > 5 else 1.0])
+		# fuego: [.., tamano, [dx, dy, dz] hacia donde sale la llama (Blender, gira con el hueso), alto]
+		var dir := Vector3.ZERO
+		if a.size() > 6 and a[6] is Array:
+			dir = _skel.get_bone_global_rest(bi).basis.inverse() * Vector3(float(a[6][0]), float(a[6][2]), -float(a[6][1]))
+		_anclas.append([bi, off, String(a[4]) if a.size() > 4 else "", float(a[5]) if a.size() > 5 else 1.0,
+			dir, float(a[7]) if a.size() > 7 else 1.7])
 	if _anclas.is_empty():
 		return
 	_rayo_mesh = ImmediateMesh.new()
@@ -430,6 +442,7 @@ uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 instance uniform float semilla = 0.0;
 instance uniform float fuerza = 1.0;
 instance uniform vec3 viento = vec3(0.0);
+instance uniform float alto = 1.7;
 varying float h;
 
 void vertex() {
@@ -438,7 +451,7 @@ void vertex() {
 	h = VERTEX.y;                                       // 0 en la base, 1 en la punta
 	vec3 der = normalize(INV_VIEW_MATRIX[0].xyz);
 	vec3 arr = normalize(mix(INV_VIEW_MATRIX[1].xyz, vec3(0.0, 1.0, 0.0), 0.5));
-	vec3 p = org + der * VERTEX.x * s + arr * VERTEX.y * s * 1.7 + viento * h * h * s;
+	vec3 p = org + der * VERTEX.x * s + arr * VERTEX.y * s * alto + viento * h * h * s;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 }
 
@@ -466,7 +479,10 @@ void fragment() {
 var _brasa_mat: StandardMaterial3D
 
 
-func _setup_fuego() -> void:
+## Un quad con el shader de llama (base en el origen, 1 de alto antes de estirarse). Por instancia:
+## "semilla" (que no ardan todas igual), "fuerza" (0..2) y "viento" (hacia donde se tumba la punta).
+## Lo usan las llamas del Lightdrog Oscuro y la Runa Oscura.
+static func malla_llama() -> QuadMesh:
 	var sh := Shader.new()
 	sh.code = FUEGO_SHADER
 	var nz := FastNoiseLite.new()
@@ -486,6 +502,11 @@ func _setup_fuego() -> void:
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)              # la base de la llama, en el ancla
 	quad.material = mat
+	return quad
+
+
+func _setup_fuego() -> void:
+	var quad := malla_llama()
 	# brasas: chispitas que se escapan hacia arriba
 	var tex := GradientTexture2D.new()
 	tex.width = 32
@@ -558,18 +579,160 @@ func _tick_fuego(intensidad: float) -> void:
 		var v_obj := (-vel * 0.12).limit_length(0.9)
 		ll[4] = (ll[4] as Vector3).lerp(v_obj, clampf(delta * 8.0, 0.0, 1.0))
 		var tam: float = ll[2]
-		var base: float = 0.13 * esc * tam * (0.8 + 0.3 * intensidad)
+		var base: float = 0.11 * esc * tam * (0.8 + 0.3 * intensidad)
+		var anc: Array = _anclas[ll[0]]
+		var sale := Vector3.ZERO                       # direccion propia de la llama (los ojos: hacia delante)
+		if anc[4] != Vector3.ZERO:
+			sale = (_skel.global_transform.basis * _skel.get_bone_global_pose(anc[0]).basis * anc[4]) / esc
 		var llamas: Array = ll[1]
 		for j in llamas.size():
 			var mi: MeshInstance3D = llamas[j]
 			var s := base * (1.0 if j == 0 else 0.7) * (1.0 + 0.08 * sin(_t * (7.0 + j * 3.0) + float(ll[0])))
 			mi.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * s), pos)
 			mi.set_instance_shader_parameter("fuerza", intensidad)
-			mi.set_instance_shader_parameter("viento", ll[4])
+			mi.set_instance_shader_parameter("viento", ll[4] + sale)
+			mi.set_instance_shader_parameter("alto", anc[5])
 		var p: CPUParticles3D = ll[3]
 		p.global_position = pos
 		p.scale_amount_min = esc
 		p.scale_amount_max = esc * 1.6
+
+
+# -------------------------------------------------------------- energia que fluye ----
+## FLUJOS (opcional, "_flujos" en el json): corrientes de energia azul que nacen en un punto (los ojos del
+## Lightdrog Oscuro) y fluyen hacia atras pegadas al cuerpo. Cada una es una cinta que siempre mira a la
+## camara, por puntos anclados a huesos: [{"puntos": [[hueso, x, y, z], ...], "ancho": 0.06}].
+## El final de la corriente va con retraso (al moverse se queda atras, como una estela). El shader hace
+## avanzar la energia del principio al final: un filamento brillante que serpentea dentro de un velo
+## azul con pulsos que corren por ella, y bordes rotos que se deshacen.
+const FLUJO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
+
+void fragment() {
+	float u = UV.x;                                    // a lo largo (0 = donde nace)
+	float v = UV.y * 2.0 - 1.0;                        // a lo ancho
+	float semilla = COLOR.g * 10.0;
+	float fuerza = COLOR.r;
+	float t = TIME * 0.9;
+	float n1 = texture(ruido, vec2(u * 1.6 - t, 0.13 + semilla)).r;
+	float n2 = texture(ruido, vec2(u * 4.0 - t * 1.8, 0.61 + semilla)).r;
+	float n3 = texture(ruido, vec2(u * 9.0 - t * 2.6, UV.y * 0.8 + semilla)).r;
+	// nace fino en el ojo, se abre y se deshace al final
+	float env = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.55, 1.0, u));
+	float ancho = env * (0.35 + 0.75 * n1);
+	float centro = (n2 - 0.5) * 0.9 * smoothstep(0.0, 0.3, u);  // serpentea mas lejos del ojo
+	float d = abs(v - centro);
+	float velo = (1.0 - smoothstep(ancho * 0.2, ancho, d)) * (0.55 + 0.6 * n3);
+	velo *= smoothstep(0.18, 0.3, n3 + 0.4 * (1.0 - u));          // bordes rotos, sobre todo al final
+	float hilo = 1.0 - smoothstep(0.0, 0.05 + 0.1 * env, abs(v - centro * 0.8));
+	hilo *= smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.4, 0.9, u));
+	float pulsos = 0.55 + 0.45 * sin(u * 26.0 - TIME * 7.0 + n1 * 5.0);
+	vec3 azul = vec3(0.05, 0.3, 1.0);
+	vec3 cian = vec3(0.55, 0.9, 1.0);
+	vec3 c = azul * velo * pulsos * 2.0 + cian * hilo * (1.4 + pulsos);
+	c += vec3(0.8, 0.95, 1.0) * exp(-pow(u * 30.0, 2.0) - pow(v * 2.2, 2.0)) * 1.4;   // el punto de luz donde nace
+	ALBEDO = c * fuerza;
+	ALPHA = 1.0;
+}
+"""
+var _flujos: Array = []          # [{"pt": [[bone, offset]], "pos": [Vector3], "ancho": float, "semilla": float}]
+var _flujo_mi: MeshInstance3D
+var _flujo_mesh: ImmediateMesh
+
+
+func _setup_flujos() -> void:
+	var k := 0
+	for f in data.get("_flujos", []):
+		var pts: Array = []
+		for p in f.get("puntos", []):
+			var bi := _skel.find_bone(String(p[0]))
+			if bi < 0:
+				continue
+			var q := Vector3(float(p[1]), float(p[3]), -float(p[2]))        # Blender -> Godot
+			pts.append([bi, _skel.get_bone_global_rest(bi).affine_inverse() * q])
+		if pts.size() >= 2:
+			_flujos.append({"pt": pts, "pos": [], "ancho": float(f.get("ancho", 0.06)), "semilla": fmod(k * 0.37, 1.0)})
+			k += 1
+	if _flujos.is_empty():
+		return
+	_flujo_mesh = ImmediateMesh.new()
+	_flujo_mi = MeshInstance3D.new()
+	_flujo_mi.mesh = _flujo_mesh
+	_flujo_mi.top_level = true
+	_flujo_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flujo_mi.extra_cull_margin = 16384.0
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = FLUJO_SHADER
+	sm.set_shader_parameter("ruido", (malla_llama().material as ShaderMaterial).get_shader_parameter("ruido"))
+	_flujo_mi.material_override = sm
+	add_child(_flujo_mi)
+
+
+static func _catmull(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: float) -> Vector3:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * b) + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
+
+
+func _tick_flujos(intensidad: float) -> void:
+	if _flujo_mesh == null or _skel == null:
+		return
+	var delta := maxf(get_process_delta_time(), 0.001)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var esc := _skel.global_transform.basis.get_scale().x
+	_flujo_mesh.clear_surfaces()
+	_flujo_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in _flujos:
+		var pts: Array = f.pt
+		var pos: Array = f.pos
+		var n := pts.size()
+		# cada punto sigue a su hueso; cuanto mas lejos del nacimiento, con mas retraso (estela)
+		for i in n:
+			var obj: Vector3 = _skel.global_transform * (_skel.get_bone_global_pose(pts[i][0]) * pts[i][1])
+			if pos.size() < n:
+				pos.append(obj)
+			else:
+				var rig := lerpf(40.0, 7.0, float(i) / float(n - 1))
+				pos[i] = (pos[i] as Vector3).lerp(obj, clampf(delta * rig, 0.0, 1.0))
+		# curva suave por los puntos
+		var curva: Array = []
+		for i in n - 1:
+			var a: Vector3 = pos[maxi(i - 1, 0)]
+			var b: Vector3 = pos[i]
+			var c: Vector3 = pos[i + 1]
+			var d: Vector3 = pos[mini(i + 2, n - 1)]
+			for s in 8:
+				curva.append(_catmull(a, b, c, d, float(s) / 8.0))
+		curva.append(pos[n - 1])
+		var largo := 0.0
+		var acum: Array = [0.0]
+		for i in range(1, curva.size()):
+			largo += (curva[i] as Vector3).distance_to(curva[i - 1])
+			acum.append(largo)
+		var w: float = f.ancho * esc
+		var col := Color(intensidad, f.semilla, 0.0, 1.0)
+		var izq: Array = []
+		var der: Array = []
+		for i in curva.size():
+			var p: Vector3 = curva[i]
+			var tg: Vector3 = (curva[mini(i + 1, curva.size() - 1)] as Vector3) - (curva[maxi(i - 1, 0)] as Vector3)
+			var lado := tg.cross(cam.global_position - p).normalized() * w
+			izq.append(p - lado)
+			der.append(p + lado)
+		for i in curva.size() - 1:
+			var u0: float = acum[i] / largo
+			var u1: float = acum[i + 1] / largo
+			for q in [[izq[i], u0, 0.0], [der[i], u0, 1.0], [der[i + 1], u1, 1.0],
+					[izq[i], u0, 0.0], [der[i + 1], u1, 1.0], [izq[i + 1], u1, 0.0]]:
+				_flujo_mesh.surface_set_color(col)
+				_flujo_mesh.surface_set_uv(Vector2(q[1], q[2]))
+				_flujo_mesh.surface_add_vertex(q[0])
+	_flujo_mesh.surface_end()
 
 
 func _ancla_pos(i: int) -> Vector3:
@@ -976,6 +1139,9 @@ func tick(anim: String, pos: float, playing: bool) -> void:
 	if not _llamas.is_empty():                   # el fuego se aviva con el brillo de la animacion
 		var dd: Dictionary = data.get(anim, {})
 		_tick_fuego(clampf(_sample(dd.get("brillo", []), pos) if dd.has("brillo") else 0.5, 0.3, 2.0))
+	if _flujo_mesh:                              # la energia se aviva con el brillo de la animacion
+		var df: Dictionary = data.get(anim, {})
+		_tick_flujos(clampf(0.7 + 0.3 * (_sample(df.get("brillo", []), pos) if df.has("brillo") else 0.0), 0.7, 1.6))
 	if not data.has(anim):
 		if _last_anim != "":
 			_restore()

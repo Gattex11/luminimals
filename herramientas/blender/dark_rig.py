@@ -10,6 +10,7 @@ import bpy, bmesh, sys, os, math
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fase1_pulir as P
+import dark_cfg as CFG                 # la cabeza esta agrandada (dark_simetria_total): huesos y zonas, igual
 
 glb_out, render_dir = sys.argv[sys.argv.index('--') + 1:][:2]
 
@@ -20,8 +21,8 @@ BONES = [
     ("hips",  (0, 0.05, 0.52),   (0, -0.15, 0.55),  "root"),
     ("spine", (0, -0.15, 0.55),  (0, -0.50, 0.60),  "hips"),
     ("neck",  (0, -0.50, 0.60),  (0, -0.72, 0.64),  "spine"),
-    ("head",  (0, -0.73, 0.64),  (0, -1.00, 0.56),  "neck"),
-    ("jaw",   (0, -0.78, 0.52),  (0, -0.95, 0.39),  "head"),
+    ("head",  tuple(CFG.cab((0, -0.73, 0.64))),  tuple(CFG.cab((0, -1.00, 0.56))),  "neck"),
+    ("jaw",   tuple(CFG.cab((0, -0.78, 0.52))),  tuple(CFG.cab((0, -0.95, 0.39))),  "head"),
     ("tail1", (0, 0.05, 0.52),   (0, 0.35, 0.45),   "hips"),
     ("tail2", (0, 0.35, 0.45),   (0, 0.65, 0.30),   "tail1"),
     ("tail3", (0, 0.65, 0.30),   (0, 0.88, 0.28),   "tail2"),
@@ -124,10 +125,11 @@ limbs = ("thigh", "shin", "foot", "arm", "forearm", "hand")
 fixed = 0
 for isl in islands[1:]:                       # la mayor es el cuerpo: se queda con bone heat
     c = sum((me.vertices[i].co for i in isl), Vector()) / len(isl)
+    c0 = CFG.cab_inv(c)                        # las reglas, sobre el modelo sin agrandar la cabeza
     # zona de la boca: dientes de abajo -> mandibula, de arriba -> cabeza
-    if c.y < -0.78 and 0.33 < c.z < 0.62:
-        bone = "jaw" if c.z < 0.47 else "head"
-    elif c.y < -0.66 and c.z >= 0.62:
+    if c0.y < -0.78 and 0.33 < c0.z < 0.62:
+        bone = "jaw" if c0.z < 0.47 else "head"
+    elif c0.y < -0.66 and c0.z >= 0.62:
         bone = "head"                                # cuernos y pinchos de la cabeza
     elif c.z < 0.16:
         bone = min((b for b in BONES if b[0].startswith(("foot", "hand"))),
@@ -150,7 +152,7 @@ for k, v in {'balanceo': 0.25, 'ik_plano': True, 'agacha': 0.3, 'olfato': 0.55, 
              'ataques_extra': True, 'mandibula_cierre_max': 3.0, 'idle_action_tipo': 'colt', 'cola_suelo': True,
              'curva_giro': 0.45, 'erguir': 0.6, 'mandibula_abre': 0.8, 'ik_alcance': 0.936}.items():
     arm[k] = v
-ob['boca'] = [-0.78, 0.33, 0.62]           # zona de dientes (y_max, z_min, z_max) para anim_aplicar
+ob['boca'] = [CFG.cab((0, -0.78, 0.5)).y, CFG.cab((0, -0.9, 0.33)).z, CFG.cab((0, -0.9, 0.62)).z]           # zona de dientes (y_max, z_min, z_max) para anim_aplicar
 ob['dientes_encia'] = True
 ob['piezas_rigidas'] = True
 

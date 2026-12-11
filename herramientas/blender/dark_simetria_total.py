@@ -1,5 +1,6 @@
 """(LIGHTDROG OSCURO) Simetria DE VERDAD de cabeza y cuerpo, dejando la cola como esta.
 
+Antes se endereza el hocico (estaba torcido hacia un lado: con el espejo salian dos fosas nasales).
 La geometria ya era casi simetrica: lo que se notaba era la TEXTURA (cada lado pintado distinto: la nariz,
 la mandibula...). Asi que la mitad izquierda (x<0) de todo lo que no es cola se sustituye por un espejo de la
 derecha CON SUS UVs (misma textura a los dos lados). La cola (y > CORTE) se queda la original: en el lado
@@ -8,8 +9,10 @@ corte para que no se vea costura.
 
 Uso: blender --background dark_rig_antes_simetria.blend --python dark_simetria_total.py -- <salida.blend>
 """
-import bpy, bmesh, sys
+import bpy, bmesh, sys, os
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dark_cfg as CFG
 from mathutils.bvhtree import BVHTree
 
 out = sys.argv[sys.argv.index('--') + 1]
@@ -42,6 +45,63 @@ def quitar_caras(o, fuera):
     bm.to_mesh(o.data)
     bm.free()
 
+
+# --- enderezar el hocico: en el modelo se tuerce hacia +x (0 en los ojos, 3 cm en la punta). Si se
+# reflejara asi, la fosa nasal (un solo hueco en forma de corazon) se partiria en dos y la cara se veria
+# como dos mitades pegadas. Se lleva su linea central a x=0 antes del espejo.
+def desvio_hocico(co):
+    t = min(max((-0.76 - co.y) / 0.22, 0.0), 1.2)
+    if t <= 0.0 or co.z < 0.15:
+        return 0.0
+    lejos = min(max((abs(co.x) - 0.25) / 0.1, 0.0), 1.0)       # las garras de delante no se tocan
+    return 0.031 * t ** 0.8 * (1.0 - lejos)
+
+
+for v in ob.data.vertices:
+    v.co.x -= desvio_hocico(v.co)
+
+
+# --- centrar la lengua: en el modelo esta torcida a la derecha (~2.7 cm en la punta); tras enderezar el
+# hocico aun le quedan ~8 mm. Reflejada asi, la punta salia con una muesca: parecian dos lenguas. Solo la malla principal (los dientes
+# son piezas sueltas y se quedan donde estan).
+bmi = bmesh.new()
+bmi.from_mesh(ob.data)
+bmi.verts.ensure_lookup_table()
+principal, vistos = set(), set()
+for v0 in bmi.verts:
+    if v0.index in vistos:
+        continue
+    pila, isla = [v0], []
+    while pila:
+        x = pila.pop()
+        if x.index in vistos:
+            continue
+        vistos.add(x.index)
+        isla.append(x.index)
+        pila.extend(e.other_vert(x) for e in x.link_edges)
+    if len(isla) > len(principal):
+        principal = set(isla)
+bmi.free()
+
+
+ss = CFG.ss
+LENGUA_DX = float(os.environ.get("LENGUA_DX", "-0.008"))
+lengua = 0
+for v in ob.data.vertices:
+    c = v.co
+    if v.index not in principal or c.y > -0.78 or abs(c.x) > 0.09 or not (0.35 < c.z < 0.54):
+        continue
+    dz = LENGUA_DX
+    w = (1.0 - ss(0.05, 0.09, abs(c.x))) * ss(-0.78, -0.82, c.y) * (1.0 - ss(0.50, 0.54, c.z)) * ss(0.35, 0.38, c.z)
+    c.x += dz * w
+    lengua += 1
+print('[simetria] lengua: vertices movidos', lengua)
+
+# --- cabeza mas grande (dark_cfg): craneo, mandibula, dientes y cuernos, desde el cuello
+for v in ob.data.vertices:
+    if CFG.peso_cabeza(v.co) > 0.0:
+        v.co = CFG.cab(v.co)
+ob.data.update()
 
 # --- la mitad derecha (x>=0) original, para acercar la cola al espejo
 bm0 = bmesh.new()

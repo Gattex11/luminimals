@@ -94,14 +94,38 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 	return clampi(int(progreso.get(datos.clave_fase, por_defecto)), 1, datos.glb.size())
 
 
-## FORMA OSCURA: una criatura en forma Max puede volverse OSCURA desde el bestiario (y volver a la luz).
-## Cambia su modelo (con llamas azules: "_fuego" en su .rayos.json) y su nombre; ataques y stats, los del Max.
+## FORMA OSCURA: una criatura en forma Max puede volverse OSCURA en el bestiario usando una RUNA OSCURA
+## (premio de ganar el primer torneo por primera vez; se gasta). Es PARA SIEMPRE: no se vuelve a la luz.
+## Cambia su modelo (con energia azul que fluye: "_flujos" en su .rayos.json) y su nombre; ataques y stats, los del Max.
 ##   clave: lo que se guarda en el progreso (true = esta en forma oscura)
 const OSCUROS := {
 	"lightdrog": {"glb": "criaturas/propias/lightdrog_dark.glb", "nombre": "Lightdrog Oscuro", "clave": "lightdrog_oscuro",
 		"retrato": "retratos/lightdrog_oscuro.png", "tipo": "Eléctrico · Sombra",
-		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y arde en llamas azules que no queman... hasta que él quiere."},
+		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y una energía azul le brota de los ojos y le recorre el lomo."},
 }
+
+
+## Runas Oscuras guardadas (premio del primer torneo, la primera vez que lo ganas)
+const RUNA := "runa_oscura"
+const RUNA_DADA := "runa_oscura_dada"     # ya se entrego (solo hay una por partida)
+
+
+static func tiene_runa(progreso: Dictionary) -> bool:
+	return int(progreso.get(RUNA, 0)) > 0
+
+
+## Partidas que ganaron el torneo antes de que existiera la runa: se les da ahora (una vez). Si ya hay una
+## criatura oscura no hace falta. Devuelve true si ha cambiado el progreso (hay que guardarlo).
+static func revisar_runa(progreso: Dictionary) -> bool:
+	if bool(progreso.get(RUNA_DADA, false)) or not bool(progreso.get(TORNEO.id, false)):
+		return false
+	progreso[RUNA_DADA] = true
+	var ya_oscuro := false
+	for id in OSCUROS:
+		ya_oscuro = ya_oscuro or bool(progreso.get(OSCUROS[id].clave, false))
+	if not ya_oscuro:
+		progreso[RUNA] = int(progreso.get(RUNA, 0)) + 1
+	return true
 
 
 ## Puede volverse oscura: la tienes, esta en forma Max y tiene forma oscura

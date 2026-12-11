@@ -1549,6 +1549,7 @@ func _torneo_resultado(gano: bool) -> void:
 	else:
 		cab.text = "¡CAMPEÓN DEL TORNEO!"
 		cab.add_theme_color_override("font_color", Color("#ffc94a"))
+		var espera := 9.0
 		if bool(_progreso.get(t.id, false)):
 			subcartel.text = "Has vuelto a ganar el %s" % t.nombre
 		else:
@@ -1557,9 +1558,60 @@ func _torneo_resultado(gano: bool) -> void:
 			for i in 25:                                 # el premio vuela al contador en 25 chispas
 				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
 					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
-			subcartel.text = "%s superado  ·  premio: %d chispas" % [t.nombre, int(t.premio)]
+			subcartel.text = "%s superado  ·  premio: %d chispas y una Runa Oscura" % [t.nombre, int(t.premio)]
+			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a tu Lightdrog Max
+			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
+			_progreso[DatosCombate.RUNA_DADA] = true
+			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
+			espera = 12.0                               # tiempo para ver la runa
 		_guardar_progreso()
-		get_tree().create_timer(9.0).timeout.connect(_volver_base)
+		get_tree().create_timer(espera).timeout.connect(_volver_base)
+
+
+## Premio del primer torneo: la Runa Oscura aparece girando en el centro de la pantalla
+func _mostrar_runa() -> void:
+	if not is_inside_tree():
+		return
+	var panel := PanelContainer.new()
+	panel.name = "PremioRuna"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.04, 0.1, 0.92)
+	sb.border_color = Color("#8f7bff")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
+	sb.content_margin_left = 24; sb.content_margin_right = 24; sb.content_margin_top = 10; sb.content_margin_bottom = 18
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.anchor_left = 0.5; panel.anchor_right = 0.5; panel.anchor_top = 0.5; panel.anchor_bottom = 0.5
+	panel.offset_left = -220; panel.offset_right = 220; panel.offset_top = 20; panel.offset_bottom = 300   # bajo el cartel
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(panel)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 4)
+	panel.add_child(v)
+	var vista: Control = load("res://scripts/runa_oscura.gd").vista(Vector2(170, 170))
+	vista.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(vista)
+	var t := Label.new()
+	t.text = "¡RUNA OSCURA!"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 30)
+	t.add_theme_color_override("font_color", Color("#b9a8ff"))
+	v.add_child(t)
+	var d := Label.new()
+	d.text = "Úsala en el bestiario con tu Lightdrog Max: se llenará de energía azul y se volverá oscuro para siempre."
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = 390
+	d.add_theme_font_size_override("font_size", 16)
+	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	v.add_child(d)
+	panel.pivot_offset = Vector2(220, 140)
+	panel.scale = Vector2(0.2, 0.2)
+	panel.modulate.a = 0.0
+	var tw := create_tween().set_parallel()
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.3)
 
 
 func _siguiente_ronda() -> void:

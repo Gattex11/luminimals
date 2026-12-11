@@ -7,6 +7,7 @@ extends Node3D
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
+const RunaOscura := preload("res://scripts/runa_oscura.gd")
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const AZUL := Color("#4fb3ff")
@@ -72,13 +73,17 @@ var sel := 0
 var bicho = null
 var soporte: Node3D
 var _giro := 0.0                 # giro objetivo del pedestal (lo mueve el jugador arrastrando)
+var _giro_ini := 0.0             # pruebas: --giro=grados (ver la criatura de lado)
 var _arrastrando := false
 var _movido := 0.0               # pixeles arrastrados (si casi no se mueve, es un clic sobre la criatura)
 var nombre_lbl: Label
 var fase_lbl: Label
 var texto_lbl: Label
 var combatir: Button
-var oscuro_btn: Button          # en la ficha Max: volverse OSCURO (o volver a la luz)
+var oscuro_btn: Button          # en la ficha Max: usar la RUNA OSCURA (volverse oscuro para siempre)
+var runa_lbl: Label             # arriba, bajo las chispas: tienes una Runa Oscura
+var _dialogo: Control = null    # confirmacion de la runa abierta
+var _ceremonia := false         # la transformacion en marcha
 var _prog: Dictionary = {}     # la partida guardada
 var cam: Camera3D
 var _capturas: Array = []
@@ -99,6 +104,12 @@ func _ready() -> void:
 		if a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
+		if a.begins_with("--giro="):
+			_giro_ini = deg_to_rad(float(a.get_slice("=", 1)))
+		if a.begins_with("--runa="):                       # pruebas: abre la confirmacion de la runa y transforma
+			var tr_ := float(a.get_slice("=", 1))
+			get_tree().create_timer(tr_).timeout.connect(_pedir_runa)
+			get_tree().create_timer(tr_ + 1.5).timeout.connect(_usar_runa)
 		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance / 2 Isopod
 			linea = clampi(int(a.get_slice("=", 1)), 0, LINEAS.size() - 1)
 	var d = {}
@@ -109,6 +120,10 @@ func _ready() -> void:
 			especiales = DatosCombate.especiales_de(d)
 	if not d is Dictionary:
 		d = {}
+	if DatosCombate.revisar_runa(d):                       # ganaste el torneo antes de que hubiera runa
+		var fw := FileAccess.open(PROGRESO, FileAccess.WRITE)
+		if fw:
+			fw.store_string(JSON.stringify(d))
 	_prog = d
 	for l in LINEAS:
 		tiene[l.id] = DatosCombate.tiene(l.id, d)
@@ -239,7 +254,7 @@ func _poner_criatura(i: int) -> void:
 	var a_cam := cam.global_position - soporte.global_position
 	bicho.rotation.y = atan2(a_cam.x, a_cam.z)
 	bicho.rotation.y += LINEAS[linea].giro          # de 3/4 (el pez de frente solo enseña las alas)
-	_giro = 0.0
+	_giro = _giro_ini
 	soporte.rotation.y = 0.0
 	bicho.ap.animation_finished.connect(func(n):
 		if String(n) == "idle_action" and is_instance_valid(bicho):
@@ -292,6 +307,14 @@ func _ui() -> void:
 	ch.offset_left = -260; ch.offset_right = -36; ch.offset_top = 34
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(ch)
+	runa_lbl = Label.new()
+	runa_lbl.add_theme_font_size_override("font_size", 17)
+	runa_lbl.add_theme_color_override("font_color", Color("#b9a8ff"))
+	runa_lbl.anchor_left = 1; runa_lbl.anchor_right = 1
+	runa_lbl.offset_left = -260; runa_lbl.offset_right = -36; runa_lbl.offset_top = 66
+	runa_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ui.add_child(runa_lbl)
+	_poner_runa_lbl()
 	var pista := Label.new()
 	pista.text = "Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción"
 	pista.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
@@ -386,7 +409,9 @@ func _ui() -> void:
 	oscuro_btn.add_theme_stylebox_override("normal", _estilo(Color(0.1, 0.06, 0.2, 0.9), 10, violeta, 2))
 	oscuro_btn.add_theme_stylebox_override("hover", _estilo(Color(0.2, 0.12, 0.4, 0.95), 10, violeta, 2))
 	oscuro_btn.add_theme_color_override("font_color", Color("#cfc4ff"))
-	oscuro_btn.pressed.connect(_alternar_oscuro)
+	oscuro_btn.add_theme_stylebox_override("disabled", _estilo(Color(0.07, 0.06, 0.1, 0.8), 10, Color(1, 1, 1, 0.12), 1))
+	oscuro_btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
+	oscuro_btn.pressed.connect(_pedir_runa)
 	oscuro_btn.visible = false
 	iv.add_child(oscuro_btn)                     # su propia fila, encima de Combatir
 	iv.move_child(oscuro_btn, botones.get_index())
@@ -514,44 +539,144 @@ func _elegir(i: int) -> void:
 	combatir.visible = tiene[_id()] or _id() == "lightdrog"
 	combatir.text = "⚔  Combatir con %s" % (DatosCombate.nombre_de(_id(), _prog) if DatosCombate.es_oscuro(_id(), _prog)
 		else datos.forma[formas[_id()] - 1])
-	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1
-	oscuro_btn.text = "☀  Volver a la luz" if DatosCombate.es_oscuro(_id(), _prog) else "🌑  Volverse oscuro"
+	# en la ficha de tu Max (aun no oscuro): usar la runa, o la pista de donde se consigue
+	var runa := DatosCombate.tiene_runa(_prog)
+	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1 \
+		and not DatosCombate.es_oscuro(_id(), _prog)
+	oscuro_btn.disabled = not runa
+	oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el Coliseo Relámpago"
 	if not tiene[_id()]:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
 
 
-## Volverse OSCURO (o volver a la luz): destello, se guarda y el pedestal cambia de criatura
-func _alternar_oscuro() -> void:
-	if not DatosCombate.puede_oscuro(_id(), _prog):
+## Usar la RUNA OSCURA: primero se pide confirmacion (es para siempre)
+func _pedir_runa() -> void:
+	if _dialogo or not DatosCombate.puede_oscuro(_id(), _prog) or not DatosCombate.tiene_runa(_prog) \
+			or DatosCombate.es_oscuro(_id(), _prog):
 		return
-	var clave: String = DatosCombate.OSCUROS[_id()].clave
+	var ui_ := fundido.get_parent()
+	_dialogo = Control.new()
+	_dialogo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_.add_child(_dialogo)
+	var velo := ColorRect.new()
+	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	velo.color = Color(0.02, 0.01, 0.06, 0.75)
+	_dialogo.add_child(velo)
+	var panel := PanelContainer.new()
+	var sb := _estilo(Color(0.05, 0.04, 0.1, 0.96), 16, Color("#8f7bff"), 2)
+	sb.content_margin_left = 30; sb.content_margin_right = 30; sb.content_margin_top = 8; sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.anchor_left = 0.5; panel.anchor_right = 0.5; panel.anchor_top = 0.5; panel.anchor_bottom = 0.5
+	panel.offset_left = -250; panel.offset_right = 250; panel.offset_top = -230; panel.offset_bottom = 230
+	_dialogo.add_child(panel)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	var vista: Control = RunaOscura.vista(Vector2(200, 200))
+	vista.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(vista)
+	var t := _lbl("RUNA OSCURA", 28, Color("#b9a8ff"))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var o: Dictionary = DatosCombate.OSCUROS[_id()]
+	var d := _lbl("Tu %s se llenará de energía azul y se convertirá en %s.\nEs PARA SIEMPRE: no podrá volver a la luz. La runa se consume." % [
+		DatosCombate.LUCHADORES[_id()].forma[-1], o.nombre], 16, Color(1, 1, 1, 0.85))
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = 430
+	v.add_child(d)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	v.add_child(h)
+	var si := Button.new()
+	si.text = "🌑  Transformar"
+	si.custom_minimum_size = Vector2(190, 46)
+	si.add_theme_font_size_override("font_size", 18)
+	si.add_theme_stylebox_override("normal", _estilo(Color(0.2, 0.12, 0.4, 0.95), 10, Color("#8f7bff"), 2))
+	si.add_theme_stylebox_override("hover", _estilo(Color(0.3, 0.18, 0.55, 1.0), 10, Color("#b9a8ff"), 2))
+	si.pressed.connect(_usar_runa)
+	h.add_child(si)
+	var no := Button.new()
+	no.text = "Cancelar"
+	no.custom_minimum_size = Vector2(150, 46)
+	no.pressed.connect(_cerrar_dialogo)
+	h.add_child(no)
+	_dialogo.modulate.a = 0.0
+	create_tween().tween_property(_dialogo, "modulate:a", 1.0, 0.25)
+
+
+func _cerrar_dialogo() -> void:
+	if _dialogo:
+		_dialogo.queue_free()
+		_dialogo = null
+
+
+## La transformacion: se gasta la runa y se guarda; la runa baja girando sobre la criatura, se enciende
+## y entra en su pecho; destello azul y aparece el Oscuro rugiendo
+func _usar_runa() -> void:
+	_cerrar_dialogo()
+	if not DatosCombate.puede_oscuro(_id(), _prog) or not DatosCombate.tiene_runa(_prog):
+		return
 	var d = {}
 	if FileAccess.file_exists(PROGRESO):                       # se relee: no pisar nada guardado por otra escena
 		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 	if not d is Dictionary:
 		d = _prog.duplicate()
-	d[clave] = not bool(d.get(clave, false))
+	d[DatosCombate.OSCUROS[_id()].clave] = true
+	d[DatosCombate.RUNA] = maxi(int(d.get(DatosCombate.RUNA, 0)) - 1, 0)
 	var fw := FileAccess.open(PROGRESO, FileAccess.WRITE)
 	if fw:
 		fw.store_string(JSON.stringify(d))
+	fw = null
 	_prog = d
-	var oscuro: bool = d[clave]
+	oscuro_btn.visible = false
+	_poner_runa_lbl()
+	_ceremonia = true
+	var caja := _caja_criatura() if bicho else AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 1.5, 1))
+	var runa = RunaOscura.new()
+	add_child(runa)
+	# delante de la cabeza (hacia la camara) y de un tamano a juego con la criatura
+	var h := caja.size.y
+	var centro := caja.get_center()
+	var a_cam := cam.global_position - centro
+	a_cam.y = 0.0
+	a_cam = a_cam.normalized() * caja.size.z * 0.35
+	var flota := centro + a_cam + Vector3(0, h * 0.55, 0)
+	var tam := h * 0.42
+	runa.position = flota + Vector3(0, h * 0.35, 0)
+	runa.scale = Vector3.ONE * tam * 0.1
+	var tw := create_tween()
+	tw.tween_property(runa, "position", flota, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(runa, "scale", Vector3.ONE * tam, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(runa, "brillo", 3.0, 1.0)                 # se enciende
+	tw.tween_property(runa, "position", centro + a_cam * 0.5, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(runa, "scale", Vector3.ONE * tam * 0.3, 0.35)
 	var flash := ColorRect.new()
 	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flash.color = Color(0.35, 0.3, 1.0, 0.0) if oscuro else Color(1.0, 0.97, 0.85, 0.0)
+	flash.color = Color(0.3, 0.45, 1.0, 0.0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fundido.get_parent().add_child(flash)
-	var tw := create_tween()
-	tw.tween_property(flash, "color:a", 0.85, 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_property(flash, "color:a", 0.95, 0.15)
 	tw.tween_callback(func():
+		runa.queue_free()
 		_cartas()
 		_elegir(sel)
 		if bicho and bicho.ap and bicho.ap.has_animation("idle_action"):
 			bicho.reproducir("idle_action"))     # sale rugiendo
-	tw.tween_property(flash, "color:a", 0.0, 0.9)
-	tw.tween_callback(flash.queue_free)
+	tw.tween_property(flash, "color:a", 0.0, 1.2)
+	tw.tween_callback(func():
+		flash.queue_free()
+		_ceremonia = false)
+
+
+func _poner_runa_lbl() -> void:
+	var n := int(_prog.get(DatosCombate.RUNA, 0))
+	runa_lbl.visible = n > 0
+	runa_lbl.text = "🌑 Runa Oscura" + (" ×%d" % n if n > 1 else "")
 
 
 func _ir_combate() -> void:
@@ -613,6 +738,8 @@ func _tocar_criatura() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _dialogo or _ceremonia:
+		return
 	# ARRASTRAR (izquierdo o derecho) = girar el pedestal; un clic sin arrastrar sobre la criatura = idle action
 	var mm := event as InputEventMouseMotion
 	if mm and _arrastrando:
@@ -637,6 +764,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _dialogo or _ceremonia:
+		var esc := event as InputEventKey
+		if esc and esc.pressed and esc.keycode == KEY_ESCAPE:
+			_cerrar_dialogo()
+		return
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo:
 		if k.keycode == KEY_UP:
