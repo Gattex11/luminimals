@@ -38,6 +38,10 @@ var _rng := RandomNumberGenerator.new()
 # cuernos (anclas de tipo "aura") + luz cian que parpadea. Siempre activa, en cualquier animacion.
 var _aura: Dictionary = {}
 var _aura_luz: OmniLight3D
+# FUEGO (opcional, "_fuego" en el json + anclas de tipo "fuego"): llamas azules permanentes que salen
+# de esos puntos del cuerpo (el Lightdrog oscuro). Se avivan con el "brillo" de cada animacion.
+var _fuego: Dictionary = {}
+var _llamas: Array = []          # [indice de ancla, [lenguas MeshInstance3D], tamano, brasas, viento, pos anterior]
 var objetivo: Node3D = null      # en combate: el rival (los rayos del cielo le caen encima)
 
 # --- ojos
@@ -263,6 +267,14 @@ func clear() -> void:
 	_luz = null
 	_ojo_cfg = {}
 	_aura = {}
+	for ll in _llamas:
+		for mi in ll[1]:
+			if is_instance_valid(mi):
+				mi.queue_free()
+		if is_instance_valid(ll[3]):
+			ll[3].queue_free()
+	_llamas.clear()
+	_fuego = {}
 	if _aura_luz and is_instance_valid(_aura_luz):
 		_aura_luz.queue_free()
 	_aura_luz = null
@@ -278,6 +290,7 @@ func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
 	data = d
 	_ojo_cfg = data.get("_ojos", {})
 	_aura = data.get("_aura", {})
+	_fuego = data.get("_fuego", {})
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for s in m.mesh.get_surface_count():
@@ -345,6 +358,8 @@ func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
 	var bi := skeleton.find_bone("spine")
 	att.bone_name = skeleton.get_bone_name(bi if bi >= 0 else 0)
 	_setup_relampagos()
+	if not _fuego.is_empty():
+		_setup_fuego()
 	if not _aura.is_empty() and not _anclas_tipo("aura").is_empty():
 		_aura_luz = OmniLight3D.new()
 		_aura_luz.light_color = Color(0.45, 0.85, 1.0)
@@ -368,7 +383,7 @@ func _setup_relampagos() -> void:
 		# Blender (x, y, z) -> glTF/Godot (x, z, -y), en el espacio del esqueleto
 		var p := Vector3(float(a[1]), float(a[3]), -float(a[2]))
 		var off: Vector3 = _skel.get_bone_global_rest(bi).affine_inverse() * p
-		_anclas.append([bi, off, String(a[4]) if a.size() > 4 else ""])
+		_anclas.append([bi, off, String(a[4]) if a.size() > 4 else "", float(a[5]) if a.size() > 5 else 1.0])
 	if _anclas.is_empty():
 		return
 	_rayo_mesh = ImmediateMesh.new()
@@ -402,6 +417,159 @@ func _setup_relampagos() -> void:
 	_luz.shadow_enabled = false
 	add_child(_luz)
 	_rng.randomize()
+
+
+# ----------------------------------------------------------------------- fuego ----
+## LLAMA: una "lengua" de fuego dibujada por shader en un quad que siempre mira a la camara. Forma de lagrima
+## que ruido animado deforma y rompe por arriba en lenguas; nucleo blanco-cian, cuerpo azul y bordes azul
+## intenso. Con la base en el ancla; al moverse la criatura la punta se queda atras (viento).
+const FUEGO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
+instance uniform float semilla = 0.0;
+instance uniform float fuerza = 1.0;
+instance uniform vec3 viento = vec3(0.0);
+varying float h;
+
+void vertex() {
+	vec3 org = MODEL_MATRIX[3].xyz;
+	float s = length(MODEL_MATRIX[0].xyz);
+	h = VERTEX.y;                                       // 0 en la base, 1 en la punta
+	vec3 der = normalize(INV_VIEW_MATRIX[0].xyz);
+	vec3 arr = normalize(mix(INV_VIEW_MATRIX[1].xyz, vec3(0.0, 1.0, 0.0), 0.5));
+	vec3 p = org + der * VERTEX.x * s + arr * VERTEX.y * s * 1.7 + viento * h * h * s;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
+}
+
+void fragment() {
+	float y = 1.0 - UV.y;
+	float x = UV.x - 0.5;
+	float t = TIME * (1.1 + 0.3 * fuerza);
+	vec2 q = vec2(UV.x * 0.8 + semilla, y * 0.7 - t);
+	float n1 = texture(ruido, q).r;
+	float n2 = texture(ruido, q * 2.4 + vec2(semilla * 1.7, -t * 0.9)).r;
+	float n = n1 * 0.6 + n2 * 0.4;
+	x += (n1 - 0.5) * 0.5 * y;                          // la punta se mece mas que la base
+	// perfil de lagrima: base redonda, panza ancha y punta fina
+	float w = 0.42 * sqrt(clamp(y / 0.22, 0.0, 1.0)) * pow(max(1.0 - y, 0.0), 0.6) * (0.75 + 0.5 * n);
+	float cuerpo = 1.0 - smoothstep(w * 0.3, w + 0.001, abs(x));
+	float lengua = cuerpo * (1.25 - y * (1.75 - n * 1.1));   // arriba se rompe en lenguas sueltas
+	float a = smoothstep(0.02, 0.4, lengua);
+	float nucleo = smoothstep(0.75, 1.15, lengua) * (1.0 - smoothstep(0.25, 0.6, y));
+	vec3 c = mix(vec3(0.02, 0.08, 0.75), vec3(0.15, 0.55, 1.0), smoothstep(0.08, 0.5, lengua));
+	c = mix(c, vec3(0.8, 0.95, 1.0), nucleo);
+	ALBEDO = c * (0.9 + 0.4 * fuerza);
+	ALPHA = a * clamp(0.55 + 0.45 * fuerza, 0.0, 1.0);
+}
+"""
+var _brasa_mat: StandardMaterial3D
+
+
+func _setup_fuego() -> void:
+	var sh := Shader.new()
+	sh.code = FUEGO_SHADER
+	var nz := FastNoiseLite.new()
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.frequency = 0.035
+	nz.fractal_octaves = 3
+	var nt := NoiseTexture2D.new()
+	nt.width = 128
+	nt.height = 128
+	nt.seamless = true
+	nt.generate_mipmaps = true
+	nt.noise = nz
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("ruido", nt)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	quad.center_offset = Vector3(0, 0.5, 0)              # la base de la llama, en el ancla
+	quad.material = mat
+	# brasas: chispitas que se escapan hacia arriba
+	var tex := GradientTexture2D.new()
+	tex.width = 32
+	tex.height = 32
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)])
+	tex.gradient = g
+	_brasa_mat = StandardMaterial3D.new()
+	_brasa_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_brasa_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_brasa_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_brasa_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_brasa_mat.vertex_color_use_as_albedo = true
+	_brasa_mat.albedo_texture = tex
+	_brasa_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var rampa := Gradient.new()
+	rampa.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+	rampa.colors = PackedColorArray([Color(0.7, 0.92, 1.0, 0.0), Color(0.5, 0.85, 1.0, 1.0), Color(0.1, 0.3, 1.0, 0.0)])
+	var bq := QuadMesh.new()
+	bq.size = Vector2(0.022, 0.022)
+	bq.material = _brasa_mat
+	var k := 0
+	for i in _anclas_tipo("fuego"):
+		var tam: float = _anclas[i][3]
+		var llamas: Array = []
+		for j in 2:                                        # dos lenguas por ancla: mas volumen
+			var mi := MeshInstance3D.new()
+			mi.mesh = quad
+			mi.top_level = true
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 1.0                     # el shader la estira y la tumba
+			mi.set_instance_shader_parameter("semilla", fmod(float(k) * 0.371 + float(j) * 0.53, 1.0) * 9.0)
+			add_child(mi)
+			llamas.append(mi)
+		var p := CPUParticles3D.new()
+		p.mesh = bq
+		p.amount = int(5 * clampf(tam, 0.6, 2.0))
+		p.lifetime = 0.8
+		p.local_coords = false
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.04 * tam
+		p.direction = Vector3.UP
+		p.spread = 25.0
+		p.initial_velocity_min = 0.3
+		p.initial_velocity_max = 0.7
+		p.gravity = Vector3(0, 1.0, 0)
+		p.color_ramp = rampa
+		p.top_level = true
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		_llamas.append([i, llamas, tam, p, Vector3.ZERO, Vector3.INF])
+		k += 1
+
+
+func _tick_fuego(intensidad: float) -> void:
+	if _llamas.is_empty() or _skel == null:
+		return
+	var delta := maxf(get_process_delta_time(), 0.001)
+	var esc := _skel.global_transform.basis.get_scale().x       # las llamas crecen con la criatura
+	for ll in _llamas:
+		var pos := _ancla_pos(ll[0])
+		var antes: Vector3 = ll[5]
+		var vel := Vector3.ZERO if antes == Vector3.INF else (pos - antes) / delta
+		ll[5] = pos
+		# viento: la punta se va hacia atras del movimiento (suavizado)
+		var v_obj := (-vel * 0.12).limit_length(0.9)
+		ll[4] = (ll[4] as Vector3).lerp(v_obj, clampf(delta * 8.0, 0.0, 1.0))
+		var tam: float = ll[2]
+		var base: float = 0.13 * esc * tam * (0.8 + 0.3 * intensidad)
+		var llamas: Array = ll[1]
+		for j in llamas.size():
+			var mi: MeshInstance3D = llamas[j]
+			var s := base * (1.0 if j == 0 else 0.7) * (1.0 + 0.08 * sin(_t * (7.0 + j * 3.0) + float(ll[0])))
+			mi.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * s), pos)
+			mi.set_instance_shader_parameter("fuerza", intensidad)
+			mi.set_instance_shader_parameter("viento", ll[4])
+		var p: CPUParticles3D = ll[3]
+		p.global_position = pos
+		p.scale_amount_min = esc
+		p.scale_amount_max = esc * 1.6
 
 
 func _ancla_pos(i: int) -> Vector3:
@@ -805,6 +973,9 @@ func tick(anim: String, pos: float, playing: bool) -> void:
 	_t += delta
 	if not _aura.is_empty():
 		_tick_aura(delta)
+	if not _llamas.is_empty():                   # el fuego se aviva con el brillo de la animacion
+		var dd: Dictionary = data.get(anim, {})
+		_tick_fuego(clampf(_sample(dd.get("brillo", []), pos) if dd.has("brillo") else 0.5, 0.3, 2.0))
 	if not data.has(anim):
 		if _last_anim != "":
 			_restore()

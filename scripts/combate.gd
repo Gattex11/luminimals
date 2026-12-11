@@ -142,7 +142,7 @@ func _ready() -> void:
 	ataques = datos.ataques
 	forma = DatosCombate.fase_de(luchador, _progreso)
 	jugador = Luchador.new()
-	jugador.nombre = datos.nombre[forma - 1]
+	jugador.nombre = DatosCombate.nombre_de(luchador, _progreso)
 	jugador.poner_forma(DatosCombate.stats(forma))
 	jugador.position = Vector3(0, 0, -1.75)
 	add_child(jugador)
@@ -162,7 +162,7 @@ func _ready() -> void:
 	rival.rotation_degrees.y = 180.0
 	rival.gain_db = -10.0
 	add_child(rival)
-	if not jugador.cargar(base_dir.path_join(datos.glb[forma - 1])) or not rival.cargar(path):
+	if not jugador.cargar(base_dir.path_join(DatosCombate.glb_de(luchador, _progreso))) or not rival.cargar(path):
 		push_error("No se pudo cargar " + path)
 	if datos.has("escala_combate"):                     # el pez es muy largo: tamano fijo por forma en la arena
 		jugador.escala = float(datos.escala_combate[forma - 1])

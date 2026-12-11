@@ -513,6 +513,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- sonido ----
 func _cargar_sfx(model_path: String) -> void:
 	_sfx_dir = model_path.get_basename() + ".sonidos"
+	var otros := String(rayos.data.get("_sonidos", "")) if rayos else ""
+	if otros != "":                          # usa los sonidos de otra criatura (el Oscuro, los del Max)
+		_sfx_dir = model_path.get_base_dir().path_join(otros + ".sonidos")
 	if not DirAccess.dir_exists_absolute(_sfx_dir):
 		_sfx_dir = ""
 		return

@@ -78,6 +78,8 @@ var nombre_lbl: Label
 var fase_lbl: Label
 var texto_lbl: Label
 var combatir: Button
+var oscuro_btn: Button          # en la ficha Max: volverse OSCURO (o volver a la luz)
+var _prog: Dictionary = {}     # la partida guardada
 var cam: Camera3D
 var _capturas: Array = []
 var _t := 0.0
@@ -107,6 +109,7 @@ func _ready() -> void:
 			especiales = DatosCombate.especiales_de(d)
 	if not d is Dictionary:
 		d = {}
+	_prog = d
 	for l in LINEAS:
 		tiene[l.id] = DatosCombate.tiene(l.id, d)
 		formas[l.id] = DatosCombate.fase_de(l.id, d)
@@ -130,6 +133,21 @@ func _id() -> String:
 
 func _fichas() -> Array:
 	return LINEAS[linea].fichas
+
+
+## La ficha i de la pestaña abierta; la del Max, en su FORMA OSCURA si la has activado
+func _ficha(i: int) -> Dictionary:
+	var f: Dictionary = _fichas()[i]
+	if i == _fichas().size() - 1 and DatosCombate.es_oscuro(_id(), _prog):
+		var o: Dictionary = DatosCombate.OSCUROS[_id()]
+		f = f.duplicate()
+		f.glb = o.glb
+		f.nombre = o.nombre
+		f.texto = o.texto
+		f.tipo = o.tipo
+		if FileAccess.file_exists(base_dir.path_join(o.retrato)):
+			f.retrato = o.retrato
+	return f
 
 
 func _desbloqueada(i: int) -> bool:
@@ -210,7 +228,7 @@ func _poner_criatura(i: int) -> void:
 	if bicho:
 		bicho.queue_free()
 		bicho = null
-	var f: Dictionary = _fichas()[i]
+	var f: Dictionary = _ficha(i)
 	if f.glb == "":
 		return                                   # el Max aun no existe: pedestal vacio con un "?"
 	bicho = Luchador.new()
@@ -341,6 +359,7 @@ func _ui() -> void:
 	info.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(ACCENT, 0.4), 2))
 	info.anchor_left = 1; info.anchor_right = 1; info.anchor_top = 1; info.anchor_bottom = 1
 	info.offset_left = -560; info.offset_right = -36; info.offset_top = -250; info.offset_bottom = -36
+	info.grow_vertical = Control.GROW_DIRECTION_BEGIN     # si crece (boton de forma oscura), crece hacia arriba
 	ui.add_child(info)
 	var iv := VBoxContainer.new()
 	iv.add_theme_constant_override("separation", 8)
@@ -360,6 +379,17 @@ func _ui() -> void:
 	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
 	combatir.pressed.connect(_ir_combate)
 	botones.add_child(combatir)
+	oscuro_btn = Button.new()
+	oscuro_btn.custom_minimum_size = Vector2(190, 48)
+	oscuro_btn.add_theme_font_size_override("font_size", 17)
+	var violeta := Color("#8f7bff")
+	oscuro_btn.add_theme_stylebox_override("normal", _estilo(Color(0.1, 0.06, 0.2, 0.9), 10, violeta, 2))
+	oscuro_btn.add_theme_stylebox_override("hover", _estilo(Color(0.2, 0.12, 0.4, 0.95), 10, violeta, 2))
+	oscuro_btn.add_theme_color_override("font_color", Color("#cfc4ff"))
+	oscuro_btn.pressed.connect(_alternar_oscuro)
+	oscuro_btn.visible = false
+	iv.add_child(oscuro_btn)                     # su propia fila, encima de Combatir
+	iv.move_child(oscuro_btn, botones.get_index())
 	var lab := Button.new()
 	lab.text = "Laboratorio"
 	lab.custom_minimum_size = Vector2(150, 48)
@@ -387,7 +417,7 @@ func _cartas() -> void:
 			pestanas[k].add_theme_stylebox_override(est, _estilo(Color(col, 0.28 if on else 0.08), 10, col if on else Color(1, 1, 1, 0.12), 2))
 		pestanas[k].add_theme_color_override("font_color", Color.WHITE if on else Color(1, 1, 1, 0.55))
 	for i in _fichas().size():
-		var f: Dictionary = _fichas()[i]
+		var f: Dictionary = _ficha(i)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(380, 150)
 		b.focus_mode = Control.FOCUS_NONE
@@ -462,7 +492,7 @@ func _cambiar_linea(k: int) -> void:
 
 func _elegir(i: int) -> void:
 	sel = i
-	var f: Dictionary = _fichas()[i]
+	var f: Dictionary = _ficha(i)
 	var desbloq := _desbloqueada(i)
 	for k in cartas.size():
 		var b: Button = cartas[k]
@@ -482,11 +512,46 @@ func _elegir(i: int) -> void:
 	# se combate con la forma actual de la criatura de la pestaña (cuando ya la tengas; el Lightdrog, si
 	# aun no lo tienes, te lleva a cazarlo)
 	combatir.visible = tiene[_id()] or _id() == "lightdrog"
-	combatir.text = "⚔  Combatir con %s" % datos.forma[formas[_id()] - 1]
+	combatir.text = "⚔  Combatir con %s" % (DatosCombate.nombre_de(_id(), _prog) if DatosCombate.es_oscuro(_id(), _prog)
+		else datos.forma[formas[_id()] - 1])
+	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1
+	oscuro_btn.text = "☀  Volver a la luz" if DatosCombate.es_oscuro(_id(), _prog) else "🌑  Volverse oscuro"
 	if not tiene[_id()]:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
+
+
+## Volverse OSCURO (o volver a la luz): destello, se guarda y el pedestal cambia de criatura
+func _alternar_oscuro() -> void:
+	if not DatosCombate.puede_oscuro(_id(), _prog):
+		return
+	var clave: String = DatosCombate.OSCUROS[_id()].clave
+	var d = {}
+	if FileAccess.file_exists(PROGRESO):                       # se relee: no pisar nada guardado por otra escena
+		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+	if not d is Dictionary:
+		d = _prog.duplicate()
+	d[clave] = not bool(d.get(clave, false))
+	var fw := FileAccess.open(PROGRESO, FileAccess.WRITE)
+	if fw:
+		fw.store_string(JSON.stringify(d))
+	_prog = d
+	var oscuro: bool = d[clave]
+	var flash := ColorRect.new()
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.color = Color(0.35, 0.3, 1.0, 0.0) if oscuro else Color(1.0, 0.97, 0.85, 0.0)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fundido.get_parent().add_child(flash)
+	var tw := create_tween()
+	tw.tween_property(flash, "color:a", 0.85, 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		_cartas()
+		_elegir(sel)
+		if bicho and bicho.ap and bicho.ap.has_animation("idle_action"):
+			bicho.reproducir("idle_action"))     # sale rugiendo
+	tw.tween_property(flash, "color:a", 0.0, 0.9)
+	tw.tween_callback(flash.queue_free)
 
 
 func _ir_combate() -> void:

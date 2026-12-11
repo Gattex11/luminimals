@@ -94,6 +94,40 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 	return clampi(int(progreso.get(datos.clave_fase, por_defecto)), 1, datos.glb.size())
 
 
+## FORMA OSCURA: una criatura en forma Max puede volverse OSCURA desde el bestiario (y volver a la luz).
+## Cambia su modelo (con llamas azules: "_fuego" en su .rayos.json) y su nombre; ataques y stats, los del Max.
+##   clave: lo que se guarda en el progreso (true = esta en forma oscura)
+const OSCUROS := {
+	"lightdrog": {"glb": "criaturas/propias/lightdrog_dark.glb", "nombre": "Lightdrog Oscuro", "clave": "lightdrog_oscuro",
+		"retrato": "retratos/lightdrog_oscuro.png", "tipo": "Eléctrico · Sombra",
+		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y arde en llamas azules que no queman... hasta que él quiere."},
+}
+
+
+## Puede volverse oscura: la tienes, esta en forma Max y tiene forma oscura
+static func puede_oscuro(id: String, progreso: Dictionary) -> bool:
+	return OSCUROS.has(id) and tiene(id, progreso) and fase_de(id, progreso) == LUCHADORES[id].glb.size()
+
+
+## Esta en forma oscura ahora mismo
+static func es_oscuro(id: String, progreso: Dictionary) -> bool:
+	return puede_oscuro(id, progreso) and bool(progreso.get(OSCUROS[id].clave, false))
+
+
+## El .glb de tu criatura en su forma actual (la oscura si la has activado)
+static func glb_de(id: String, progreso: Dictionary) -> String:
+	if es_oscuro(id, progreso):
+		return OSCUROS[id].glb
+	return LUCHADORES[id].glb[fase_de(id, progreso) - 1]
+
+
+## El nombre de tu criatura en su forma actual
+static func nombre_de(id: String, progreso: Dictionary) -> String:
+	if es_oscuro(id, progreso):
+		return OSCUROS[id].nombre
+	return LUCHADORES[id].nombre[fase_de(id, progreso) - 1]
+
+
 ## Ya tienes esta criatura (el Lightdrog cuenta como tuyo si no hay partida guardada)
 static func tiene(luchador: String, progreso: Dictionary) -> bool:
 	return bool(progreso.get(LUCHADORES[luchador].clave_captura, luchador == "lightdrog"))
