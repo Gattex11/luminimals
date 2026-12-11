@@ -607,7 +607,8 @@ func _tick_fuego(intensidad: float) -> void:
 ## azul con pulsos que corren por ella, y bordes rotos que se deshacen.
 const FLUJO_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+// mezcla normal (no aditiva): sobre el hueso blanco la energia sigue siendo AZUL, no se quema a blanco
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 
 void fragment() {
@@ -619,22 +620,22 @@ void fragment() {
 	float n1 = texture(ruido, vec2(u * 1.6 - t, 0.13 + semilla)).r;
 	float n2 = texture(ruido, vec2(u * 4.0 - t * 1.8, 0.61 + semilla)).r;
 	float n3 = texture(ruido, vec2(u * 9.0 - t * 2.6, UV.y * 0.8 + semilla)).r;
-	// nace fino en el ojo, se abre y se deshace al final
-	float env = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.55, 1.0, u));
-	float ancho = env * (0.35 + 0.75 * n1);
-	float centro = (n2 - 0.5) * 0.9 * smoothstep(0.0, 0.3, u);  // serpentea mas lejos del ojo
+	// nace como un hilo fino en el ojo, se abre y se deshace al final
+	float abre = smoothstep(0.02, 0.3, u);
+	float env = smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.55, 1.0, u));
+	float ancho = env * abre * (0.35 + 0.75 * n1);
+	float centro = (n2 - 0.5) * 0.9 * abre;            // serpentea mas lejos del ojo
 	float d = abs(v - centro);
-	float velo = (1.0 - smoothstep(ancho * 0.2, ancho, d)) * (0.55 + 0.6 * n3);
-	velo *= smoothstep(0.18, 0.3, n3 + 0.4 * (1.0 - u));          // bordes rotos, sobre todo al final
-	float hilo = 1.0 - smoothstep(0.0, 0.05 + 0.1 * env, abs(v - centro * 0.8));
-	hilo *= smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.4, 0.9, u));
+	float velo = (1.0 - smoothstep(ancho * 0.2, ancho + 0.001, d)) * (0.55 + 0.6 * n3);
+	velo *= smoothstep(0.18, 0.3, n3 + 0.4 * (1.0 - u));      // bordes rotos, sobre todo al final
+	float hilo = 1.0 - smoothstep(0.0, 0.04 + 0.08 * env, abs(v - centro * 0.8));
+	hilo *= smoothstep(0.0, 0.03, u) * (1.0 - smoothstep(0.4, 0.9, u));
 	float pulsos = 0.55 + 0.45 * sin(u * 26.0 - TIME * 7.0 + n1 * 5.0);
-	vec3 azul = vec3(0.05, 0.3, 1.0);
-	vec3 cian = vec3(0.55, 0.9, 1.0);
-	vec3 c = azul * velo * pulsos * 2.0 + cian * hilo * (1.4 + pulsos);
-	c += vec3(0.8, 0.95, 1.0) * exp(-pow(u * 30.0, 2.0) - pow(v * 2.2, 2.0)) * 1.4;   // el punto de luz donde nace
-	ALBEDO = c * fuerza;
-	ALPHA = 1.0;
+	vec3 azul = vec3(0.08, 0.35, 1.0);
+	vec3 cian = vec3(0.45, 0.85, 1.0);
+	float a = clamp(velo * pulsos * 0.75 + hilo * (0.7 + 0.3 * pulsos), 0.0, 1.0);
+	ALBEDO = mix(azul, cian, clamp(hilo, 0.0, 1.0)) * (1.3 + 0.5 * pulsos * hilo);
+	ALPHA = a * clamp(fuerza, 0.0, 1.0);
 }
 """
 var _flujos: Array = []          # [{"pt": [[bone, offset]], "pos": [Vector3], "ancho": float, "semilla": float}]
