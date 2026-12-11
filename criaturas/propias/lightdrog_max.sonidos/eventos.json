@@ -643,5 +643,57 @@
    "jadeo_idle",
    -12.0
   ]
+ ],
+ "ataque_mazazo": [
+  [
+   0.03,
+   "grunido_ataque",
+   -2.0
+  ],
+  [
+   0.5,
+   "rugido_corto",
+   -6.0
+  ],
+  [
+   0.9,
+   "carga_electrica",
+   -6.0
+  ],
+  [
+   1.08,
+   "latigazo",
+   2.0
+  ],
+  [
+   1.2,
+   "mordisco_real",
+   -10.0
+  ],
+  [
+   1.2,
+   "trueno",
+   8.0
+  ],
+  [
+   1.21,
+   "pisada_3",
+   4.0
+  ],
+  [
+   1.35,
+   "trueno",
+   0.0
+  ],
+  [
+   2.2,
+   "sacudida_idle",
+   -2.0
+  ],
+  [
+   2.65,
+   "jadeo_idle",
+   -4.0
+  ]
  ]
 }

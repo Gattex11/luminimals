@@ -1,6 +1,6 @@
 extends Control
 ## Glifo dibujado a trazos luminosos (sin texto ni emojis) para la interfaz del duelo.
-## tipo: "basico", "distancia", "rapido", "fuerte", "escudo"
+## tipo: "basico", "distancia", "rapido", "fuerte", "escudo" (o el glifo propio de un ataque: "maza")
 
 var tipo := "basico"
 var color := Color("#5fd4ff")
@@ -69,6 +69,15 @@ func _draw() -> void:
 			_trazo(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.7), c + Vector2(-r * 0.1, -r * 0.05), c + Vector2(-r * 0.62, r * 0.05)]), col, w)
 			_trazo(PackedVector2Array([c + Vector2(r * 0.75, r * 0.7), c + Vector2(r * 0.1, r * 0.05), c + Vector2(r * 0.62, -r * 0.05)]), col, w)
 			draw_circle(c, w * 0.9, col)
+		"maza":
+			# cola curvada que acaba en una maza de pinchos (Mazazo de cola)
+			_trazo(_arco(c + Vector2(-r * 0.05, r * 0.15), r * 0.62, PI * 0.95, PI * 1.75, 18), col, w)
+			var m := c + Vector2(r * 0.42, -r * 0.38)
+			_trazo(_poligono(m, r * 0.2, 10), col, w * 0.9, true)
+			for i in 6:
+				var a := TAU * i / 6.0 + 0.3
+				_trazo(PackedVector2Array([m + Vector2(cos(a), sin(a)) * r * 0.22, m + Vector2(cos(a), sin(a)) * r * 0.4]), col, w * 0.7)
+			draw_circle(c + Vector2(r * 0.15, r * 0.55), w * 0.9, col)
 		"distancia":
 			# onda que nace de un nucleo y viaja en linea recta
 			_trazo(_poligono(c + Vector2(-r * 0.55, 0), r * 0.22, 4, PI * 0.25), col, w, true)

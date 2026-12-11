@@ -847,6 +847,36 @@ func _anillo_suelo() -> void:
 		_rayos.append(_rayo_fijo(p0, p1, _rng.randf_range(0.25, 0.4), 1.8))
 
 
+## La maza de la cola golpea: onda de rayos por el suelo alrededor de la maza, rayos de la maza al suelo y
+## otra onda bajo las patas del rival
+func _mazazo() -> void:
+	var cola := _anclas_tipo("cola")
+	if cola.is_empty():
+		_anillo_suelo()
+		return
+	var pech := _anclas_tipo("pecho")
+	var ref: Vector3 = _ancla_pos(pech[0]) if not pech.is_empty() else _skel.global_transform.origin
+	var maza: Vector3 = _ancla_pos(cola[0])
+	for i in cola:                                       # la maza: el punto de la cola mas lejos del pecho
+		var p := _ancla_pos(i)
+		if p.distance_to(ref) > maza.distance_to(ref):
+			maza = p
+	var suelo := Vector3(maza.x, _skel.global_transform.origin.y + 0.02, maza.z)
+	for k in 14:
+		var ang := TAU * (float(k) + _rng.randf_range(-0.3, 0.3)) / 14.0
+		var d := Vector3(cos(ang), 0, sin(ang))
+		_rayos.append(_rayo_fijo(suelo + d * 0.12, suelo + d * _rng.randf_range(0.8, 1.4), _rng.randf_range(0.22, 0.36), 1.8))
+	for k in 5:
+		var ang2 := _rng.randf() * TAU
+		_rayos.append(_rayo_fijo(maza, suelo + Vector3(cos(ang2), 0, sin(ang2)) * _rng.randf_range(0.2, 0.5), _rng.randf_range(0.08, 0.14), 2.4))
+	if objetivo and is_instance_valid(objetivo):
+		var o := objetivo.global_position + Vector3(0, 0.02, 0)
+		for k in 10:
+			var ang3 := TAU * (float(k) + _rng.randf_range(-0.3, 0.3)) / 10.0
+			var d3 := Vector3(cos(ang3), 0, sin(ang3))
+			_rayos.append(_rayo_fijo(o + d3 * 0.1, o + d3 * _rng.randf_range(0.5, 0.9), _rng.randf_range(0.22, 0.36), 1.6))
+
+
 func _rayo_cielo() -> void:
 	if objetivo and is_instance_valid(objetivo):
 		# cae ENCIMA del rival: unos al lomo, otros al suelo pegado a el
@@ -1181,6 +1211,10 @@ func tick(anim: String, pos: float, playing: bool) -> void:
 			for t in d.get("anillo", []):
 				if _cruza(float(t), pos):
 					_anillo_suelo()
+					_flash = 1.0
+			for t in d.get("maza", []):              # Mazazo de cola: la maza se estrella contra el suelo
+				if _cruza(float(t), pos):
+					_mazazo()
 					_flash = 1.0
 			# RAYO PROPIO: la criatura se lo provoca -> cae del cielo sobre su cabeza / cuernos
 			for t in d.get("rayo_propio", []):

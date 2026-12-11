@@ -139,11 +139,11 @@ func _ready() -> void:
 	if not DatosCombate.LUCHADORES.has(luchador):
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
-	ataques = datos.ataques
 	forma = DatosCombate.fase_de(luchador, _progreso)
+	ataques = DatosCombate.ataques_de(luchador, forma)
 	jugador = Luchador.new()
 	jugador.nombre = DatosCombate.nombre_de(luchador, _progreso)
-	jugador.poner_forma(DatosCombate.stats(forma))
+	jugador.poner_forma(DatosCombate.stats_de(forma, DatosCombate.es_oscuro(luchador, _progreso)))   # el Oscuro, con bonus
 	jugador.position = Vector3(0, 0, -1.75)
 	add_child(jugador)
 	rival = Luchador.new()
@@ -157,7 +157,7 @@ func _ready() -> void:
 		rival.nombre = datos_rival.nombre[-1]
 		rival.poner_forma(DatosCombate.stats(3))
 		rival.vida_max = rv.vida
-		ataques_rival = datos_rival.ataques
+		ataques_rival = DatosCombate.ataques_de(rv.luchador, 3)
 	rival.position = Vector3(0, 0, 1.75)
 	rival.rotation_degrees.y = 180.0
 	rival.gain_db = -10.0
@@ -433,7 +433,7 @@ func _ui() -> void:
 		fila.add_child(b)
 		cartas.append(b)
 		var g := Glifo.new()
-		g.tipo = ataques[i].tipo
+		g.tipo = ataques[i].get("glifo", ataques[i].tipo)
 		g.pips = ataques[i].pips
 		g.tecla = str(i + 1)
 		g.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1277,6 +1277,13 @@ const ESTIRA := Vector3(0.9, 1.16, 0.9)
 
 func _pasos_ataque(l, atk: Dictionary) -> Array:
 	var V := Vector3.ZERO
+	if atk.anim == "ataque_mazazo":                 # Mazazo de cola: se acerca, da media vuelta y la maza cae encima del rival
+		return [
+			{"d": 0.25, "esc": APLASTA, "rot": Vector3(0.1, 0, 0), "curva": "out"},
+			{"d": 0.5, "z": 0.55, "esc": ESTIRA, "rot": Vector3(0, PI * 0.45, 0), "arco": 0.2, "curva": "inout", "cz": "lin"},
+			{"d": 0.5, "z": 1.0, "zm": 0.25, "esc": Vector3.ONE, "rot": Vector3(0, PI, 0), "curva": "out", "cz": "out"},   # de espaldas: la cola llega mas lejos que el morro
+			{"d": 0.25, "esc": Vector3(1.1, 0.88, 1.1), "rot": Vector3(-0.08, PI, 0), "temblor": 0.02, "curva": "in"},
+		]
 	match String(_id.get(l, "lightdrog")) + "/" + String(atk.tipo):
 		# ---------------- LIGHTDROG: salta de un sitio a otro, todo nervio
 		"lightdrog/rapido":                         # Salto relampago: se encoge y vuela en arco encima del rival
@@ -1478,7 +1485,7 @@ func _efecto_golpe(quien, objetivo, atk: Dictionary, resultado: String) -> void:
 		_quitar_proyectil(quien, true)
 	elif resultado != "esquiva":
 		Proyectil.impacto(self, _punto_impacto(quien, objetivo, 0.45), "golpe", _tamano(quien))
-	_volver(quien, 0.12)
+	_volver(quien, 0.6 if atk.anim == "ataque_mazazo" else 0.12)     # el mazazo: deja la maza en el suelo un momento
 
 
 func _quitar_proyectil(l, con_impacto: bool) -> void:

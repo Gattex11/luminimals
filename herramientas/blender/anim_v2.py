@@ -865,6 +865,40 @@ def ataque_sobrecarga(rig):
     return _bake(rig, 'ataque_sobrecarga', 100, lambda f: fn(25.0 * _video_t('ataque_sobrecarga', f / 25.0)), loop=False)
 
 
+def ataque_mazazo(rig):
+    """MAZAZO DE COLA (Lightdrog Max y Oscuro: la maza de pinchos de la punta de la cola). 3 s:
+    0.0-0.45  se agazapa con el morro bajo, gruñendo
+    0.45-1.05 levanta la cola muy alto por encima del lomo (como un escorpion), temblando de tension
+    1.05-1.2  la deja caer de golpe: la maza se estrella contra el suelo (GOLPE a 1.2 s)
+    1.2-1.9   la cola rebota en el suelo, el cuerpo encaja el golpe
+    1.9-3.0   recoge la cola y vuelve a la guardia.
+    En el combate se da media vuelta antes del golpe (combate.gd), asi la maza cae encima del rival."""
+    T = lambda t: t * 25.0
+    def fn(f):
+        K = lambda keys: track(keys, f)
+        aga = K([(0, 0, 'io'), (T(0.45), 0.8, 'io'), (T(1.05), 1.0, 'io'), (T(1.2), 1.2, 'in'), (T(1.9), 0.9, 'io'), (T(3.0), 0, 'io')])
+        alza = K([(0, 0, 'io'), (T(0.3), 0, 'io'), (T(0.95), 1, 'out'), (T(1.05), 1.08, 'io'), (T(1.2), 0, 'in'), (T(3.0), 0, 'io')])
+        golpe = K([(0, 0, 'io'), (T(1.1), 0, 'io'), (T(1.2), 1, 'in'), (T(1.32), 0.8, 'out'), (T(1.9), 0.75, 'io'), (T(2.8), 0, 'io'), (T(3.0), 0, 'io')])
+        rebote = K([(0, 0, 'io'), (T(1.2), 0, 'io'), (T(1.3), 1, 'out'), (T(1.5), 0, 'io'), (T(3.0), 0, 'io')])
+        tension = K([(0, 0, 'io'), (T(0.7), 0, 'io'), (T(1.0), 1, 'io'), (T(1.12), 0, 'io'), (T(3.0), 0, 'io')])
+        c = {
+            ('ik', 'legs'): 1.0, ('ik', 'arms'): 1.0,
+            ('root', 'locz'): -0.06 * aga - 0.03 * rebote,
+            ('hips', 'up'): 3 * alza - 3 * rebote,
+            ('spine', 'up'): 2 * alza,
+            ('neck', 'up'): -3 * aga + 4 * alza,
+            ('head', 'up'): 2 * aga - 2 * rebote,
+            ('jaw', 'up'): K([(0, 10, 'io'), (T(0.45), 2, 'io'), (T(1.05), -10, 'io'), (T(1.2), -40, 'out'), (T(1.9), -20, 'io'),
+                              (T(3.0), 4, 'io')]),
+            ('wag', 'left'): 6 * math.sin(f * 3.1) * tension,
+        }
+        rep = [(42, -30), (36, -36), (14, -30), (-12, -46), (-22, -40)]   # alzada: base arriba y punta recta (maza en lo alto)       # (alzada, golpe) de cada hueso de la cola
+        for j, (au, gu) in enumerate(rep):
+            c[(TAIL[j], 'up')] = au * alza + gu * golpe + 6 * rebote * (j - 2)
+        return _comun_perro(rig, f, c, gru=max(aga, 0.0), tiembla=0.5 * tension, ojos_cerr=0.4 * rebote)
+    return _bake(rig, 'ataque_mazazo', 75, fn, loop=False)
+
+
 MAPAS_ATAQUE['victory'] = [(0, 0), (1.02, 1.38), (2.1, 2.5), (3.42, 3.88), (4.32, 5.38), (5.1, 6.25), (6.0, 8.0)]   # 20% mas lenta
 
 
@@ -1441,6 +1475,8 @@ def build_all(arm):
         acts['defeat'] = derrota_perro(rig)         # derrota copiada del video (se tambalea y cae)
         acts['shield'] = escudo_perro(rig)          # escudo de energia (bucle)
         acts['dodge'] = esquiva_perro(rig)          # esquiva perfecta: corre hacia atras y vuelve
+        if arm.get('ataque_cola'):
+            acts['ataque_mazazo'] = ataque_mazazo(rig)   # Max y Oscuro: maza de pinchos de la cola
     if arm.get('cola_suelo'):
         for nombre_, act_ in acts.items():
             print('[anim] %s: cola levantada del suelo en %d pasos' % (nombre_, _cola_sobre_suelo(rig, act_)))

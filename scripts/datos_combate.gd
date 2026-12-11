@@ -39,6 +39,12 @@ const ATAQUES := [
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
+## Lightdrog MAX (y su forma oscura): en vez del Pisoton, la maza de pinchos de la punta de la cola.
+## Mismo tipo (basico: mismo coste e instante del golpe), pega algo mas: es su ataque de firma.
+const MAZAZO := {"tecla": KEY_1, "tipo": "basico", "nombre": "Mazazo de cola",
+	"desc": "Se da media vuelta, alza la maza de pinchos de la cola como un escorpión y la estrella encima del rival. El más barato.",
+	"anim": "ataque_mazazo", "dano": 10.0, "cd": 0.0, "pips": 1, "glifo": "maza"}
+
 ## El Skylance usa las mismas animaciones (en version voladora) y los mismos numeros: solo cambian
 ## los nombres y las descripciones, con ataques de agua en lugar de electricidad.
 const ATAQUES_SKY := [
@@ -189,6 +195,30 @@ const FORMAS := [
 
 static func stats(forma: int) -> Dictionary:
 	return FORMAS[clampi(forma, 1, FORMAS.size()) - 1]
+
+
+## BONUS OSCURO: una criatura que uso la Runa Oscura es mas fuerte que su Max normal
+##   vida x1,2 · fuerza x1,2 · +20 de energia maxima · +0,5/s de recarga
+const BONUS_OSCURO := {"vida": 1.2, "fuerza": 1.2, "energia": 20.0, "regen": 0.5}
+
+
+## Stats de una forma, con el bonus si es la forma oscura
+static func stats_de(forma: int, oscuro := false) -> Dictionary:
+	var st: Dictionary = stats(forma).duplicate()
+	if oscuro:
+		st.vida = float(st.vida) * BONUS_OSCURO.vida
+		st.fuerza = float(st.fuerza) * BONUS_OSCURO.fuerza
+		st.energia = float(st.energia) + BONUS_OSCURO.energia
+		st.regen = float(st.regen) + BONUS_OSCURO.regen
+	return st
+
+
+## Ataques de una criatura en una forma: el Lightdrog Max (y el Oscuro) cambia el Pisoton por el Mazazo de cola
+static func ataques_de(id: String, forma: int) -> Array:
+	var lista: Array = LUCHADORES[id].ataques.duplicate()
+	if id == "lightdrog" and forma >= 3:
+		lista[0] = MAZAZO
+	return lista
 
 
 static func vida(forma: int) -> float:

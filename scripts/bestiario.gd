@@ -800,9 +800,10 @@ func _ficha_combate(visible_: bool) -> void:
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 26)
 	stats.add_theme_constant_override("v_separation", 4)
-	var st: Dictionary = DatosCombate.stats(sel + 1)
+	var oscura: bool = sel == _fichas().size() - 1 and DatosCombate.es_oscuro(_id(), _prog)
+	var st: Dictionary = DatosCombate.stats_de(sel + 1, oscura)      # la ficha oscura, con su bonus
 	var filas := [
-		["♥  Vida", "%d" % int(DatosCombate.vida(sel + 1)), Color("#ff7a8a")],
+		["♥  Vida", "%d" % int(st.vida), Color("#ff7a8a")],
 		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(st.energia), float(st.regen)], Color("#7fe8ff")],
 		["✊  Fuerza", "daño ×%.1f" % float(st.fuerza), Color("#ffd24d")],
 		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), DatosCombate.VENTANA_PERFECTA], Color("#b58cff")],
@@ -814,11 +815,11 @@ func _ficha_combate(visible_: bool) -> void:
 	var sep := HSeparator.new()
 	ficha_caja.add_child(sep)
 	ficha_caja.add_child(_lbl("ATAQUES", 16, ACCENT))
-	for atk in DatosCombate.LUCHADORES[_id()].ataques:
+	for atk in DatosCombate.ataques_de(_id(), sel + 1):
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		var g = Glifo.new()
-		g.tipo = atk.tipo
+		g.tipo = atk.get("glifo", atk.tipo)
 		g.pips = atk.pips
 		g.tecla = OS.get_keycode_string(atk.tecla)
 		g.custom_minimum_size = Vector2(54, 54)

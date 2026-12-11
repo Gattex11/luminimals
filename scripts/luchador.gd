@@ -234,7 +234,7 @@ func tiempo_golpe(n: String) -> float:
 	var d: Dictionary = rayos.data.get(n, {}) if rayos else {}
 	if t < 0.0:
 		var cands: Array = []
-		for k in ["anillo", "estallido"]:
+		for k in ["anillo", "estallido", "maza"]:
 			for x in d.get(k, []):
 				cands.append(float(x))
 		for k in ["disparo", "tormenta"]:
