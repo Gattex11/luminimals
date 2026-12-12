@@ -38,6 +38,21 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio, el Pup **se captura en el capítulo 2** (Arrecife Cristal) y luego **combate** con sus propios ataques de agua.
 
+### 🌑 Las formas oscuras
+
+Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max** o con tu **Skylance Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre, y solo hay una runa por partida**, así que tienes que elegir a cuál.
+
+Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más recarga) y tienen modelo, texturas y efectos propios:
+
+- **Lightdrog Oscuro** (Eléctrico · Sombra): piel negra como el carbón, huesos por fuera a modo de armadura y energía azul que le brota de los ojos y le recorre el lomo.
+- **Skylance Oscuro** (Agua · Sombra): un pez mecánico con armadura naranja, alas de cuchilla violetas y una cadena al cuello.
+
+![El Lightdrog Oscuro y el Skylance Oscuro en el bestiario](docs/capturas/oscuros_bestiario.jpg)
+
+| La Runa Oscura se clava en el Lightdrog Max | Mazazo de cola del Lightdrog Oscuro |
+|---|---|
+| ![](docs/capturas/runa_oscura.jpg) | ![](docs/capturas/mazazo_cola.jpg) |
+
 ---
 
 ## 🎮 Qué se puede hacer ya
@@ -68,7 +83,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 | Tecla | Lightdrog | Skylance | Energía | Daño | Idea |
 |---|---|---|---|---|---|
-| 1 | Pisotón | Coletazo | 12 | 8 | Básico y barato |
+| 1 | Mazazo de cola | Coletazo | 12 | 8 | Básico y barato |
 | 2 | Latido eléctrico | Chorro a presión | 28 | 20 | Lento y telegrafiado: el que más rinde |
 | 3 | Salto relámpago | Picado | 22 | 12 | Casi sin preparación: la velocidad se paga |
 | 4 | Sobrecarga | Maremoto | 55 | 34 | Devastador, pero te deja seco |
