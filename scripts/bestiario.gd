@@ -582,8 +582,8 @@ func _pedir_runa() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var o: Dictionary = DatosCombate.OSCUROS[_id()]
-	var d := _lbl("Tu %s se llenará de energía azul y se convertirá en %s.\nEs PARA SIEMPRE: no podrá volver a la luz. La runa se consume." % [
-		DatosCombate.LUCHADORES[_id()].forma[-1], o.nombre], 16, Color(1, 1, 1, 0.85))
+	var d := _lbl("Tu %s %s y se convertirá en %s.\nEs PARA SIEMPRE: no podrá volver a la luz. La runa se consume." % [
+		DatosCombate.LUCHADORES[_id()].forma[-1], o.get("efecto", "se llenará de oscuridad"), o.nombre], 16, Color(1, 1, 1, 0.85))
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 430

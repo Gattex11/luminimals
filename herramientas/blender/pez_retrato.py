@@ -1,6 +1,7 @@
 """RETRATO de un Skylance para su ficha del bestiario: render con fondo transparente, vista de 3/4 desde delante
 y algo por arriba, en una pose del idle. Luego se recorta al contorno (con margen) y se guarda en PNG.
-Uso: blender --background <pez>_anim.blend --python pez_retrato.py -- <salida.png> [fotograma]
+Uso: blender --background <pez>_anim.blend --python pez_retrato.py -- <salida.png> [fotograma] [derecha]
+(derecha: la camara por el lado +X, el lado bueno del Oscuro)
 """
 import bpy, sys, math
 import numpy as np
@@ -22,7 +23,7 @@ P = np.array([ob.matrix_world @ v.co for v in me.vertices])
 centro = Vector(((P.min(0) + P.max(0)) / 2).tolist())
 
 # camara ortografica de 3/4: delante (-Y), a la izquierda del pez y algo por arriba
-d = Vector((-0.62, -0.72, 0.38)).normalized()
+d = Vector((0.62 if 'derecha' in args else -0.62, -0.72, 0.38)).normalized()
 cam_d = bpy.data.cameras.new('retrato')
 cam_d.type = 'ORTHO'
 cam = bpy.data.objects.new('retrato', cam_d)

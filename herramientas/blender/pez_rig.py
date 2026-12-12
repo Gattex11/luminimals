@@ -11,7 +11,7 @@ alas por la distancia al eje (|x|), y la boca con la linea entre el pico de arri
 Las piezas sueltas (ojos, dientes, lengua) van rigidas a cabeza o mandibula.
 
 Cada fase tiene su PERFIL (posicion de los huesos y de las zonas, medidas en las vistas del modelo).
-Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend> [pup|colt|max]
+Uso: blender --background pez_simetrico.blend --python pez_rig.py -- <salida.blend> [pup|colt|max|dark]
 """
 import bpy, bmesh, sys
 import numpy as np
@@ -79,6 +79,24 @@ PERFILES = {
         zc=([-0.6, -0.05, 0.30, 0.6], [0.38, 0.37, 0.36, 0.34]),
         ala=(-0.52, 0.32, 0.10, 0.17, 0.38, 0.62),
         pel=(0.27, 0.08, 0.36), cinf=(0.27, 0.62), boca=-0.74),
+    # OSCURO (Skylance Max que uso la Runa Oscura): pez mecanico en forma de X. Cuerpo recto (z 0.57 -> 0.6), alas de
+    # arriba en flecha hacia arriba y atras (hombro |x| 0.08 y -0.5 -> punta |x| 0.45 y 0.45 z 1.06), aletas de abajo
+    # igual pero hacia abajo, desde la garganta hasta casi la cola (y -0.62 -> 0.9, punta casi en el suelo). La aleta
+    # de la cola va entera con la cola (sin lobulo aparte). La CADENA del cuello (eslabones sueltos) rigida a la cabeza
+    'dark': dict(
+        bones=[("hips", (0, 0.30, 0.57), (0, -0.05, 0.56)), ("spine", (0, -0.05, 0.56), (0, -0.35, 0.57)),
+               ("neck", (0, -0.35, 0.57), (0, -0.52, 0.58)), ("head", (0, -0.52, 0.58), (0, -1.0, 0.57)),
+               ("jaw", (0, -0.70, 0.50), (0, -0.98, 0.46)),
+               ("tail1", (0, 0.30, 0.57), (0, 0.42, 0.58)), ("tail2", (0, 0.42, 0.58), (0, 0.54, 0.59)),
+               ("tail3", (0, 0.54, 0.59), (0, 0.68, 0.60)), ("tail4", (0, 0.68, 0.60), (0, 0.84, 0.61)),
+               ("tail5", (0, 0.84, 0.61), (0, 1.0, 0.62)), ("cola_inf", (0, 0.62, 0.55), (0, 0.95, 0.30))],
+        alas=[(0.08, -0.50, 0.70), (0.20, -0.25, 0.82), (0.32, 0.05, 0.94), (0.45, 0.45, 1.06)],
+        pelvica=[(0.07, -0.45, 0.47), (0.30, 0.45, 0.08)],
+        juntas=[-0.52, -0.35, -0.05, 0.30, 0.42, 0.54, 0.68, 0.84],
+        zc=([-0.6, -0.05, 0.30, 0.6], [0.58, 0.56, 0.57, 0.60]),
+        ala=(-0.78, 0.75, 0.09, 0.15, 0.22, 0.33),
+        pel=(0.47, -0.62, 0.95), cinf=None, boca=-0.72, cadena=(-0.75, -0.42, 0.38),
+        linea_boca=[(-0.99, 0.494), (-0.90, 0.505), (-0.80, 0.50), (-0.72, 0.49)]),
 }
 PF = PERFILES[PERFIL]
 print('[pez] perfil', PERFIL)
@@ -233,6 +251,8 @@ for y in np.arange(-1.0, -0.5, 0.02):
         ys_m.append(y)
         zs_m.append((s[i] + s[i + 1]) / 2)
 ys_m, zs_m = np.array(ys_m), np.array(zs_m)
+if PF.get('linea_boca'):                         # (oscuro) medida a mano: detras del morro el hueco mayor es el del ojo
+    ys_m, zs_m = np.array([p[0] for p in PF['linea_boca']]), np.array([p[1] for p in PF['linea_boca']])
 # detras de la comisura (bajo el ojo) el "hueco" ya no es la boca sino pliegues de la mejilla: fuera
 ok = ys_m <= PF['boca']
 ys_m, zs_m = ys_m[ok], zs_m[ok]
@@ -305,8 +325,11 @@ if PF.get('pel_eje'):
     f_pel = np.maximum(f_pel, f_eje)
     lado_pel = smooth(-0.01, 0.01, x)
 # 5) lobulo inferior de la cola
-zl, yl = PF['cinf']
-f_cinf = smooth(zl + 0.025, zl - 0.03, z) * smooth(yl - 0.03, yl + 0.03, y)
+if PF['cinf']:
+    zl, yl = PF['cinf']
+    f_cinf = smooth(zl + 0.025, zl - 0.03, z) * smooth(yl - 0.03, yl + 0.03, y)
+else:                                            # sin lobulo aparte: la aleta de la cola va con la cola
+    f_cinf = np.zeros(len(V))
 
 resto = np.clip(1 - f_jaw - f_ala - f_pel - f_cinf, 0, 1)
 for k, n in enumerate(CADENA):
@@ -325,6 +348,11 @@ W[:, col["cola_inf"]] += f_cinf
 rig_n = {"head": 0, "jaw": 0}
 for isl in islands[1:]:
     c = V[isl].mean(0)
+    if PF.get('cadena') and len(isl) <= 260 and PF['cadena'][0] < c[1] < PF['cadena'][1] and c[2] > PF['cadena'][2]:
+        W[isl] = 0.0                              # eslabon de la cadena del cuello: con la cabeza
+        W[isl, col["head"]] = 1.0
+        rig_n["head"] += 1
+        continue
     if c[1] > JUNTAS[0] + 0.05:
         continue
     ojo = len(isl) >= 80 and np.ptp(V[isl], 0).max() < 0.1

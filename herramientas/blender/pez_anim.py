@@ -17,7 +17,7 @@ Canales semanticos de anim_v2.Rig: (hueso,'up'|'left'|'roll') en grados y (root,
 En este rig: jaw 'up' + cierra / - abre; ala 'up' sube el ala; ala.L 'left' + la lleva hacia delante
 (ala.R al reves); hips orienta TODO el cuerpo (up = morro arriba, left = gira, roll = tonel).
 
-Uso: blender --background pez_rig.blend --python pez_anim.py -- <salida.glb> [dir_renders|-] [pup|colt|max]
+Uso: blender --background pez_rig.blend --python pez_anim.py -- <salida.glb> [dir_renders|-] [pup|colt|max|dark]
 """
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,12 +29,12 @@ GLB = args[0]
 RENDERS = args[1] if len(args) > 1 and args[1] != '-' else None
 PERFIL = args[2] if len(args) > 2 else 'pup'
 # lo que baja el cuerpo al caer derrotado (hasta apoyar el vientre en el suelo) segun la fase
-CAIDA = {'pup': 0.42, 'colt': 0.48, 'max': 0.18}[PERFIL]
+CAIDA = {'pup': 0.42, 'colt': 0.48, 'max': 0.18, 'dark': 0.12}[PERFIL]
 # y cuanto se pliega hacia atras el lobulo inferior de la cola al tumbarse (el del Colt es mas largo)
-LOBULO = {'pup': 80.0, 'colt': 105.0, 'max': 95.0}[PERFIL]
+LOBULO = {'pup': 80.0, 'colt': 105.0, 'max': 95.0, 'dark': 0.0}[PERFIL]
 # el Max tiene el cuerpo muy bajo (z 0.37, las aletas de debajo de la cabeza tocan el suelo) y alas enormes: todo
 # un poco mas alto, si no al aletear y en los ataques se mete en el suelo
-ELEVA = {'pup': 0.0, 'colt': 0.0, 'max': 0.20}[PERFIL]
+ELEVA = {'pup': 0.0, 'colt': 0.0, 'max': 0.20, 'dark': 0.22}[PERFIL]   # el oscuro: aletas de abajo casi en el suelo
 # el Colt viene modelado como un platano: el morro sube ~22 grados y la cola cae ~40 justo detras de la cadera.
 # Pose base que lo endereza (se suma a TODAS las animaciones). Calculada con las alturas de los huesos en reposo:
 # hips baja el morro (y sube la cola entera); spine/neck/head devuelven la cabeza a la horizontal y la cadena de

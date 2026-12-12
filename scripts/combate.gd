@@ -1566,7 +1566,7 @@ func _torneo_resultado(gano: bool) -> void:
 				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
 					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
 			subcartel.text = "%s superado  ·  premio: %d chispas y una Runa Oscura" % [t.nombre, int(t.premio)]
-			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a tu Lightdrog Max
+			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a uno de tus Max (Lightdrog o Skylance)
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			_progreso[DatosCombate.RUNA_DADA] = true
 			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
@@ -1606,7 +1606,7 @@ func _mostrar_runa() -> void:
 	t.add_theme_color_override("font_color", Color("#b9a8ff"))
 	v.add_child(t)
 	var d := Label.new()
-	d.text = "Úsala en el bestiario con tu Lightdrog Max: se llenará de energía azul y se volverá oscuro para siempre."
+	d.text = "Úsala en el bestiario con uno de tus Max (Lightdrog o Skylance): se volverá oscuro para siempre. Solo hay una."
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 390
