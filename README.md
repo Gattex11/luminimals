@@ -140,8 +140,9 @@ Toda ayuda es bienvenida: código, criaturas, animaciones, sonidos, música, ide
 
 ## 📜 Licencia y créditos
 
-- **Código** (GDScript y Python): [MIT](LICENSE).
-- **Criaturas, texturas, retratos y sonidos propios**: [CC BY 4.0](LICENSE-ASSETS.md) — úsalos citando el proyecto.
+- **Código** (GDScript y Python): [GNU GPL v3 o posterior](LICENSE). Puedes usarlo y modificarlo, pero lo que hagas con él tiene que publicarse también con la GPL y citando el proyecto.
+- **Criaturas, texturas, retratos y sonidos propios**: [CC BY-NC-SA 4.0](LICENSE-ASSETS.md). Cítalo, **sin uso comercial** y compartiendo igual.
+- Copyright © 2026 DavidVilanova11 (Gattex11) y colaboradores del proyecto Luminimals. Luminimals es un fanmade sin ánimo de lucro: Invizimals es una marca de sus propietarios.
 - **Música, voz, vídeo de la intro y fondo del menú**: generados con herramientas de IA; se incluyen para que el juego esté completo (detalles en [`LICENSE-ASSETS.md`](LICENSE-ASSETS.md)).
 - Sonidos de partida: clips **CC0** de [Freesound](https://freesound.org/) (transformados).
 - Hecho con [Godot Engine](https://godotengine.org/) y [Blender](https://www.blender.org/); modelos base generados con IA y reelaborados a mano y por script.
