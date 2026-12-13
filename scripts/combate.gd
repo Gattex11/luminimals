@@ -1559,7 +1559,11 @@ func _torneo_resultado(gano: bool) -> void:
 		cab.add_theme_color_override("font_color", Color("#ffc94a"))
 		var espera := 9.0
 		if bool(_progreso.get(t.id, false)):
-			subcartel.text = "Has vuelto a ganar el %s" % t.nombre
+			# cada victoria da otra Runa Oscura (de momento sin limite: para ir oscureciendo a todos tus Max)
+			subcartel.text = "Has vuelto a ganar el %s  ·  premio: otra Runa Oscura" % t.nombre
+			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
+			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
+			espera = 12.0
 		else:
 			_progreso[t.id] = true                       # el mapa lo marca como hecho: la historia avanza
 			var centro := get_viewport().get_visible_rect().size * 0.5
@@ -1607,7 +1611,7 @@ func _mostrar_runa() -> void:
 	t.add_theme_color_override("font_color", Color("#b9a8ff"))
 	v.add_child(t)
 	var d := Label.new()
-	d.text = "Úsala en el bestiario con uno de tus Max (Lightdrog o Skylance): se volverá oscuro para siempre. Solo hay una."
+	d.text = "Úsala en el bestiario con uno de tus Max (Lightdrog o Skylance): se volverá oscuro para siempre. Cada torneo que ganes te da otra."
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 390

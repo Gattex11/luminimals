@@ -118,7 +118,7 @@ const OSCUROS := {
 
 ## Runas Oscuras guardadas (premio del primer torneo, la primera vez que lo ganas)
 const RUNA := "runa_oscura"
-const RUNA_DADA := "runa_oscura_dada"     # ya se entrego (solo hay una por partida)
+const RUNA_DADA := "runa_oscura_dada"     # ya se entrego la del primer torneo (las siguientes victorias dan mas)
 
 
 static func tiene_runa(progreso: Dictionary) -> bool:

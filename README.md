@@ -40,7 +40,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 ### 🌑 Las formas oscuras
 
-Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max** o con tu **Skylance Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre, y solo hay una runa por partida**, así que tienes que elegir a cuál.
+Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max** o con tu **Skylance Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.
 
 Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más recarga) y tienen modelo, texturas y efectos propios:
 
