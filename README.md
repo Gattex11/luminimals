@@ -53,6 +53,14 @@ Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más
 |---|---|
 | ![](docs/capturas/runa_oscura.jpg) | ![](docs/capturas/mazazo_cola.jpg) |
 
+### 🎨 Colores propios (estilo resonante)
+
+Cada Luminimal puede llevar **tu propio color**. En el bestiario, el panel **🎨 Color** tiene *Original*, nueve muestras rápidas (rojo, naranja, oro, lima, verde, turquesa, azul, violeta y rosa) y tres deslizadores: **tono**, **intensidad** y **brillo**. El color se elige por criatura y vale para todas sus formas (Pup, Colt, Max y la oscura). Se guarda en la partida y se ve en el pedestal, en los retratos de las fichas, en tus combates y al evolucionar.
+
+No hacen falta máscaras ni UV nuevas: [`scripts/colores.gd`](scripts/colores.gd) busca el tono principal de la piel y, en la GPU, gira el tono de toda la textura para que ese color quede en el que elijas. Los píxeles casi grises (blancos, dientes, brillos) no se tocan, así que se conservan las sombras, los degradados y los detalles pintados.
+
+![Skylance Max con su color propio: cuerpo rojo y aletas verdes](docs/capturas/color_skylance.jpg)
+
 ---
 
 ## 🎮 Qué se puede hacer ya
@@ -72,7 +80,7 @@ Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más
 - **Chispas**: el rival las suelta al recibir golpes; se recogen pasando el ratón por encima.
 - **Tienda**: las chispas compran **ataques especiales**. El primero es el **Terremoto**: sacude el ratón arriba y abajo para hacer temblar la arena mientras el rival espera.
 - **Evolución**: cada victoria "algo está ocurriendo…" y tu criatura evoluciona en un prado al atardecer (Pup → Colt → Max). El Lightdrog se carga de rayos; el Skylance, de burbujas. Cada uno guarda su propia forma.
-- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats, ataques y tus especiales). Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
+- **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats, ataques y tus especiales) y un **selector de color** para darle a cada una su propio color. Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
 - **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 
 | Caza: rastreo | Caza: debilitar | Tienda |
