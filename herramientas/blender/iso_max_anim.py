@@ -18,6 +18,8 @@ Patas: casi verticales bajo el cuerpo -> canales del mundo de anim_v2: 'rx' adel
 la punta hacia -Y) y 'ry' arriba/afuera. pata(ch, i, lado, adelante, sube, rodilla) en grados.
 PERFIL 'dark' (Isopod Oscuro, isodark_rig.py): las mismas animaciones con su cuerpo: 6 pares de patas (la
 primera es la garrita de delante), sin antenas (sus canales se ignoran) y un hacha rigida en la cola.
+  Su attack0 es un AGARRE: abre las pinzas de par en par mientras se echa atras, se lanza y las cierra de golpe
+  sobre la presa a 0.96 s (punta y gancho a la vez), la zarandea un momento y la suelta.
 Uso: blender --background isopod_max_trabajo.blend --python iso_max_anim.py -- <salida.glb> [dir_renders|-] [max|dark]
 """
 import bpy, sys, os, math
@@ -128,9 +130,22 @@ def attack0(f, n):                     # VENTOSA: muerde a f24 (0.96 s)
     mix(ch, ('head', 'up'), T([(0, 0, 'io'), (14, 12, 'out'), (24, -14, 'snap'), (40, -8, 'io'), (60, 0, 'io')], f))
     mix(ch, ('boca', 'locy'), T([(0, 0, 'io'), (14, -0.01, 'out'), (22, 0.05, 'snap'), (26, 0.06, 'out'),
                                 (40, 0.03, 'io'), (52, 0, 'io')], f))
-    garras(ch, T([(0, 5, 'io'), (14, 45, 'out'), (22, 50, 'io'), (24, -10, 'snap'), (40, -5, 'io'), (60, 5, 'io')], f),
-           T([(0, 0, 'io'), (14, 18, 'out'), (24, -6, 'snap'), (60, 0, 'io')], f),
-           T([(0, 0, 'io'), (14, -15, 'out'), (24, 35, 'snap'), (40, 25, 'io'), (60, 0, 'io')], f))
+    if PERFIL == 'dark':                 # AGARRE: pinzas abiertas de par en par... y se cierran sobre la presa
+        garras(ch, T([(0, 5, 'io'), (14, 30, 'out'), (22, 34, 'io'), (24, 12, 'snap'), (40, 10, 'io'), (60, 5, 'io')], f),
+               T([(0, 0, 'io'), (14, 38, 'out'), (22, 44, 'io'), (24, -14, 'snap'), (40, -10, 'io'), (52, -4, 'io'),
+                  (60, 0, 'io')], f),
+               T([(0, 0, 'io'), (14, -22, 'out'), (22, -26, 'io'), (24, 42, 'snap'), (40, 36, 'io'), (52, 20, 'io'),
+                  (60, 0, 'io')], f))
+        gancho = T([(0, 0, 'io'), (14, -18, 'out'), (22, -20, 'io'), (24, 30, 'snap'), (40, 26, 'io'), (60, 0, 'io')], f)
+        for lado, sg in LADOS:
+            mix(ch, (f'garra3.{lado}', 'rx'), gancho)
+        if 24 <= f <= 40:                # la zarandea
+            mix(ch, ('head', 'left'), 7 * sin((f - 24) * 1.1) * (40 - f) / 16)
+            mix(ch, ('spine2', 'left'), 4 * sin((f - 24) * 1.1 - 0.6) * (40 - f) / 16)
+    else:
+        garras(ch, T([(0, 5, 'io'), (14, 45, 'out'), (22, 50, 'io'), (24, -10, 'snap'), (40, -5, 'io'), (60, 5, 'io')], f),
+               T([(0, 0, 'io'), (14, 18, 'out'), (24, -6, 'snap'), (60, 0, 'io')], f),
+               T([(0, 0, 'io'), (14, -15, 'out'), (24, 35, 'snap'), (40, 25, 'io'), (60, 0, 'io')], f))
     if 24 <= f <= 40:
         boca_late(ch, f, 0.012, 1.6)
         mix(ch, ('spine', 'up'), temblor(f, 2.0, 2.8))

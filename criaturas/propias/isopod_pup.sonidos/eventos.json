@@ -53,6 +53,16 @@
    2.0,
    "aleteo_suave",
    -10.0
+  ],
+  [
+   0.93,
+   "bicho_chasquido",
+   -4.0
+  ],
+  [
+   0.96,
+   "bicho_pinchazo",
+   0.0
   ]
  ],
  "ataque_pisoton": [
@@ -90,6 +100,11 @@
    2.7,
    "sacudida",
    -8.0
+  ],
+  [
+   1.52,
+   "bicho_pinchazo",
+   -3.0
   ]
  ],
  "ataque_latido": [
@@ -149,6 +164,11 @@
    3.0,
    "aleteo_suave",
    -8.0
+  ],
+  [
+   1.77,
+   "bicho_pinchazo",
+   -2.0
   ]
  ],
  "impact": [
