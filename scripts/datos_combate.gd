@@ -150,6 +150,12 @@ static func es_oscuro(id: String, progreso: Dictionary) -> bool:
 
 
 ## El .glb de tu criatura en su forma actual (la oscura si la has activado)
+## Su COLOR PROPIO elegido en el bestiario (colores.gd); vacio = el original
+static func color_de(id: String, progreso: Dictionary) -> Dictionary:
+	var c = progreso.get("colores", {})
+	return c.get(id, {}) if c is Dictionary and c.get(id) is Dictionary else {}
+
+
 static func glb_de(id: String, progreso: Dictionary) -> String:
 	if es_oscuro(id, progreso):
 		return OSCUROS[id].glb

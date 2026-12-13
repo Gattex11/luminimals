@@ -31,6 +31,7 @@ var subtitulo: Label
 var aviso: Label
 var _capturas: Array = []
 var _sonado := {}
+var _color: Dictionary = {}     # el color propio de tu criatura (elegido en el bestiario)
 
 
 func _ready() -> void:
@@ -50,6 +51,7 @@ func _ready() -> void:
 	var dp = {}
 	if FileAccess.file_exists(PROGRESO):
 		dp = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+	_color = DatosCombate.color_de(luchador, dp if dp is Dictionary else {})
 	fase_ini = clampi(DatosCombate.fase_de(luchador, dp if dp is Dictionary else {}), 1, datos.glb.size() - 1)
 	_prado()
 	bicho = _cargar(datos.glb[fase_ini - 1])
@@ -251,6 +253,7 @@ func _cargar(rel: String):
 	add_child(l)
 	l.gain_db = -4.0
 	l.cargar(base_dir.path_join(rel))
+	l.colorear(_color)
 	return l
 
 

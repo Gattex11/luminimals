@@ -8,6 +8,7 @@ const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const RunaOscura := preload("res://scripts/runa_oscura.gd")
+const Colores := preload("res://scripts/colores.gd")
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const AZUL := Color("#4fb3ff")
@@ -90,6 +91,14 @@ var _capturas: Array = []
 var _t := 0.0
 var fundido: ColorRect
 var _tocar_en := -1.0
+# COLOR PROPIO (estilo resonante): un color por criatura (linea), para todas sus formas
+var color_panel: PanelContainer
+var _sl_tono: HSlider
+var _sl_sat: HSlider
+var _sl_luz: HSlider
+var _muestras: Array = []      # [boton, tono] (tono -1 = Original)
+var _retratos: Array = []      # [TextureRect, Image] de las fichas desbloqueadas (se tinen con el color)
+var _guardar_t := -1.0         # cuenta atras para guardar el color (no escribir en cada paso del deslizador)
 
 
 func _ready() -> void:
@@ -268,6 +277,8 @@ func _poner_criatura(i: int) -> void:
 			(mi as MeshInstance3D).material_override = negro
 		bicho.rayos.process_mode = Node.PROCESS_MODE_DISABLED
 		bicho.rayos.clear()
+	else:
+		bicho.colorear(_color())
 
 
 # ------------------------------------------------------------------------- UI ----
@@ -421,6 +432,8 @@ func _ui() -> void:
 	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
 	botones.add_child(lab)
 
+	_ui_color(ui)
+
 	fundido = ColorRect.new()
 	fundido.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fundido.color = Color(0, 0, 0, 1)
@@ -435,6 +448,7 @@ func _cartas() -> void:
 		columna.remove_child(c)
 		c.queue_free()
 	cartas.clear()
+	_retratos.clear()
 	for k in pestanas.size():
 		var on := k == linea
 		var col: Color = LINEAS[k].col
@@ -478,6 +492,9 @@ func _cartas() -> void:
 			marco.add_child(hueco)
 			if not desbloq:
 				tr.modulate = Color(0, 0, 0, 1)          # silueta negra
+			else:
+				tr.material = Colores.material_retrato(img, _color())     # con su color propio
+				_retratos.append([tr, img])
 			hueco.add_child(tr)
 		if f.retrato == "" or not desbloq:
 			var q := Label.new()
@@ -549,6 +566,8 @@ func _elegir(i: int) -> void:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
+	color_panel.visible = desbloq and f.glb != ""
+	_sync_color()
 
 
 ## Usar la RUNA OSCURA: primero se pide confirmacion (es para siempre)
@@ -700,6 +719,10 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
 		_giro += delta * 2.2
 	soporte.rotation.y = lerp_angle(soporte.rotation.y, _giro, clampf(delta * 12.0, 0.0, 1.0))
+	if _guardar_t > 0.0:
+		_guardar_t -= delta
+		if _guardar_t <= 0.0:
+			_guardar_color()
 	if _tocar_en > 0.0 and _t >= _tocar_en:
 		_tocar_en = -1.0
 		var c := _caja_criatura().get_center()
@@ -716,6 +739,148 @@ func _process(delta: float) -> void:
 		_capturas.pop_front()
 		if OS.get_cmdline_user_args().has("--recorrer") and _capturas.size() > 0:
 			_elegir((sel + 1) % _fichas().size())
+
+
+# ------------------------------------------------------------------- COLOR ----
+func _color() -> Dictionary:
+	return DatosCombate.color_de(_id(), _prog)
+
+
+## Panel del COLOR PROPIO (arriba a la derecha): Original, muestras rapidas y tono / intensidad / brillo
+func _ui_color(ui: Control) -> void:
+	color_panel = PanelContainer.new()
+	color_panel.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(1, 1, 1, 0.08), 1))
+	color_panel.anchor_left = 1; color_panel.anchor_right = 1
+	color_panel.offset_left = -330; color_panel.offset_right = -36; color_panel.offset_top = 100
+	ui.add_child(color_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	color_panel.add_child(v)
+	var cab := HBoxContainer.new()
+	v.add_child(cab)
+	var t := _lbl("🎨  Color", 19, Color.WHITE)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cab.add_child(t)
+	var orig := Button.new()
+	orig.text = "Original"
+	orig.focus_mode = Control.FOCUS_NONE
+	orig.pressed.connect(func(): _cambiar_color({}))
+	cab.add_child(orig)
+	_muestras = [[orig, -1.0]]
+	var rejilla := HBoxContainer.new()
+	rejilla.add_theme_constant_override("separation", 5)
+	v.add_child(rejilla)
+	for m in Colores.MUESTRAS:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(26, 26)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = m[0]
+		var c := Color.from_hsv(m[1], 0.75, 0.95)
+		b.add_theme_stylebox_override("normal", _estilo(c, 13))
+		b.add_theme_stylebox_override("hover", _estilo(c.lightened(0.25), 13, Color.WHITE, 2))
+		b.add_theme_stylebox_override("pressed", _estilo(c, 13, Color.WHITE, 2))
+		b.pressed.connect(func():
+			_sl_tono.set_value_no_signal(m[1])
+			_desde_deslizadores())
+		rejilla.add_child(b)
+		_muestras.append([b, m[1]])
+	_sl_tono = _deslizador(v, "Tono", 0.0, 1.0, 0.5)
+	var arcoiris := Gradient.new()                     # la barra del tono pinta el arcoiris
+	arcoiris.offsets = PackedFloat32Array([0.0, 1.0 / 6.0, 2.0 / 6.0, 0.5, 4.0 / 6.0, 5.0 / 6.0, 1.0])
+	arcoiris.colors = PackedColorArray([Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED])
+	var gt := GradientTexture2D.new()
+	gt.gradient = arcoiris
+	gt.width = 256; gt.height = 8
+	var barra := StyleBoxTexture.new()
+	barra.texture = gt
+	barra.content_margin_top = 4; barra.content_margin_bottom = 4
+	_sl_tono.add_theme_stylebox_override("slider", barra)
+	_sl_sat = _deslizador(v, "Intensidad", 0.3, 1.6, 1.0)
+	_sl_luz = _deslizador(v, "Brillo", 0.6, 1.35, 1.0)
+
+
+func _deslizador(padre: Control, nombre: String, a: float, b: float, val: float) -> HSlider:
+	var h := HBoxContainer.new()
+	padre.add_child(h)
+	var l := _lbl(nombre, 15, Color(1, 1, 1, 0.7))
+	l.custom_minimum_size.x = 84
+	h.add_child(l)
+	var s := HSlider.new()
+	s.min_value = a; s.max_value = b; s.step = 0.005; s.value = val
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	s.value_changed.connect(func(_x): _desde_deslizadores())
+	h.add_child(s)
+	return s
+
+
+func _desde_deslizadores() -> void:
+	_cambiar_color({"tono": snappedf(_sl_tono.value, 0.001), "sat": snappedf(_sl_sat.value, 0.001),
+		"luz": snappedf(_sl_luz.value, 0.001)})
+
+
+## Pone los deslizadores con el color guardado de esta criatura (Original: su propio tono, sin cambios)
+func _sync_color() -> void:
+	var a := _color()
+	var tono := float(a.get("tono", -1.0))
+	if a.is_empty():
+		tono = 0.5
+		for r in _retratos:                            # el tono principal de la criatura, sacado de su retrato
+			var d := Colores.dominante_img(r[1])
+			if d >= 0.0:
+				tono = d
+				break
+	_sl_tono.set_value_no_signal(tono)
+	_sl_sat.set_value_no_signal(float(a.get("sat", 1.0)))
+	_sl_luz.set_value_no_signal(float(a.get("luz", 1.0)))
+	for m in _muestras:                                # la muestra elegida, marcada
+		var on: bool = a.is_empty() if m[1] < 0.0 else (not a.is_empty() and absf(tono - m[1]) < 0.003)
+		m[0].modulate = Color.WHITE if on or a.is_empty() else Color(1, 1, 1, 0.75)
+		if m[1] < 0.0:
+			m[0].add_theme_color_override("font_color", ACCENT if on else Color(1, 1, 1, 0.8))
+
+
+func _cambiar_color(ajuste: Dictionary) -> void:
+	var c = _prog.get("colores", {})
+	if not c is Dictionary:
+		c = {}
+	if ajuste.is_empty():
+		c.erase(_id())
+	else:
+		c[_id()] = ajuste
+	_prog["colores"] = c
+	if bicho and is_instance_valid(bicho) and _desbloqueada(sel):
+		bicho.colorear(ajuste)
+	for r in _retratos:
+		r[0].material = Colores.material_retrato(r[1], ajuste)
+	if ajuste.is_empty():
+		_sync_color()
+	else:
+		for m in _muestras:
+			m[0].modulate = Color.WHITE if m[1] >= 0.0 and absf(float(ajuste.tono) - m[1]) < 0.003 else Color(1, 1, 1, 0.75)
+			if m[1] < 0.0:
+				m[0].add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	_guardar_t = 0.3
+
+
+## Se relee el progreso y solo se cambian los colores: no pisar nada guardado por otra escena
+func _guardar_color() -> void:
+	_guardar_t = -1.0
+	var d = {}
+	if FileAccess.file_exists(PROGRESO):
+		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+	if not d is Dictionary:
+		d = _prog.duplicate()
+	d["colores"] = _prog.get("colores", {})
+	var fw := FileAccess.open(PROGRESO, FileAccess.WRITE)
+	if fw:
+		fw.store_string(JSON.stringify(d))
+
+
+func _exit_tree() -> void:
+	if _guardar_t > 0.0:
+		_guardar_color()
 
 
 ## Clic sobre la criatura del pedestal: hace su idle action (solo si esta desbloqueada)

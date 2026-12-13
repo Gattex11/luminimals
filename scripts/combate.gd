@@ -164,6 +164,7 @@ func _ready() -> void:
 	add_child(rival)
 	if not jugador.cargar(base_dir.path_join(DatosCombate.glb_de(luchador, _progreso))) or not rival.cargar(path):
 		push_error("No se pudo cargar " + path)
+	jugador.colorear(DatosCombate.color_de(luchador, _progreso))     # su color propio (el rival, el de siempre)
 	if datos.has("escala_combate"):                     # el pez es muy largo: tamano fijo por forma en la arena
 		jugador.escala = float(datos.escala_combate[forma - 1])
 		jugador.cuerpo.scale = Vector3.ONE * jugador.escala

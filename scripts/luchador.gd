@@ -4,6 +4,7 @@ extends Node3D
 
 const Rayos := preload("res://scripts/rayos.gd")
 const Ragdoll := preload("res://scripts/ragdoll.gd")
+const Colores := preload("res://scripts/colores.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 
 signal golpe(quien, ataque)            # el ataque llega al rival en este instante
@@ -43,6 +44,7 @@ var skel: Skeleton3D
 var rayos
 var escudo: MeshInstance3D
 var ragdoll
+var colores                            # su color propio (colores.gd), si se le ha puesto
 var escala := 1.0                      # tamano de la criatura en el juego ("_escala" en su .rayos.json)
 
 var ocupado := false                   # atacando o encajando un golpe
@@ -118,6 +120,19 @@ func _mate(root: Node) -> void:
 			mat.metallic = 0.0
 			mat.roughness = 1.0
 			mat.rim_enabled = false
+
+
+## Su COLOR PROPIO (el elegido en el bestiario; vacio = el original). Despues de cargar().
+func colorear(ajuste: Dictionary) -> void:
+	if model == null:
+		return
+	if colores == null:
+		if ajuste.is_empty():
+			return                            # nunca se ha cambiado: nada que hacer
+		colores = Colores.new()
+		add_child(colores)
+		colores.preparar(model, rayos)
+	colores.aplicar(ajuste)
 
 
 ## ESCUDO: una PARED de hexagonos de energia delante del morro (no una burbuja entera), ligeramente curvada
