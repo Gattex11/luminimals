@@ -10,7 +10,7 @@
   "attack0": 1.05,
   "ataque_pisoton": 1.3,
   "ataque_latido": 1.65,
-  "ataque_sobrecarga": 1.05
+  "ataque_sobrecarga": 1.05, "ataque_cuchillas": 0.88
  },
  "_sonidos": "skylance_max"
 }

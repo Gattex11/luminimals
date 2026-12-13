@@ -278,5 +278,32 @@
    "aleteo_suave",
    -10.0
   ]
+ ],
+ "ataque_cuchillas": [
+  [
+   0.06,
+   "cuchillas_desenvaina",
+   -5.0
+  ],
+  [
+   0.42,
+   "cuchillas_silbido",
+   -2.0
+  ],
+  [
+   0.86,
+   "cuchillas_tajo",
+   0.0
+  ],
+  [
+   0.9,
+   "cuchillas_rasca",
+   -4.0
+  ],
+  [
+   1.25,
+   "cuchillas_silbido",
+   -11.0
+  ]
  ]
 }

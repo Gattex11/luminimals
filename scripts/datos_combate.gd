@@ -52,8 +52,8 @@ const ATAQUES_SKY := [
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro a presión", "desc": "Dispara un chorro de agua desde el pico. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Picado", "desc": "Se lanza en flecha con el pico por delante. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Casi sin preparación: la velocidad se paga.",
+	 "anim": "ataque_cuchillas", "dano": 12.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]

@@ -1305,10 +1305,10 @@ func _pasos_ataque(l, atk: Dictionary) -> Array:
 		"lightdrog/distancia":                      # Latido: brinco atras, apunta temblando y el disparo le empuja
 			return _disparo(0.0, Vector3(-0.15, 0, 0))
 		# ---------------- SKYLANCE: vuela, hace pasadas y remolinos
-		"skylance/rapido":                          # Picado: sube de golpe y cae en flecha
-			return [
-				{"d": 0.28, "zm": -0.2, "pos": Vector3(0, 0.5, 0), "rot": Vector3(-0.6, 0, 0), "esc": ESTIRA, "curva": "out"},
-				{"d": 0.42, "z": 1.0, "zm": 0.0, "pos": Vector3(0, 0.1, 0), "rot": Vector3(0.7, 0, 0), "esc": Vector3.ONE, "curva": "in", "cz": "in"},
+		"skylance/rapido":                          # Tajo de aletas: coge carrerilla atras y pasa rozando el costado del rival
+			return [                                # (el tonel y las alas-cuchilla los pone su animacion ataque_cuchillas)
+				{"d": 0.25, "zm": -0.15, "pos": Vector3(-0.3, 0.35, 0), "rot": Vector3(-0.25, 0, -0.3), "esc": ESTIRA, "curva": "out"},
+				{"d": 0.45, "z": 1.0, "zm": 0.3, "pos": Vector3(0.5, 0.12, 0), "rot": Vector3(0.12, 0, 0), "esc": Vector3.ONE, "curva": "in", "cz": "in"},
 			]
 		"skylance/basico":                          # Coletazo: dos pasadas ladeandose y gira entero para azotar con la cola
 			return [

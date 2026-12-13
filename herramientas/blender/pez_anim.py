@@ -13,6 +13,8 @@ Mismos NOMBRES y DURACIONES que el Lightdrog (el duelo, el laboratorio y los ray
   idle_action 4 s      se luce: gira en el aire y ruge
   shield 1 s (bucle)   se envuelve con las alas por delante
   dodge 1 s            se aparta hacia atras ladeandose y vuelve
+  ataque_cuchillas 2.4 s TAJO DE ALETAS (su ataque rapido): despliega las alas como cuchillas rigidas, se lanza
+                       girando en tonel y raja al rival al pasar a 0.88 s; sigue de largo y vuelve
 Canales semanticos de anim_v2.Rig: (hueso,'up'|'left'|'roll') en grados y (root,'wx'|'wy'|'wz') en metros.
 En este rig: jaw 'up' + cierra / - abre; ala 'up' sube el ala; ala.L 'left' + la lleva hacia delante
 (ala.R al reves); hips orienta TODO el cuerpo (up = morro arriba, left = gira, roll = tonel).
@@ -35,6 +37,8 @@ LOBULO = {'pup': 80.0, 'colt': 105.0, 'max': 95.0, 'dark': 0.0}[PERFIL]
 # el Max tiene el cuerpo muy bajo (z 0.37, las aletas de debajo de la cabeza tocan el suelo) y alas enormes: todo
 # un poco mas alto, si no al aletear y en los ataques se mete en el suelo
 ELEVA = {'pup': 0.0, 'colt': 0.0, 'max': 0.20, 'dark': 0.22}[PERFIL]   # el oscuro: aletas de abajo casi en el suelo
+# en el tonel del Tajo de aletas un ala queda vertical hacia abajo: sube lo que mide (media envergadura)
+TONEL_SUBE = {'pup': 0.32, 'colt': 0.05, 'max': 0.6, 'dark': 0.0}[PERFIL]
 # el Colt viene modelado como un platano: el morro sube ~22 grados y la cola cae ~40 justo detras de la cadera.
 # Pose base que lo endereza (se suma a TODAS las animaciones). Calculada con las alturas de los huesos en reposo:
 # hips baja el morro (y sube la cola entera); spine/neck/head devuelven la cabeza a la horizontal y la cadena de
@@ -300,12 +304,34 @@ def dodge(f, n):
     return ch
 
 
+def ataque_cuchillas(f, n):
+    """TAJO DE ALETAS: raja al pasar a los 0.88 s (fotograma 22)"""
+    ch = {}
+    rigidas = T([(0, 0, 'io'), (8, 1, 'out'), (40, 1, 'io'), (56, 0, 'io')], f)    # las alas dejan de aletear: cuchillas
+    flotar(ch, f, amp=22 - 17 * rigidas)
+    mix(ch, ('root', 'wy'), T([(0, 0, 'io'), (9, 0.24, 'out'), (22, -0.95, 'in'), (30, -1.2, 'out'), (58, 0, 'io')], f))
+    mix(ch, ('root', 'wz'), T([(0, 0, 'io'), (9, 0.10, 'out'), (22, -0.02, 'in'), (32, 0.06, 'out'), (58, 0, 'io')], f))
+    mix(ch, ('hips', 'up'), T([(0, 0, 'io'), (9, 10, 'out'), (20, -8, 'in'), (36, 0, 'io')], f))
+    # se ladea cargando y entra girando en tonel: las cuchillas barren al rival y acaba la vuelta al pasar
+    tonel = T([(0, 0, 'io'), (9, -35, 'out'), (22, 150, 'in'), (34, 360, 'out')], f)
+    mix(ch, ('hips', 'roll'), tonel)
+    mix(ch, ('root', 'wz'), TONEL_SUBE * abs(sin(math.radians(tonel))))     # con un ala hacia abajo, mas alto
+    alas(ch, 0, 0, base=T([(0, 0, 'io'), (9, 20, 'out'), (20, 4, 'io'), (40, 4, 'io'), (56, 0, 'io')], f),
+         barrido=T([(0, 0, 'io'), (9, 14, 'out'), (20, -8, 'in'), (40, -6, 'io'), (56, 0, 'io')], f),
+         pliegue=-10 * rigidas)
+    mix(ch, ('jaw', 'up'), T([(0, -3, 'io'), (9, -6, 'io'), (20, -18, 'out'), (30, -14, 'io'), (44, -3, 'io')], f))
+    mix(ch, ('head', 'up'), T([(0, 0, 'io'), (9, 6, 'out'), (22, -4, 'in'), (40, 0, 'io')], f))
+    ondula(ch, f * 0.5, 4.0 + 6.0 * rigidas)
+    return ch
+
+
 ANIMS = [  # nombre, funcion, segundos, bucle
     ('idle', idle, 5.4, True), ('walk', walk, 1.0, True), ('attack0', attack0, 4.0, False),
     ('ataque_pisoton', ataque_pisoton, 3.0, False), ('ataque_latido', ataque_latido, 3.0, False),
     ('ataque_sobrecarga', ataque_sobrecarga, 4.0, False), ('impact', impact, 2.0, False),
     ('victory', victory, 6.0, False), ('defeat', defeat, 4.6, False), ('idle_action', idle_action, 4.0, False),
     ('shield', shield, 1.0, True), ('dodge', dodge, 1.0, False),
+    ('ataque_cuchillas', ataque_cuchillas, 2.4, False),
 ]
 
 
