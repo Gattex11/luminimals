@@ -40,12 +40,13 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 ### 🌑 Las formas oscuras
 
-Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max** o con tu **Skylance Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.
+Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max**, tu **Skylance Max** o tu **Isopod Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.
 
 Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más recarga) y tienen modelo, texturas y efectos propios:
 
 - **Lightdrog Oscuro** (Eléctrico · Sombra): piel negra como el carbón, huesos por fuera a modo de armadura y energía azul que le brota de los ojos y le recorre el lomo.
 - **Skylance Oscuro** (Agua · Sombra): un pez mecánico con armadura naranja, alas de cuchilla violetas y una cadena al cuello.
+- **Isopod Oscuro** (Agua · Sombra): un escorpión-ciempiés de armadura azul con rayas de oro, dos pinzas como guadañas y un hacha doble en la punta de la cola.
 
 ![El Lightdrog Oscuro y el Skylance Oscuro en el bestiario](docs/capturas/oscuros_bestiario.jpg)
 

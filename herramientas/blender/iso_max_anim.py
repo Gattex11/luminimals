@@ -16,7 +16,9 @@ Max: largo como un ciempies (1.25 m), un par de garras delante y 7 pares de pata
   dodge 0.9 s           se escurre de lado serpenteando
 Patas: casi verticales bajo el cuerpo -> canales del mundo de anim_v2: 'rx' adelante/atras (negativo =
 la punta hacia -Y) y 'ry' arriba/afuera. pata(ch, i, lado, adelante, sube, rodilla) en grados.
-Uso: blender --background isopod_max_trabajo.blend --python iso_max_anim.py -- <salida.glb> [dir_renders|-]
+PERFIL 'dark' (Isopod Oscuro, isodark_rig.py): las mismas animaciones con su cuerpo: 6 pares de patas (la
+primera es la garrita de delante), sin antenas (sus canales se ignoran) y un hacha rigida en la cola.
+Uso: blender --background isopod_max_trabajo.blend --python iso_max_anim.py -- <salida.glb> [dir_renders|-] [max|dark]
 """
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,8 +28,12 @@ import iso_anim_comun as IC
 args = sys.argv[sys.argv.index('--') + 1:]
 GLB = args[0]
 RENDERS = args[1] if len(args) > 1 and args[1] != '-' else None
-IC.preparar('IsoMax_rig', 'IsoMax')
-N_PATAS = 7
+PERFIL = args[2] if len(args) > 2 else 'max'
+RIG, MALLA, N_PATAS, TAG = {'max': ('IsoMax_rig', 'IsoMax', 7, 'iso_max'),
+                            'dark': ('IsoDark_rig', 'IsoDark', 6, 'iso_dark')}[PERFIL]
+# cuanto suben las garras: las del Oscuro son guadanas largas hacia delante y, alzadas del todo, se deforman
+ALZA_GARRA = {'max': 1.0, 'dark': 0.45}[PERFIL]
+IC.preparar(RIG, MALLA)
 
 
 def pata(ch, i, lado, adelante=0.0, sube=0.0, rodilla=0.0):
@@ -55,7 +61,7 @@ def serpentea(ch, fase, amp):
 def garras(ch, alza=0.0, abre=0.0, cierra=0.0):
     """alza: las garras arriba y adelante · abre: hacia afuera · cierra: dobla la punta hacia el cuerpo"""
     for lado, sg in LADOS:
-        mix(ch, (f'garra.{lado}', 'rx'), -alza)
+        mix(ch, (f'garra.{lado}', 'rx'), -alza * ALZA_GARRA)
         mix(ch, (f'garra.{lado}', 'ry'), -sg * abre)
         mix(ch, (f'garra2.{lado}', 'rx'), cierra)
 
@@ -217,7 +223,7 @@ def victory(f, n):
     mix(ch, ('head', 'up'), -10 * alza)
     for lado, sg in LADOS:                                # golpea el aire con las garras, por turnos
         ph = f * 0.55 + (0.0 if lado == 'L' else math.pi)
-        mix(ch, (f'garra.{lado}', 'rx'), -alza * (45 + 25 * sin(ph)))
+        mix(ch, (f'garra.{lado}', 'rx'), -alza * (45 + 25 * sin(ph)) * ALZA_GARRA)
         mix(ch, (f'garra.{lado}', 'ry'), -sg * alza * 15)
         mix(ch, (f'garra2.{lado}', 'rx'), alza * 30 * (1 - chasquido(f, 8, 4)))
         pata(ch, 1, lado, alza * 20, alza * 25, 20 * alza)
@@ -259,7 +265,7 @@ def idle_action(f, n):
     mix(ch, ('head', 'left'), 10 * tantea * sin(f * 0.22))
     antenas(ch, f * 0.55, 5 + 8 * tantea, abre=6 + 8 * tantea, fwd=12 * tantea)
     limpia = T([(38, 0, 'io'), (46, 1, 'out'), (62, 1, 'io'), (68, 0, 'io')], f)
-    mix(ch, ('garra.L', 'rx'), -limpia * (70 + 8 * sin(f * 1.3)))    # se peina la antena con la garra
+    mix(ch, ('garra.L', 'rx'), -limpia * (70 + 8 * sin(f * 1.3)) * ALZA_GARRA)    # se peina la antena con la garra
     mix(ch, ('garra.L', 'ry'), limpia * 10)
     mix(ch, ('garra2.L', 'rx'), limpia * 30)
     mix(ch, ('ant1.L', 'fwd'), limpia * 30)
@@ -306,4 +312,4 @@ ANIMS = [  # nombre, funcion, segundos, bucle
 ]
 
 
-IC.hornear_todo(ANIMS, GLB, RENDERS, 'iso_max')
+IC.hornear_todo(ANIMS, GLB, RENDERS, TAG)

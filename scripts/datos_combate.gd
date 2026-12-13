@@ -113,6 +113,10 @@ const OSCUROS := {
 		"retrato": "retratos/skylance_oscuro.png", "tipo": "Agua · Sombra",
 		"texto": "Un Skylance Max que se hundió en el abismo. Su cuerpo se volvió una armadura de metal al rojo, sus alas son cuchillas violetas y aún arrastra al cuello la cadena que no logró romper.",
 		"efecto": "se cubrirá de metal y cuchillas"},
+	"isopod": {"glb": "criaturas/propias/isopod_dark.glb", "nombre": "Isopod Oscuro", "clave": "isopod_oscuro",
+		"retrato": "retratos/isopod_oscuro.png", "tipo": "Agua · Sombra",
+		"texto": "Un Isopod Max que se enterró en el fondo más negro del mar. Salió convertido en un escorpión de armadura azul con rayas de oro, dos pinzas como guadañas y un hacha doble en la punta de la cola.",
+		"efecto": "se cubrirá de una armadura de pinzas y cuchillas"},
 }
 
 

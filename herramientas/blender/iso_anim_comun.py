@@ -110,7 +110,10 @@ def hornear(nombre, fn, seg, bucle):
     if bucle:
         frames.append(dict(frames[0]))
     scn = bpy.context.scene
+    huesos = arm.pose.bones
     for f, chans in enumerate(frames):
+        for k in [k for k in chans if k[0] not in huesos]:       # huesos que esta criatura no tiene (antenas...)
+            del chans[k]
         aire = max(0.0, chans.pop(('root', 'wz'), 0.0))
         rig.apply(f + 1, chans)
         scn.frame_set(f + 1)

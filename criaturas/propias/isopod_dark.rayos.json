@@ -1,0 +1,16 @@
+{
+ "_electrico": false,
+ "_escala": 3.08,
+ "_material": {
+  "metal": 0.0,
+  "brillo": 0.32,
+  "plastico": 0.5
+ },
+ "_golpes": {
+  "attack0": 0.96,
+  "ataque_pisoton": 1.52,
+  "ataque_latido": 1.44,
+  "ataque_sobrecarga": 1.76
+ },
+ "_sonidos": "isopod_max"
+}
