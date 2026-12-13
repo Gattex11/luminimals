@@ -18,6 +18,8 @@ const Proyectil := preload("res://scripts/proyectil.gd")
 ## ATAQUES QUE LLEGAN: los fisicos se lanzan contra el rival (embestida) y vuelven a su sitio; los de distancia
 ## disparan un proyectil que vuela los ultimos VUELO segundos y llega justo cuando conecta el golpe.
 const VUELO := 0.55
+const GOLPE_DB := 5.0             # volumen de la biblioteca de impactos (vienen a -10,7 dB): casi a la par del sonido mas
+                                  # fuerte de cada ataque, que nivelar_eventos.py deja en -4 dB
 const MARGEN_CONTACTO := 0.12     # m que se quedan los morros al embestir (se tocan sin atravesarse)
 var _casa: Dictionary = {}        # luchador -> z de su sitio
 var _frente: Dictionary = {}      # luchador -> m del centro al morro
@@ -25,6 +27,9 @@ var _alto: Dictionary = {}        # luchador -> altura del cuerpo
 var _estilo_proy: Dictionary = {}      # luchador -> estilo de su proyectil
 var _embestida: Dictionary = {}   # luchador -> Tween de ida o vuelta
 var _proy: Dictionary = {}        # luchador -> {"nodo", "desde", "hasta", "atk"}
+var _golpes_sfx: Dictionary = {}  # "<tipo>_<n>" -> AudioStreamWAV (biblioteca criaturas/golpes, ver DatosCombate.GOLPES)
+var _golpes_pl: Array = []        # reproductores para los impactos (pueden solaparse)
+var _golpes_n := 0
 const PROGRESO := "user://progreso.json"
 const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
@@ -694,6 +699,7 @@ func _on_golpe(quien, atk: Dictionary) -> void:
 	var objetivo = rival if quien == jugador else jugador
 	var r: Array = objetivo.recibir(atk.dano * quien.fuerza)
 	_efecto_golpe(quien, objetivo, atk, r[0])
+	_sonido_golpe(quien, atk, r[0])
 	if r[0] != "esquiva":
 		_retroceso(objetivo, {"bloqueo": 0.35, "rotura": 1.2}.get(r[0], 0.7 + atk.dano / 34.0 * 0.5))
 	if (r[0] == "golpe" or r[0] == "rotura") and not objetivo.muerto:
@@ -1479,6 +1485,32 @@ func _remolino_fx(l, espera: float, dura: float) -> void:
 func _punto_impacto(atacante, objetivo, altura: float) -> Vector3:
 	return Vector3(objetivo.cuerpo.global_position.x, objetivo.global_position.y + _alto[objetivo] * altura,
 		objetivo.position.z - _sentido(atacante) * _frente[objetivo] * 0.7)
+
+
+## Suena el TIPO DE GOLPE del ataque (cortante, cuchilla, aplastante, electrico, acuatico): una variante al azar.
+## Entero si entra, mas fuerte si rompe la guardia, flojo si lo para el escudo y nada si lo esquivan.
+## Cuanto mas grande el atacante, un poco mas grave.
+func _sonido_golpe(quien, atk: Dictionary, resultado: String) -> void:
+	var tipo := String(atk.get("golpe", ""))
+	if tipo == "" or resultado == "esquiva":
+		return
+	var clave := "%s_%d" % [tipo, randi_range(1, 3)]
+	if not _golpes_sfx.has(clave):
+		var f := base_dir.path_join("criaturas/golpes/golpe_%s.wav" % clave)
+		_golpes_sfx[clave] = AudioStreamWAV.load_from_file(f) if FileAccess.file_exists(f) else null
+	if _golpes_sfx[clave] == null:
+		return
+	if _golpes_pl.is_empty():
+		for i in 4:
+			var pl := AudioStreamPlayer.new()
+			add_child(pl)
+			_golpes_pl.append(pl)
+	var pl: AudioStreamPlayer = _golpes_pl[_golpes_n]
+	_golpes_n = (_golpes_n + 1) % _golpes_pl.size()
+	pl.stream = _golpes_sfx[clave]
+	pl.volume_db = GOLPE_DB + {"bloqueo": -8.0, "rotura": 2.0}.get(resultado, 0.0) - (3.0 if quien == rival else 0.0)
+	pl.pitch_scale = clampf(1.12 - 0.06 * _tamano(quien), 0.88, 1.12) * randf_range(0.97, 1.03)
+	pl.play()
 
 
 func _efecto_golpe(quien, objetivo, atk: Dictionary, resultado: String) -> void:

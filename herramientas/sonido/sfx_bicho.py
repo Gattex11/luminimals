@@ -2,11 +2,11 @@
 
 La quitina suena como un plastico duro y hueco: golpes muy cortos y secos con dos o tres resonancias medias
 que se apagan enseguida (nada de la cola larga del metal).
-  bicho_pinchazo   el aguijonazo: chasquido seco, crujido de placas que ceden (racimo de micro-chasquidos),
-                   un toque humedo que baja de tono y un golpe sordo de cuerpo
-  bicho_chasquido  las pinzas cerrandose: clac-clac de dos placas de caparazon chocando
-Y sus entradas en el eventos.json (attack0, ataque_pisoton y ataque_sobrecarga, en el instante del golpe);
-el resto del json no se toca.
+  bicho_chasquido  las pinzas cerrandose: clac-clac de dos placas de caparazon chocando (sonido del cuerpo:
+                   va en el eventos.json de cada Isopod, justo antes de que muerda la Ventosa)
+  pinchazo()       el aguijonazo (chasquido seco, crujido de placas, toque humedo y golpe sordo): no se guarda
+                   aqui, lo usa la biblioteca de impactos (sfx_golpes.py) en el tipo "cortante"
+El resto del eventos.json no se toca.
 
 Uso: python sfx_bicho.py <carpeta <isopod>.sonidos> [afinacion]
   afinacion: cuanto mas pequeno, mas agudo (Pup 1.3, Colt 1.12, Max 1.0; el Oscuro usa los del Max)
@@ -100,24 +100,23 @@ def guardar(ruta, x):
 
 # instantes de golpe (iso_max_anim.py / .rayos.json "_golpes"): attack0 0.96, ataque_pisoton 1.52, ataque_sobrecarga 1.76
 NUEVOS = {
-    'attack0': [[0.93, 'bicho_chasquido', -4.0], [0.96, 'bicho_pinchazo', 0.0]],      # cierra las garras y pincha
-    'ataque_pisoton': [[1.52, 'bicho_pinchazo', -3.0]],                                # el rodillo se clava al chocar
-    'ataque_sobrecarga': [[1.77, 'bicho_pinchazo', -2.0]],                             # la bola acorazada cae encima
+    'attack0': [[0.93, 'bicho_chasquido', -4.0]],      # cierra las garras justo antes de morder
 }
 
 if __name__ == '__main__':
     out = sys.argv[1]
     k = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
-    for nombre, fn in (('bicho_pinchazo', pinchazo), ('bicho_chasquido', chasquido)):
+    for nombre, fn in (('bicho_chasquido', chasquido),):
         x = afinar(fn(), k)
         guardar(os.path.join(out, nombre + '.wav'), x)
         print('%-16s %.2f s' % (nombre, len(x) / SR))
     jf = os.path.join(out, 'eventos.json')
     with open(jf, encoding='utf-8') as f:
         eventos = json.load(f)
+    for anim in list(eventos):                          # se puede repetir sin duplicar
+        eventos[anim] = [e for e in eventos[anim] if not str(e[1]).startswith('bicho_')]
     for anim, evs in NUEVOS.items():
-        lista = [e for e in eventos.get(anim, []) if not str(e[1]).startswith('bicho_')]   # se puede repetir sin duplicar
-        eventos[anim] = lista + evs
+        eventos[anim] = eventos.get(anim, []) + evs
     with open(jf, 'w', encoding='utf-8') as f:
         json.dump(eventos, f, indent=1)
     print('eventos.json')

@@ -28,45 +28,52 @@ static func golpe_en(atk: Dictionary) -> float:
 	return float(TIPOS[atk.tipo].golpe_en)
 
 
+## TIPO DE GOLPE ("golpe"): como SUENA el ataque al conectar. combate.gd toca una variante al azar de la
+## biblioteca criaturas/golpes/golpe_<tipo>_N.wav (herramientas/sonido/sfx_golpes.py); un ataque nuevo solo elige tipo.
+##   cortante (zarpazo, pinzas) · cuchilla (hoja de metal) · aplastante (peso) · electrico · acuatico · mordisco ·
+##   punzante (aguijon, lanza, pico) · fuego · hielo · veneno · sombra · viento · tierra (temblor, rocas)
+const GOLPES := ["cortante", "cuchilla", "aplastante", "electrico", "acuatico", "mordisco", "punzante",
+	"fuego", "hielo", "veneno", "sombra", "viento", "tierra"]
+
 const ATAQUES := [
-	{"tecla": KEY_1, "tipo": "basico", "nombre": "Pisotón", "desc": "Pisa fuerte y suelta un anillo de chispas. El más barato.",
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Pisotón", "golpe": "aplastante", "desc": "Pisa fuerte y suelta un anillo de chispas. El más barato.",
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
-	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Latido eléctrico", "desc": "Dispara una descarga desde el corazón. Lento, pero rinde mucho.",
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Latido eléctrico", "golpe": "electrico", "desc": "Dispara una descarga desde el corazón. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "desc": "Salta encima del rival entre rayos. Casi sin preparación: la velocidad se paga.",
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "golpe": "electrico", "desc": "Salta encima del rival entre rayos. Casi sin preparación: la velocidad se paga.",
 	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Sobrecarga", "desc": "Se carga hasta reventar en una tormenta. Devastador, pero agota.",
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Sobrecarga", "golpe": "electrico", "desc": "Se carga hasta reventar en una tormenta. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
 ## Lightdrog MAX (y su forma oscura): en vez del Pisoton, la maza de pinchos de la punta de la cola.
 ## Mismo tipo (basico: mismo coste e instante del golpe), pega algo mas: es su ataque de firma.
-const MAZAZO := {"tecla": KEY_1, "tipo": "basico", "nombre": "Mazazo de cola",
+const MAZAZO := {"tecla": KEY_1, "tipo": "basico", "nombre": "Mazazo de cola", "golpe": "aplastante",
 	"desc": "Se da media vuelta, alza la maza de pinchos de la cola como un escorpión y la estrella encima del rival. El más barato.",
 	"anim": "ataque_mazazo", "dano": 10.0, "cd": 0.0, "pips": 1, "glifo": "maza"}
 
 ## El Skylance usa las mismas animaciones (en version voladora) y los mismos numeros: solo cambian
 ## los nombres y las descripciones, con ataques de agua en lugar de electricidad.
 const ATAQUES_SKY := [
-	{"tecla": KEY_1, "tipo": "basico", "nombre": "Coletazo", "desc": "Azota el aire con la cola y levanta una ola de espuma. El más barato.",
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Coletazo", "golpe": "acuatico", "desc": "Azota el aire con la cola y levanta una ola de espuma. El más barato.",
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
-	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro a presión", "desc": "Dispara un chorro de agua desde el pico. Lento, pero rinde mucho.",
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro a presión", "golpe": "acuatico", "desc": "Dispara un chorro de agua desde el pico. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Casi sin preparación: la velocidad se paga.",
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "golpe": "cuchilla", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Casi sin preparación: la velocidad se paga.",
 	 "anim": "ataque_cuchillas", "dano": 12.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "golpe": "acuatico", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 
 ## El Isopod: mismas teclas y numeros, pero sus ataques son de isopodo marino (ventosa, rodar en bola, chorro)
 const ATAQUES_ISO := [
-	{"tecla": KEY_1, "tipo": "basico", "nombre": "Rodillo", "desc": "Se enrosca en bola y rueda contra el rival. El más barato.",
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Rodillo", "golpe": "aplastante", "desc": "Se enrosca en bola y rueda contra el rival. El más barato.",
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
-	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro de marea", "desc": "Se alza sobre las patas de atrás y escupe agua a presión. Lento, pero rinde mucho.",
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro de marea", "golpe": "acuatico", "desc": "Se alza sobre las patas de atrás y escupe agua a presión. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "desc": "Se lanza con la boca de ventosa por delante. Casi sin preparación: la velocidad se paga.",
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "golpe": "cortante", "desc": "Se lanza con la boca de ventosa por delante. Casi sin preparación: la velocidad se paga.",
 	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "golpe": "tierra", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
 

@@ -4,8 +4,8 @@ Una hoja de metal fina suena por sus MODOS de vibracion: frecuencias agudas, ina
 Cada sonido es una forma distinta de EXCITAR ese banco de modos (y un poco de aire):
   cuchillas_desenvaina  "shiiing": roce que sube de tono al desplegar las alas + la hoja que se queda vibrando
   cuchillas_silbido     la hoja cortando el aire (soplido que barre de grave a agudo y vuelve) con un hilo metalico
-  cuchillas_tajo        el golpe: chasquido seco, desgarro corto y la hoja zumbando despues
-  cuchillas_rasca       metal contra metal: micro-enganches (stick-slip) cada vez mas rapidos -> chirrido
+El golpe en si (tajo: chasquido, desgarro y la hoja zumbando; rasca: metal contra metal) lo usa la biblioteca
+de impactos (sfx_golpes.py, tipo "cuchilla"), que suena al conectar cualquier ataque de cuchilla.
 Y su entrada en el eventos.json de la animacion ataque_cuchillas (golpe a 0.88 s); el resto del json no se toca.
 
 Uso: python sfx_cuchillas.py <carpeta <skylance>.sonidos> [afinacion]
@@ -167,8 +167,7 @@ if __name__ == '__main__':
     out = sys.argv[1]
     k = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     os.makedirs(out, exist_ok=True)
-    for nombre, fn in (('cuchillas_desenvaina', desenvaina), ('cuchillas_silbido', silbido),
-                       ('cuchillas_tajo', tajo), ('cuchillas_rasca', rasca)):
+    for nombre, fn in (('cuchillas_desenvaina', desenvaina), ('cuchillas_silbido', silbido)):
         x = afinar(fn(), k)
         guardar(os.path.join(out, nombre + '.wav'), x)
         print('%-22s %.2f s' % (nombre, len(x) / SR))
@@ -181,8 +180,7 @@ if __name__ == '__main__':
         'ataque_cuchillas': [
             [0.06, 'cuchillas_desenvaina', -5.0],     # despliega las alas-cuchilla
             [0.42, 'cuchillas_silbido', -2.0],        # sale disparado girando
-            [0.86, 'cuchillas_tajo', 0.0],            # raja al pasar
-            [0.9, 'cuchillas_rasca', -4.0],           # y le rasca la armadura
+            # el tajo al pasar (0.88 s) lo pone el tipo de golpe "cuchilla" (sfx_golpes.py)
             [1.25, 'cuchillas_silbido', -11.0],       # pasa de largo
         ],
     })
