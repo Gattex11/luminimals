@@ -20,7 +20,8 @@ const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no de
 const GUARDIA_DRENA := 4.0              # energia por segundo mientras se mantiene el escudo
 const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con los 2 s minimos, cubrirse cuesta >= 16 (mas que una esquiva perfecta, 6)
 const ESCUDO_MIN := 2.0                 # s: una vez arriba, el escudo no baja antes (cubrirse es un compromiso)
-const ESCUDO_ARRANQUE := 0.5            # s desde que se pone en pose hasta que el escudo protege de verdad
+const ESCUDO_ARRANQUE := 0.3            # s desde que se pone en pose hasta que el escudo protege de verdad
+const ESCUDO_TAM := Vector2(1.9, 1.5)   # m: la pared de hexagonos mide lo mismo para todos (Pup o Max)
 var _guardia_desde := 0.0
 var guardia_aleteando := false          # cubriendose sigue con su animacion de vuelo (el Skylance)
 var _meciendo := false
@@ -43,6 +44,7 @@ var ap: AnimationPlayer
 var skel: Skeleton3D
 var rayos
 var escudo: MeshInstance3D
+var _escudo_centro := Vector3.ZERO      # centro del morro de la criatura (espacio del cuerpo), donde va el escudo
 var ragdoll
 var colores                            # su color propio (colores.gd), si se le ha puesto
 var escala := 1.0                      # tamano de la criatura en el juego ("_escala" en su .rayos.json)
@@ -135,8 +137,8 @@ func colorear(ajuste: Dictionary) -> void:
 	colores.aplicar(ajuste)
 
 
-## ESCUDO: una PARED de hexagonos de energia delante del morro (no una burbuja entera), ligeramente curvada
-## y a la medida de cada criatura (se mide su malla en el espacio del cuerpo)
+## ESCUDO: una PARED de hexagonos de energia delante del morro (no una burbuja entera), ligeramente curvada.
+## Mide lo mismo para todos (ESCUDO_TAM, en metros); de la malla solo se saca donde va (delante del morro)
 func _crear_escudo() -> void:
 	var mn := Vector3(INF, INF, INF)
 	var mx := -mn
@@ -152,15 +154,12 @@ func _crear_escudo() -> void:
 	if mx.x < mn.x:
 		mn = Vector3(-0.4, 0, -0.6)
 		mx = Vector3(0.4, 0.8, 0.6)
-	var alto := maxf(mx.y - mn.y, 0.3)
-	var ancho := maxf(mx.x - mn.x, alto) * 1.25
+	_escudo_centro = Vector3((mn.x + mx.x) * 0.5, mn.y + (mx.y - mn.y) * 0.55, mx.z)
 	escudo = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(ancho, alto * 1.2)
 	q.subdivide_width = 16
 	q.subdivide_depth = 8
 	escudo.mesh = q
-	escudo.position = Vector3((mn.x + mx.x) * 0.5, mn.y + alto * 0.55, mx.z + alto * 0.18)
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
@@ -194,9 +193,9 @@ void fragment() {
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	mat.set_shader_parameter("celdas", Vector2(ancho / alto * 5.0, 5.0))
-	mat.set_shader_parameter("curva", 1.6 / maxf(ancho, 0.3))
+	mat.set_shader_parameter("celdas", Vector2(ESCUDO_TAM.x / ESCUDO_TAM.y * 5.0, 5.0))   # hexagonos del mismo tamano en todos
 	escudo.material_override = mat
+	_medir_escudo()
 	escudo.visible = false
 	cuerpo.add_child(escudo)
 
@@ -290,6 +289,15 @@ func atacar(atk: Dictionary) -> bool:
 	return true
 
 
+## Tamano fijo en metros: el escudo cuelga del cuerpo (que va escalado), asi que se deshace su escala
+func _medir_escudo() -> void:
+	var k := 1.0 / maxf(cuerpo.scale.x, 0.01)
+	(escudo.mesh as QuadMesh).size = ESCUDO_TAM * k
+	var y := maxf(_escudo_centro.y, ESCUDO_TAM.y * 0.5 * k)    # que no se meta en el suelo en los pequenos
+	escudo.position = Vector3(_escudo_centro.x, y, _escudo_centro.z + 0.28 * k)
+	(escudo.material_override as ShaderMaterial).set_shader_parameter("curva", 1.6 / (ESCUDO_TAM.x * k))   # misma curva
+
+
 ## El escudo protege de verdad (no solo la pose): pasado ESCUDO_ARRANQUE desde que se subio
 func escudo_activo() -> bool:
 	return guardia and _reloj - _guardia_desde >= ESCUDO_ARRANQUE
@@ -305,6 +313,7 @@ func poner_guardia(on: bool) -> void:
 		_guardia_desde = _reloj
 		# se planta en pose (o sigue aleteando si vuela): el escudo aun tarda ESCUDO_ARRANQUE en salir
 		reproducir("idle" if guardia_aleteando else "shield", 1.25 if guardia_aleteando else 1.0, 0.1)
+		_medir_escudo()                         # en la arena la escala del cuerpo cambia despues de cargar
 		escudo.scale = Vector3.ONE * 0.3
 		var tw := create_tween()
 		tw.tween_interval(ESCUDO_ARRANQUE)
