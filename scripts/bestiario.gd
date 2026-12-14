@@ -122,6 +122,8 @@ func _ready() -> void:
 			get_tree().create_timer(tr_ + 1.5).timeout.connect(_usar_runa)
 		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance / 2 Isopod
 			linea = clampi(int(a.get_slice("=", 1)), 0, LINEAS.size() - 1)
+		if a.begins_with("--ficha="):                      # pruebas: abre esa forma (0 Pup / 1 Colt / 2 Max)
+			_sel_ini = int(a.get_slice("=", 1))
 	var d = {}
 	if FileAccess.file_exists(PROGRESO):
 		d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
