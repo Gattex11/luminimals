@@ -30,6 +30,9 @@ var _proy: Dictionary = {}        # luchador -> {"nodo", "desde", "hasta", "atk"
 var _golpes_sfx: Dictionary = {}  # "<tipo>_<n>" -> AudioStreamWAV (biblioteca criaturas/golpes, ver DatosCombate.GOLPES)
 var _golpes_pl: Array = []        # reproductores para los impactos (pueden solaparse)
 var _golpes_n := 0
+var _carga_pl: Dictionary = {}    # luchador -> AudioStreamPlayer de su sonido de anticipacion (carga_<tipo>.wav)
+const CARGA_DUR := 2.4            # lo que dura cada carga (herramientas/sonido/sfx_carga.py): acaba en el climax
+const CARGA_DB := {"rival": 1.0, "jugador": -6.0}   # la del rival se oye mas: es la que te avisa
 const PROGRESO := "user://progreso.json"
 const CRIATURA := "criaturas/propias/perro_dragon1.glb"      # el rival: un Lightdrog salvaje
 
@@ -689,6 +692,7 @@ func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> v
 
 func _on_empieza_ataque(quien, atk: Dictionary) -> void:
 	_embestir(quien, atk)                         # su coreografia (los de distancia tambien se mueven)
+	_sonido_carga(quien, atk)
 	if quien == jugador:
 		_ia_reacciona(atk)
 
@@ -1487,6 +1491,39 @@ func _punto_impacto(atacante, objetivo, altura: float) -> Vector3:
 		objetivo.position.z - _sentido(atacante) * _frente[objetivo] * 0.7)
 
 
+## ANTICIPACION: al empezar un ataque suena la carga de su tipo de golpe, que crece hasta su climax JUSTO en el
+## instante del golpe (se empieza a mitad si el ataque es mas corto que la carga). Asi el ataque se OYE venir.
+func _sonido_carga(quien, atk: Dictionary) -> void:
+	var tipo := String(atk.get("golpe", ""))
+	var falta: float = quien.tiempo_hasta_golpe()
+	if tipo == "" or falta == INF:
+		return
+	var clave := "carga_" + tipo
+	if not _golpes_sfx.has(clave):
+		var f := base_dir.path_join("criaturas/golpes/%s.wav" % clave)
+		_golpes_sfx[clave] = AudioStreamWAV.load_from_file(f) if FileAccess.file_exists(f) else null
+	if _golpes_sfx[clave] == null:
+		return
+	if not _carga_pl.has(quien):
+		_carga_pl[quien] = AudioStreamPlayer.new()
+		add_child(_carga_pl[quien])
+	var pl: AudioStreamPlayer = _carga_pl[quien]
+	pl.stream = _golpes_sfx[clave]
+	pl.volume_db = float(CARGA_DB["rival" if quien == rival else "jugador"])
+	pl.pitch_scale = 1.0
+	pl.play(maxf(CARGA_DUR - falta, 0.0))
+
+
+## Si le cortan el ataque (le golpean, se cubre...), su carga se apaga en vez de llegar a un climax sin golpe
+func _cortar_cargas() -> void:
+	for l in _carga_pl:
+		var pl: AudioStreamPlayer = _carga_pl[l]
+		if pl.playing and l.tiempo_hasta_golpe() == INF:
+			pl.volume_db -= 1.5                     # se desvanece en unos fotogramas
+			if pl.volume_db < -40.0:
+				pl.stop()
+
+
 ## Suena el TIPO DE GOLPE del ataque (cortante, cuchilla, aplastante, electrico, acuatico): una variante al azar.
 ## Entero si entra, mas fuerte si rompe la guardia, flojo si lo para el escudo y nada si lo esquivan.
 ## Cuanto mas grande el atacante, un poco mas grave.
@@ -1534,6 +1571,7 @@ func _quitar_proyectil(l, con_impacto: bool) -> void:
 
 ## Cada fotograma: proyectiles en vuelo (llegan justo al conectar) y vuelta a casa de los que embistieron
 func _tick_ataques(delta: float) -> void:
+	_cortar_cargas()
 	for l in [jugador, rival]:
 		var falta: float = l.tiempo_hasta_golpe()
 		if _proy.has(l):

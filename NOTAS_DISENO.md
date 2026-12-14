@@ -59,6 +59,8 @@ Cada ataque lleva un **tipo de golpe** (`"golpe"` en `datos_combate.gd`, lista e
 | **Sombra** | oscuridad: un golpe que crece al revés, zumbido grave que late y eco hueco | (libre: pensado para las formas oscuras) |
 | **Viento** | ráfaga: soplido que barre de grave a agudo, silbido y golpe de aire | (libre) |
 
+**Anticipación (los ataques se oyen venir)**: al empezar un ataque suena la **carga** de su tipo de golpe (`criaturas/golpes/carga_<tipo>.wav`, `herramientas/sonido/sfx_carga.py`): algo que se prepara y crece hasta su clímax, que cae **justo en el instante del golpe**, donde entra el impacto. Ejemplos: la hoja que se afila (cortante), el condensador que se carga (eléctrico), el remolino de agua (acuático), el suelo que empieza a temblar (tierra) o la oscuridad que se traga el aire (sombra). Todas duran 2,4 s; para un ataque más corto, `combate.gd` (`_sonido_carga`) la empieza a mitad para que el clímax siga cayendo en el golpe. La del **rival** suena más (`CARGA_DB`): es la que te avisa para cubrirte o esquivar sin tener que vigilarle. Si le cortan el ataque, la carga se desvanece.
+
 **Volumen nivelado**: ningún ataque suena mucho más fuerte que otro. `herramientas/sonido/nivelar_eventos.py` mide, en cada animación de ataque de cada `eventos.json`, lo fuerte que suena cada evento (el tramo de 100 ms más fuerte del `.wav` más su volumen) y desplaza todos los volúmenes de esa animación para que el más fuerte quede en **−4 dB**. Respeta la mezcla interna del ataque, pero los truenos del Lightdrog ya no van 15 dB por encima del agua y las cuchillas. Hay que volver a pasarlo al añadir o cambiar sonidos de ataque. La biblioteca de impactos se guarda toda al mismo volumen (−10,7 dB) y `combate.gd` la toca a `GOLPE_DB` (+5 dB).
 
 ## Defensa
