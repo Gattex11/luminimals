@@ -1,10 +1,12 @@
 extends Control
-## FONDO DE CONSOLA para el mapa y el catalogo: degradado azul, anillos de HUD que giran despacio alrededor
-## del centro, una reticula fina y lineas de barrido. Todo dibujado aqui (sin imagenes).
+## FONDO DE CONSOLA para el mapa y el catalogo, con los colores del juego (morado y naranja, como el menu):
+## degradado morado, un resplandor naranja detras del centro, anillos de HUD que giran despacio, una reticula
+## fina y lineas de barrido. Todo dibujado aqui (sin imagenes).
 
-const ARRIBA := Color("#1b2d9a")
-const ABAJO := Color("#3d63e0")
-const TRAZO := Color(0.75, 0.85, 1.0, 0.13)
+const ARRIBA := Color("#1e0b4a")
+const ABAJO := Color("#5a26b8")
+const NARANJA := Color("#ff8a1a")
+const TRAZO := Color(1.0, 0.72, 0.42, 0.16)
 
 var centro := Vector2(0.5, 0.5)          # donde se centran los anillos (fraccion de la pantalla)
 var _t := 0.0
@@ -27,6 +29,11 @@ func _draw() -> void:
 	for i in n:
 		var y0 := s.y * i / n
 		draw_rect(Rect2(0, y0, s.x, s.y / n + 1), ARRIBA.lerp(ABAJO, float(i) / (n - 1)))
+	# resplandor naranja detras del centro (circulos superpuestos muy suaves)
+	var cc := s * centro
+	for k in 14:
+		var rr := s.y * (0.62 - k * 0.035)
+		draw_circle(cc, rr, Color(NARANJA, 0.018 + 0.004 * k))
 	# reticula
 	var paso := 64.0
 	var x := fmod(_t * 6.0, paso)

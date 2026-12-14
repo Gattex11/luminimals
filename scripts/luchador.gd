@@ -107,7 +107,7 @@ func cargar(path: String) -> bool:
 	return true
 
 
-## Sin especular ni Fresnel (igual que en el visor)
+## Sin especular ni Fresnel (igual que en el visor), y con mipmaps
 func _mate(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m: Mesh = (mi as MeshInstance3D).mesh
@@ -117,6 +117,16 @@ func _mate(root: Node) -> void:
 			var mat := m.surface_get_material(s) as BaseMaterial3D
 			if mat == null:
 				continue
+			# mipmaps: el glb se carga en tiempo de ejecucion y su textura llega sin ellos; con los atlas muy
+			# troceados (como el del Isopod Oscuro) eso hace que la textura "granule" en cuanto se ve un poco lejos
+			var tex := mat.albedo_texture
+			if tex != null:
+				var img := tex.get_image()
+				if img != null and not img.has_mipmaps():
+					if img.is_compressed():
+						img.decompress()
+					img.generate_mipmaps()
+					mat.albedo_texture = ImageTexture.create_from_image(img)
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 			mat.metallic = 0.0

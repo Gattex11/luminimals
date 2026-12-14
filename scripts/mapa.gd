@@ -1,6 +1,6 @@
 extends Node3D
-## MAPA DEL MUNDO: la puerta del modo historia, con aspecto de consola portatil: fondo azul con anillos de HUD,
-## un globo con los continentes en blanco sobre el oceano azul (Natural Earth, mapa/tierra.png) y DESTINOS
+## MAPA DEL MUNDO: la puerta del modo historia, con aspecto de consola portatil: fondo morado y naranja con
+## anillos de HUD, la Tierra como un HOLOGRAMA cian (continentes de Natural Earth, mapa/tierra.png) y DESTINOS
 ## marcados con estrellas:
 ##   · HISTORIA (dorado): capitulos para avanzar (cazar criaturas nuevas)
 ##   · COMBATE  (rojo):   sitios para pelear y ganar chispas
@@ -16,7 +16,7 @@ const ROJO := Color("#ff5a4f")
 const GRIS := Color(0.55, 0.6, 0.68)
 const VERDE := Color("#5ad1a0")
 const CIAN := Color("#7fe8ff")
-const PANEL_BG := Color(0.07, 0.13, 0.48, 0.94)
+const PANEL_BG := Color(0.2, 0.08, 0.42, 0.94)
 const UI := preload("res://scripts/consola_ui.gd")
 const FondoHud := preload("res://scripts/fondo_hud.gd")
 
@@ -209,6 +209,7 @@ func _planeta() -> void:
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
+render_mode unshaded;
 uniform sampler2D tierra : filter_linear, repeat_enable;   // mapa/tierra.png: R costa, G interior
 varying vec3 dir;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -238,36 +239,33 @@ float altura(vec3 d) {
 	}
 	return h;
 }
-vec3 color_de(vec3 d, float h) {
-	if (h < 0.0) {
-		// oceano azul de consola: mas hondo mar adentro, una franja clara junto a la costa
-		vec3 col = mix(vec3(0.04, 0.13, 0.55), vec3(0.12, 0.32, 0.88), smoothstep(-0.3, -0.03, h));
-		return mix(col, vec3(0.45, 0.68, 1.0), smoothstep(-0.012, 0.0, h) * 0.7);
-	}
-	// tierra blanca, apenas azulada en lo alto
-	return mix(vec3(0.97, 0.98, 1.0), vec3(0.8, 0.86, 0.98), smoothstep(0.08, 0.28, h));
-}
 void vertex() { dir = normalize(VERTEX); }
+// HOLOGRAMA: sin luz (no refleja nada), continentes de luz cian sobre un oceano oscuro, costas que brillan,
+// trama de puntos en tierra, meridianos y paralelos, borde encendido y lineas de barrido que suben
 void fragment() {
 	vec3 d = normalize(dir);
 	float h = altura(d);
-	vec3 col = color_de(d, h);
-	ALBEDO = col;
-	if (h < 0.0) {
-		ROUGHNESS = 0.35; SPECULAR = 0.5;
-		EMISSION = col * 0.35;
-	} else {
-		ROUGHNESS = 0.92; SPECULAR = 0.1;
-		EMISSION = col * 0.3;
-		// relieve: normal por diferencias de la altura
-		vec3 t1 = normalize(cross(d, vec3(0.0, 1.0, 0.001)));
-		vec3 t2 = cross(d, t1);
-		float e = 0.004;
-		float h1 = altura(normalize(d + t1 * e));
-		float h2 = altura(normalize(d + t2 * e));
-		vec3 n = normalize(d - (t1 * (h1 - h) + t2 * (h2 - h)) / e * 0.03);
-		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
-	}
+	vec2 uv = uv_de(d);
+	float tierra_ = smoothstep(-0.004, 0.004, h);
+	float costa = 1.0 - smoothstep(0.0, 0.012, abs(h));
+	// trama de puntos sobre la tierra (como un holograma de baja resolucion)
+	vec2 rej = vec2(uv.x * 360.0, uv.y * 180.0);
+	vec2 f = fract(rej) - 0.5;
+	float punto = smoothstep(0.42, 0.18, length(f * vec2(max(sqrt(1.0 - d.y * d.y), 0.15), 1.0)));
+	// meridianos y paralelos cada 15 grados
+	vec2 g = abs(fract(vec2(uv.x * 24.0, uv.y * 12.0) + 0.5) - 0.5);
+	float malla = max(1.0 - smoothstep(0.0, 0.03, g.x * sqrt(max(1.0 - d.y * d.y, 0.01))), 1.0 - smoothstep(0.0, 0.03, g.y));
+	float borde = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	float barrido = 0.85 + 0.15 * sin(FRAGCOORD.y * 0.9 - TIME * 6.0);
+	float pulso = smoothstep(0.96, 1.0, sin(uv.y * 40.0 + TIME * 1.5));
+	vec3 cian = vec3(0.35, 0.92, 1.0);
+	vec3 col = vec3(0.03, 0.04, 0.16);                                 // oceano: fondo oscuro del holograma
+	col += cian * malla * 0.16 * (1.0 - tierra_);
+	col += cian * tierra_ * (0.22 + 0.55 * punto);
+	col += vec3(0.75, 1.0, 1.0) * costa * 0.9;
+	col += cian * pulso * 0.12;
+	col += cian * borde * 0.9;
+	ALBEDO = col * barrido;
 }
 """
 	var m := ShaderMaterial.new()
@@ -278,7 +276,7 @@ void fragment() {
 		m.set_shader_parameter("tierra", ImageTexture.create_from_image(img))
 	tierra.material_override = m
 	add_child(tierra)
-	# atmosfera: halo azul en el borde
+	# halo cian en el borde del holograma
 	var atm := MeshInstance3D.new()
 	var sa := SphereMesh.new()
 	sa.radius = R * 1.09; sa.height = 2 * R * 1.09
@@ -292,7 +290,7 @@ void fragment() {
 	// cara de dentro de una esfera mayor: brilla en el borde del planeta y se apaga hacia fuera
 	float f = clamp(dot(-NORMAL, VIEW), 0.0, 1.0);
 	float halo = pow(f, 7.0) * 1.0 + pow(f, 2.5) * 0.12;
-	ALBEDO = vec3(0.75, 0.88, 1.0) * halo;
+	ALBEDO = vec3(0.35, 0.92, 1.0) * halo;
 }
 """
 	var ma := ShaderMaterial.new()
@@ -310,7 +308,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never;
 void fragment() {
 	float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	ALBEDO = vec3(0.7, 0.85, 1.0) * pow(f, 3.0) * 0.9;
+	ALBEDO = vec3(0.35, 0.92, 1.0) * pow(f, 3.0) * 0.6;
 }
 """
 	var mr := ShaderMaterial.new()

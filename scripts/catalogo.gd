@@ -174,7 +174,7 @@ func _celda(fila: int, col: int, pos: Vector2) -> Dictionary:
 	if not d.is_empty():
 		ret.texture = _textura(d.retrato)
 		if not d.tiene:
-			ret.modulate = Color(0.03, 0.06, 0.25, 0.92)          # silueta: aun no la tienes
+			ret.modulate = Color(0.12, 0.04, 0.25, 0.92)          # silueta: aun no la tienes
 		var marca := UI.etiqueta(["PUP", "COLT", "MAX"][fila] if pagina == 0 else "OSCURO", 17,
 			Color.WHITE if d.tiene else Color(1, 1, 1, 0.45), 900, 5, UI.TINTA)
 		marca.position = Vector2(b.size.x - 92, b.size.y - 30)
@@ -262,14 +262,14 @@ func _ampliar() -> void:
 	move_child(ampliada, fundido.get_index())
 	var velo := ColorRect.new()
 	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	velo.color = Color(0.02, 0.04, 0.2, 0.7)
+	velo.color = Color(0.08, 0.02, 0.18, 0.7)
 	velo.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _cerrar_ampliada())
 	ampliada.add_child(velo)
 	var p := Panel.new()
 	p.set_anchors_preset(Control.PRESET_CENTER)
 	p.offset_left = -560; p.offset_right = 560; p.offset_top = -280; p.offset_bottom = 300
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.18, 0.55, 0.96)
+	sb.bg_color = Color(0.2, 0.08, 0.42, 0.96)
 	sb.set_corner_radius_all(26)
 	sb.border_color = UI.AMARILLO
 	sb.set_border_width_all(3)
@@ -283,7 +283,7 @@ func _ampliar() -> void:
 	ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ret.texture = _textura(d.retrato)
 	if not d.tiene:
-		ret.modulate = Color(0.03, 0.06, 0.25, 0.92)
+		ret.modulate = Color(0.12, 0.04, 0.25, 0.92)
 	p.add_child(ret)
 	var tit := UI.etiqueta(d.nombre if d.tiene else "???", 46, UI.AMARILLO, 900, 8, UI.TINTA)
 	tit.position = Vector2(580, 40)

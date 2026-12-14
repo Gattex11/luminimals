@@ -77,10 +77,12 @@ Cada ataque lleva un **tipo de golpe** (`"golpe"` en `datos_combate.gd`, lista e
 - Sin emojis dentro de la batalla. Solo glifos, números y textos cortos.
 - El HUD del jugador va a la **derecha** (su Lightdrog está a la derecha de la pantalla) y el del
   rival a la **izquierda**.
-- **Pantallas de consola** (mapa del mundo y catálogo): fondo azul con anillos de HUD que giran, barra clara
+- **Pantallas de consola** (mapa del mundo y catálogo): fondo morado con un resplandor naranja (los colores del
+  menú) y anillos de HUD que giran, barra clara
   arriba con pestañas (Menú · Mapa del mundo · Catálogo · Tienda; la actual en amarillo, Q / E para la de al
   lado) y barra de atajos abajo. Todo dibujado en código (`consola_ui.gd`, `fondo_hud.gd`).
-- **Mapa del mundo**: globo con los continentes en blanco sobre océano azul, destinos marcados con estrellas
+- **Mapa del mundo**: la Tierra es un **holograma** cian (sin luz, así no refleja nada): continentes con trama
+  de puntos, costas que brillan, meridianos y paralelos, borde encendido y líneas de barrido. Destinos marcados con estrellas
   (el elegido, con su nombre en verde-amarillo) y flechas a los lados para pasar de uno a otro. Los destinos
   son **lugares reales**: Barcelona (el laboratorio), Puerto de Nueva York, Arrecife de Belice, Costa de
   Bretaña, Monte Everest, Coliseo de Roma y Desierto del Sáhara.
