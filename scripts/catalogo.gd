@@ -1,0 +1,379 @@
+extends Control
+## CATALOGO: todas las criaturas de un vistazo, en una rejilla de retratos sobre el fondo de consola.
+##   Cada COLUMNA es una familia (Lightdrog, Skylance, Isopod... y huecos «?» para las que faltan por descubrir)
+##   y cada FILA una forma (Pup, Colt, Max). Las que aun no tienes salen como silueta.
+##   Dos paginas (flechas laterales, A / D): LUMINIMALS y OSCUROS (las formas oscuras, en su propia seccion).
+## Teclas: flechas mover · Espacio ampliar (ficha grande) · Enter ver en el bestiario (3D, combatir) ·
+##         Q / E pestanas de la consola (mapa / tienda) · M ir a cazar (mapa) · Esc menu
+## Pruebas: --captura=t1,t2 (capturas/cat_XX.png) --pagina=1 (abre los Oscuros) --ampliar
+
+const Bestiario := preload("res://scripts/bestiario.gd")
+const DatosCombate := preload("res://scripts/datos_combate.gd")
+const UI := preload("res://scripts/consola_ui.gd")
+const FondoHud := preload("res://scripts/fondo_hud.gd")
+const PROGRESO := "user://progreso.json"
+const COLUMNAS := 4
+const FILAS := 3
+const CELDA := Vector2(300, 200)
+const PAGINAS := ["LUMINIMALS", "OSCUROS"]
+
+var base_dir := ""
+var _prog: Dictionary = {}
+var pagina := 0
+var sel := Vector2i(0, 0)
+var celdas: Array = []            # [fila][col] -> {"boton", "retrato", "marco", "dato"}
+var rejilla: Control
+var pagina_lbl: Label
+var nombre_lbl: Label
+var ampliada: Control
+var fundido: ColorRect
+var _saliendo := false
+var _t := 0.0
+var _capturas: Array = []
+var _imgs: Dictionary = {}        # ruta -> ImageTexture (cache)
+
+
+func _ready() -> void:
+	base_dir = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") \
+		else OS.get_executable_path().get_base_dir() + "/"
+	if FileAccess.file_exists(PROGRESO):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
+		if d is Dictionary:
+			_prog = d
+	var abrir_ampliada := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--captura="):
+			for x in a.get_slice("=", 1).split(","):
+				_capturas.append(float(x))
+		elif a.begins_with("--pagina="):
+			pagina = clampi(int(a.get_slice("=", 1)), 0, PAGINAS.size() - 1)
+		elif a == "--ampliar":
+			abrir_ampliada = true
+	theme = Theme.new()
+	theme.default_font = UI.fuente(800)
+	add_child(load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0))
+	var fondo := FondoHud.new()
+	fondo.centro = Vector2(0.5, 0.52)
+	add_child(fondo)
+	UI.cabecera(self, "catalogo", _ir)
+	pagina_lbl = UI.pie(self, [["M", "Ir a cazar", func(): _ir("res://mapa.tscn")]],
+		[["Espacio", "Ampliar", _ampliar], ["Enter", "Ver Luminimal", _ver]])
+	UI.flecha(self, true, func(): _pasar(-1))
+	UI.flecha(self, false, func(): _pasar(1))
+	nombre_lbl = UI.etiqueta("", 30, Color.WHITE, 900, 8, UI.TINTA)
+	nombre_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	nombre_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nombre_lbl.offset_left = -400; nombre_lbl.offset_right = 400
+	nombre_lbl.offset_top = -120; nombre_lbl.offset_bottom = -74
+	add_child(nombre_lbl)
+	rejilla = Control.new()
+	rejilla.set_anchors_preset(Control.PRESET_CENTER)
+	add_child(rejilla)
+	fundido = ColorRect.new()
+	fundido.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fundido.color = Color(0, 0, 0.05, 1)
+	fundido.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fundido)
+	create_tween().tween_property(fundido, "color:a", 0.0, 0.4)
+	_montar()
+	if abrir_ampliada:
+		_ampliar()
+
+
+# ------------------------------------------------------------------ datos ----
+## Lo que hay en la casilla (fila = forma, col = familia) de la pagina actual
+func _dato(fila: int, col: int) -> Dictionary:
+	if col >= Bestiario.LINEAS.size():
+		return {}                                     # familia aun por descubrir
+	var linea: Dictionary = Bestiario.LINEAS[col]
+	var id: String = linea.id
+	var fichas: Array = linea.fichas
+	if pagina == 1:                                   # OSCUROS: solo hay una forma oscura por familia (la del Max)
+		if fila != FILAS - 1 or not DatosCombate.OSCUROS.has(id):
+			return {}
+		var o: Dictionary = DatosCombate.OSCUROS[id]
+		var f: Dictionary = fichas[fichas.size() - 1]
+		return {"nombre": o.nombre, "retrato": o.retrato, "tipo": o.tipo, "fase": "Forma oscura", "texto": o.texto,
+			"tiene": DatosCombate.es_oscuro(id, _prog), "linea": col, "ficha": fichas.size() - 1, "oscuro": true,
+			"escala": float(f.get("retrato_escala", 1.0))}
+	if fila >= fichas.size():
+		return {}
+	var f: Dictionary = fichas[fila]
+	var tiene: bool = DatosCombate.tiene(id, _prog) and fila < DatosCombate.fase_de(id, _prog)
+	if fila == fichas.size() - 1 and DatosCombate.es_oscuro(id, _prog):
+		tiene = true                                  # se volvio oscuro: el Max lo tuviste
+	return {"nombre": f.nombre, "retrato": f.retrato, "tipo": f.tipo, "fase": f.fase, "texto": f.texto, "tiene": tiene,
+		"linea": col, "ficha": fila, "oscuro": false, "escala": float(f.get("retrato_escala", 1.0))}
+
+
+## En el catalogo todas van de CUERPO ENTERO: si el retrato es solo la cabeza (los Lightdrog), hay un
+## <retrato>_cuerpo.png al lado y se usa ese
+func _textura(ruta: String) -> Texture2D:
+	var cuerpo := ruta.get_basename() + "_cuerpo.png"
+	if FileAccess.file_exists(base_dir.path_join(cuerpo)):
+		ruta = cuerpo
+	if not _imgs.has(ruta):
+		var p := base_dir.path_join(ruta)
+		_imgs[ruta] = ImageTexture.create_from_image(Image.load_from_file(p)) if FileAccess.file_exists(p) else null
+	return _imgs[ruta]
+
+
+# ------------------------------------------------------------------ rejilla ----
+func _montar() -> void:
+	for h in rejilla.get_children():
+		h.queue_free()
+	celdas.clear()
+	var total := Vector2(COLUMNAS * CELDA.x, FILAS * CELDA.y)
+	for fila in FILAS:
+		var fila_c: Array = []
+		for col in COLUMNAS:
+			fila_c.append(_celda(fila, col, Vector2(col * CELDA.x, fila * CELDA.y + 20) - total * 0.5))
+		celdas.append(fila_c)
+	pagina_lbl.text = "%s  ·  %d DE %d" % [PAGINAS[pagina], pagina + 1, PAGINAS.size()]
+	if _dato(sel.y, sel.x).is_empty():                 # en los Oscuros solo hay fila de abajo
+		sel = _primera()
+	_mover(Vector2i.ZERO)
+
+
+func _primera() -> Vector2i:
+	for fila in FILAS:
+		for col in COLUMNAS:
+			if not _dato(fila, col).is_empty():
+				return Vector2i(col, fila)
+	return Vector2i.ZERO
+
+
+func _celda(fila: int, col: int, pos: Vector2) -> Dictionary:
+	var d := _dato(fila, col)
+	var b := Button.new()
+	b.position = pos + Vector2(14, 10)
+	b.size = CELDA - Vector2(28, 20)
+	b.focus_mode = Control.FOCUS_NONE
+	var vacio := StyleBoxEmpty.new()
+	for est in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(est, vacio)
+	rejilla.add_child(b)
+	# plato de cristal detras del retrato
+	var plato := Panel.new()
+	plato.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	plato.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.55, 0.7, 1.0, 0.10 if not d.is_empty() else 0.04)
+	sb.set_corner_radius_all(22)
+	sb.border_color = Color(0.8, 0.9, 1.0, 0.18)
+	sb.set_border_width_all(2)
+	plato.add_theme_stylebox_override("panel", sb)
+	b.add_child(plato)
+	var ret := TextureRect.new()
+	ret.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ret.offset_left = 8; ret.offset_right = -8; ret.offset_top = 6; ret.offset_bottom = -6
+	ret.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ret.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(ret)
+	if not d.is_empty():
+		ret.texture = _textura(d.retrato)
+		if not d.tiene:
+			ret.modulate = Color(0.03, 0.06, 0.25, 0.92)          # silueta: aun no la tienes
+		var marca := UI.etiqueta(["PUP", "COLT", "MAX"][fila] if pagina == 0 else "OSCURO", 17,
+			Color.WHITE if d.tiene else Color(1, 1, 1, 0.45), 900, 5, UI.TINTA)
+		marca.position = Vector2(b.size.x - 92, b.size.y - 30)
+		marca.size = Vector2(84, 24)
+		marca.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_child(marca)
+	if d.is_empty() or not d.tiene:
+		var q := UI.etiqueta("?", 64, Color(1, 1, 1, 0.35 if d.is_empty() else 0.6), 900)
+		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(q)
+	# marco de seleccion: esquinas verde-amarillo que laten
+	var marco := Control.new()
+	marco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marco.visible = false
+	marco.draw.connect(func(): _dibujar_marco(marco))
+	b.add_child(marco)
+	b.mouse_entered.connect(func():
+		if not d.is_empty() and ampliada == null:
+			sel = Vector2i(col, fila)
+			_mover(Vector2i.ZERO))
+	b.pressed.connect(func():
+		if not d.is_empty():
+			sel = Vector2i(col, fila)
+			_ver())
+	return {"boton": b, "retrato": ret, "marco": marco, "dato": d}
+
+
+func _dibujar_marco(m: Control) -> void:
+	var s := m.size
+	var k := 0.5 + 0.5 * sin(_t * 6.0)
+	var col := UI.VERDE.lerp(UI.AMARILLO, k)
+	var e := 34.0 + 6.0 * k                        # largo de cada esquina
+	var g := 6.0
+	var o := -6.0 - 3.0 * k
+	for c in [Vector2(o, o), Vector2(s.x - o, o), Vector2(o, s.y - o), Vector2(s.x - o, s.y - o)]:
+		var dx := e if c.x < s.x * 0.5 else -e
+		var dy := e if c.y < s.y * 0.5 else -e
+		m.draw_line(c, c + Vector2(dx, 0), col, g)
+		m.draw_line(c, c + Vector2(0, dy), col, g)
+	m.draw_rect(Rect2(Vector2.ZERO, s), Color(col, 0.10 + 0.08 * k))
+
+
+func _mover(d: Vector2i) -> void:
+	if d != Vector2i.ZERO:
+		var p := sel
+		for i in COLUMNAS * FILAS:                     # salta los huecos vacios en esa direccion
+			p = Vector2i(posmod(p.x + d.x, COLUMNAS), posmod(p.y + d.y, FILAS))
+			if not _dato(p.y, p.x).is_empty():
+				sel = p
+				break
+	for fila in FILAS:
+		for col in COLUMNAS:
+			var c: Dictionary = celdas[fila][col]
+			var on := Vector2i(col, fila) == sel
+			c.marco.visible = on
+			c.boton.scale = Vector2.ONE * (1.06 if on else 1.0)
+			c.boton.pivot_offset = c.boton.size * 0.5
+	var d_: Dictionary = _dato(sel.y, sel.x)
+	nombre_lbl.text = "" if d_.is_empty() else (d_.nombre if d_.tiene else "???")
+
+
+func _pasar(k: int) -> void:
+	if ampliada:
+		return
+	pagina = posmod(pagina + k, PAGINAS.size())
+	_montar()
+
+
+# ---------------------------------------------------------------- acciones ----
+## Ficha grande sobre el catalogo (Espacio / Esc para cerrar)
+func _ampliar() -> void:
+	if ampliada:
+		_cerrar_ampliada()
+		return
+	var d := _dato(sel.y, sel.x)
+	if d.is_empty():
+		return
+	ampliada = Control.new()
+	ampliada.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(ampliada)
+	move_child(ampliada, fundido.get_index())
+	var velo := ColorRect.new()
+	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	velo.color = Color(0.02, 0.04, 0.2, 0.7)
+	velo.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _cerrar_ampliada())
+	ampliada.add_child(velo)
+	var p := Panel.new()
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.offset_left = -560; p.offset_right = 560; p.offset_top = -280; p.offset_bottom = 300
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.18, 0.55, 0.96)
+	sb.set_corner_radius_all(26)
+	sb.border_color = UI.AMARILLO
+	sb.set_border_width_all(3)
+	sb.shadow_color = Color(0, 0, 0.1, 0.5)
+	sb.shadow_size = 24
+	p.add_theme_stylebox_override("panel", sb)
+	ampliada.add_child(p)
+	var ret := TextureRect.new()
+	ret.position = Vector2(30, 30); ret.size = Vector2(520, 520)
+	ret.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ret.texture = _textura(d.retrato)
+	if not d.tiene:
+		ret.modulate = Color(0.03, 0.06, 0.25, 0.92)
+	p.add_child(ret)
+	var tit := UI.etiqueta(d.nombre if d.tiene else "???", 46, UI.AMARILLO, 900, 8, UI.TINTA)
+	tit.position = Vector2(580, 40)
+	p.add_child(tit)
+	var sub := UI.etiqueta("%s  ·  Tipo %s" % [d.fase, d.tipo if d.tiene else "???"], 24, UI.CLARO, 700)
+	sub.position = Vector2(582, 108)
+	p.add_child(sub)
+	var txt := UI.etiqueta(d.texto if d.tiene else "Aún no lo tienes. Sigue explorando el mapa del mundo para encontrarlo.",
+		22, Color.WHITE, 500)
+	txt.position = Vector2(582, 160)
+	txt.custom_minimum_size = Vector2(500, 0)
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(txt)
+	if d.tiene:
+		var ver := UI.atajo("Enter", "Ver Luminimal", _ver)
+		ver.position = Vector2(582, 500)
+		ver.add_theme_color_override("font_color", UI.AMARILLO)
+		p.add_child(ver)
+	ampliada.modulate.a = 0.0
+	create_tween().tween_property(ampliada, "modulate:a", 1.0, 0.15)
+
+
+func _cerrar_ampliada() -> void:
+	if ampliada:
+		ampliada.queue_free()
+		ampliada = null
+
+
+## Abre esa criatura en el bestiario (3D, ataques, combatir)
+func _ver() -> void:
+	var d := _dato(sel.y, sel.x)
+	if d.is_empty() or not d.tiene:
+		return
+	Engine.set_meta("ver_ficha", [int(d.linea), int(d.ficha)])
+	_ir("res://bestiario.tscn")
+
+
+func _ir(escena: String) -> void:
+	if _saliendo:
+		return
+	_saliendo = true
+	var tw := create_tween()
+	tw.tween_property(fundido, "color:a", 1.0, 0.35)
+	tw.tween_callback(func(): get_tree().change_scene_to_file(escena))
+
+
+# ------------------------------------------------------------------- bucle ----
+func _process(delta: float) -> void:
+	_t += delta
+	for fila in celdas:
+		for c in fila:
+			if c.marco.visible:
+				c.marco.queue_redraw()
+	if not _capturas.is_empty() and _t >= _capturas[0]:
+		var dir := base_dir.path_join("capturas")
+		DirAccess.make_dir_recursive_absolute(dir)
+		get_viewport().get_texture().get_image().save_png(dir.path_join("cat_%04.1f.png" % _capturas[0]))
+		_capturas.pop_front()
+		if _capturas.is_empty():
+			get_tree().quit()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	match e.keycode:
+		KEY_LEFT:
+			if not ampliada: _mover(Vector2i(-1, 0))
+		KEY_RIGHT:
+			if not ampliada: _mover(Vector2i(1, 0))
+		KEY_UP:
+			if not ampliada: _mover(Vector2i(0, -1))
+		KEY_DOWN:
+			if not ampliada: _mover(Vector2i(0, 1))
+		KEY_A:
+			_pasar(-1)
+		KEY_D:
+			_pasar(1)
+		KEY_SPACE:
+			_ampliar()
+		KEY_ENTER, KEY_KP_ENTER:
+			_ver()
+		KEY_Q:
+			_ir("res://mapa.tscn")
+		KEY_E:
+			_ir("res://tienda.tscn")
+		KEY_M:
+			_ir("res://mapa.tscn")
+		KEY_ESCAPE:
+			if ampliada:
+				_cerrar_ampliada()
+			else:
+				_ir("res://menu.tscn")

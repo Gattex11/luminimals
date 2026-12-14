@@ -22,7 +22,7 @@ const PISTAS := [
 	["laboratorio.mp3", "Laboratorio", "Laboratorio"],
 	["bestiario.mp3", "Mis criaturas", "Bestiario"],
 	["tienda.mp3", "Tienda", "Tienda de chispas"],
-	["prado.wav", "Prado", "Evolución y Pozas de Marea"],
+	["prado.wav", "Prado", "Evolución y costa de Bretaña"],
 	["victoria.mp3", "Victoria", "Al ganar un duelo"],
 ]
 

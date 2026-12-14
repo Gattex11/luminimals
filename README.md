@@ -36,7 +36,7 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 ### 🐟 Skylance (tipo agua)
 
-Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio, el Pup **se captura en el capítulo 2** (Arrecife Cristal) y luego **combate** con sus propios ataques de agua.
+Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio, el Pup **se captura en el capítulo 2** (Arrecife de Belice) y luego **combate** con sus propios ataques de agua.
 
 ### 🌑 Las formas oscuras
 
@@ -73,7 +73,7 @@ No hacen falta máscaras ni UV nuevas: [`scripts/colores.gd`](scripts/colores.gd
   2. **Debilitar**: dale descargas cuando brille en cian (¡CLIC AHORA!) y cúbrete cuando ataque.
   3. **Captura**: mantén el visor sobre él mientras forcejea.
   La primera caza tiene un **tutorial obligatorio** fase a fase.
-- **Capítulo 2 · Arrecife Cristal**: la caza del **Skylance** bajo el agua. Lo rastreas entre las algas, sale disparado y lo persigues por un **recorrido de 12 aros de luz** (entre arcos de roca y, al final, saltando sobre las olas al atardecer). Cruza al menos 7 o se escapa; luego, captúralo.
+- **Capítulo 2 · Arrecife de Belice**: la caza del **Skylance** bajo el agua. Lo rastreas entre las algas, sale disparado y lo persigues por un **recorrido de 12 aros de luz** (entre arcos de roca y, al final, saltando sobre las olas al atardecer). Cruza al menos 7 o se escapa; luego, captúralo.
 - **Duelos** con 4 ataques por glifos, **escudo** y **esquiva perfecta** (con o sin aviso visual).
   - La **energía es un recurso precioso**: empiezas al máximo, se recarga despacio, y sin energía no puedes ni bloquear ni esquivar (la guardia se rompe).
   - *Regla de oro*: el golpeado no se recupera antes de que el atacante termine su ataque.

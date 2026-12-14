@@ -54,8 +54,8 @@ const FICHAS_ISO := [
 ##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
 const LINEAS := [
 	{"id": "lightdrog", "tab": "⚡  Lightdrog", "fichas": FICHAS, "col": Color("#5ad1a0"), "lugar": "", "giro": 0.0},
-	{"id": "skylance", "tab": "≈  Skylance", "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife Cristal", "giro": 0.75},
-	{"id": "isopod", "tab": "◉  Isopod", "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "las Pozas de Marea", "giro": 0.6},
+	{"id": "skylance", "tab": "≈  Skylance", "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
+	{"id": "isopod", "tab": "◉  Isopod", "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
 ]
 
 var base_dir := ""
@@ -71,6 +71,7 @@ var ficha_panel: PanelContainer
 var ficha_caja: VBoxContainer
 var cartas: Array = []
 var sel := 0
+var _sel_ini := -1               # ficha con la que se abre (la elegida en el catalogo, meta "ver_ficha")
 var bicho = null
 var soporte: Node3D
 var _giro := 0.0                 # giro objetivo del pedestal (lo mueve el jugador arrastrando)
@@ -137,6 +138,11 @@ func _ready() -> void:
 	for l in LINEAS:
 		tiene[l.id] = DatosCombate.tiene(l.id, d)
 		formas[l.id] = DatosCombate.fase_de(l.id, d)
+	if Engine.has_meta("ver_ficha"):                   # viene del catalogo: abre esa criatura y esa forma
+		var vf: Array = Engine.get_meta("ver_ficha")
+		Engine.remove_meta("ver_ficha")
+		linea = clampi(int(vf[0]), 0, LINEAS.size() - 1)
+		_sel_ini = int(vf[1])
 	if Engine.has_meta("volver_a"):
 		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
 	if Engine.has_meta("elegir_luchador"):
@@ -148,7 +154,7 @@ func _ready() -> void:
 	add_child(load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0))
 	_escena()
 	_ui()
-	_elegir(formas[_id()] - 1)
+	_elegir(_sel_ini if _sel_ini >= 0 and _desbloqueada(_sel_ini) else formas[_id()] - 1)
 
 
 func _id() -> String:
@@ -357,6 +363,14 @@ func _ui() -> void:
 	mapa.add_theme_color_override("font_color", Color("#7fe8ff"))
 	mapa.pressed.connect(func(): get_tree().change_scene_to_file("res://mapa.tscn"))
 	ui.add_child(mapa)
+	var catalogo := Button.new()
+	catalogo.text = "▦  Catálogo"
+	catalogo.tooltip_text = "Todas tus criaturas (y las formas oscuras) de un vistazo"
+	catalogo.anchor_left = 1; catalogo.anchor_right = 1
+	catalogo.offset_left = -820; catalogo.offset_right = -680; catalogo.offset_top = 28; catalogo.offset_bottom = 66
+	catalogo.add_theme_color_override("font_color", Color("#ffe23a"))
+	catalogo.pressed.connect(func(): get_tree().change_scene_to_file("res://catalogo.tscn"))
+	ui.add_child(catalogo)
 
 	# FICHA DE COMBATE (stats y ataques de la criatura seleccionada), en el hueco central
 	ficha_panel = PanelContainer.new()
@@ -561,7 +575,7 @@ func _elegir(i: int) -> void:
 	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1 \
 		and not DatosCombate.es_oscuro(_id(), _prog)
 	oscuro_btn.disabled = not runa
-	oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el Coliseo Relámpago"
+	oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el torneo del Coliseo de Roma"
 	if not tiene[_id()]:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
