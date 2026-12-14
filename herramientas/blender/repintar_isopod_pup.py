@@ -1,5 +1,6 @@
 # Retoque de textura del ISOPOD PUP (se paso una vez sobre el glb original de Tripo):
-#   ojos de estilo anime (iris magenta/cian con contorno negro) -> ojo de bicho oscuro y brillante, con borde suave
+#   ojos de estilo anime (iris magenta/cian con contorno negro) -> ojo de bicho cian con reflejos violeta, como
+#   los del Colt y el Max, con borde suave
 #   antenas grises con rayas negras -> lila del cuerpo
 # Repinta el color base y la rugosidad y los vuelve a meter en el glb sin tocar malla, rig ni animaciones.
 # Uso: python repintar_isopod_pup.py <entrada.glb> <salida.glb>
@@ -34,19 +35,25 @@ for i, sl in enumerate(nd.find_objects(lab)):
         ojo[sl] |= nd.binary_fill_holes(m)
 ojo = nd.binary_dilation(ojo, iterations=3)
 d = nd.distance_transform_edt(ojo)                     # distancia al borde del ojo (px)
-ruido = nd.gaussian_filter(np.random.default_rng(3).random((H, W)), 9)
-ruido = (ruido - ruido.min()) / (ruido.max() - ruido.min())
-base = np.array([0.07, 0.06, 0.11])
-brillo = np.array([0.20, 0.24, 0.34])
-k = (0.35 + 0.65 * ruido)[..., None] * np.clip(d / 18.0, 0, 1)[..., None]
-col = base + (brillo - base) * k * 0.6
-# facetas: puntitos claros muy suaves
-fac = ((xx % 6 < 2) & (yy % 6 < 2)).astype(float)[..., None] * 0.035
+# profundidad relativa dentro de cada ojo: 0 en el borde, 1 en el centro
+labo, no = nd.label(ojo)
+dmax = nd.maximum(d, labo, index=np.arange(1, no + 1))
+u = np.clip(d / (np.concatenate([[1.0], dmax])[labo] + 1e-5), 0, 1)[..., None]
+ruido = nd.gaussian_filter(np.random.default_rng(3).random((H, W)), 6)
+ruido = ((ruido - ruido.min()) / (ruido.max() - ruido.min()))[..., None]
+# los ojos de la familia (Colt, Max): cian brillante con reflejos violeta, de bicho, sin iris de dibujo
+hondo = np.array([0.03, 0.16, 0.20])
+cian = np.array([0.30, 0.86, 0.86])
+violeta = np.array([0.62, 0.38, 0.86])
+col = hondo + (cian - hondo) * np.clip(u * 1.4, 0, 1) ** 0.8
+col = col + (violeta - col) * (0.35 * ruido * (1 - u))      # destellos violeta hacia el borde
+col = col * (0.9 + 0.2 * ruido)
+fac = ((xx % 6 < 2) & (yy % 6 < 2)).astype(float)[..., None] * 0.05 * u   # facetas muy suaves
 col = col + fac
-# borde: transicion suave al color de la piel (nada de contorno negro duro)
-borde = np.clip(d / 6.0, 0, 1)[..., None]
+# borde: transicion suave a la piel (nada de contorno negro duro)
+borde = np.clip(d / 5.0, 0, 1)[..., None]
 piel = nd.gaussian_filter(a * (~ojo)[..., None], (8, 8, 0)) / (nd.gaussian_filter((~ojo).astype(float), 8)[..., None] + 1e-4)
-rim = piel * 0.55 + base * 0.45
+rim = piel * 0.5 + hondo * 0.5
 nuevo_ojo = rim * (1 - borde) + col * borde
 a = np.where(ojo[..., None], nuevo_ojo, a)
 

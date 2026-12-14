@@ -92,10 +92,8 @@ func _dato(fila: int, col: int) -> Dictionary:
 		if fila != FILAS - 1 or not DatosCombate.OSCUROS.has(id):
 			return {}
 		var o: Dictionary = DatosCombate.OSCUROS[id]
-		var f: Dictionary = fichas[fichas.size() - 1]
 		return {"nombre": o.nombre, "retrato": o.retrato, "tipo": o.tipo, "fase": "Forma oscura", "texto": o.texto,
-			"tiene": DatosCombate.es_oscuro(id, _prog), "linea": col, "ficha": fichas.size() - 1, "oscuro": true,
-			"escala": float(f.get("retrato_escala", 1.0))}
+			"tiene": DatosCombate.es_oscuro(id, _prog), "linea": col, "ficha": fichas.size() - 1, "oscuro": true}
 	if fila >= fichas.size():
 		return {}
 	var f: Dictionary = fichas[fila]
@@ -103,7 +101,7 @@ func _dato(fila: int, col: int) -> Dictionary:
 	if fila == fichas.size() - 1 and DatosCombate.es_oscuro(id, _prog):
 		tiene = true                                  # se volvio oscuro: el Max lo tuviste
 	return {"nombre": f.nombre, "retrato": f.retrato, "tipo": f.tipo, "fase": f.fase, "texto": f.texto, "tiene": tiene,
-		"linea": col, "ficha": fila, "oscuro": false, "escala": float(f.get("retrato_escala", 1.0))}
+		"linea": col, "ficha": fila, "oscuro": false}
 
 
 ## En el catalogo todas van de CUERPO ENTERO: si el retrato es solo la cabeza (los Lightdrog), hay un
@@ -166,7 +164,9 @@ func _celda(fila: int, col: int, pos: Vector2) -> Dictionary:
 	b.add_child(plato)
 	var ret := TextureRect.new()
 	ret.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ret.offset_left = 8; ret.offset_right = -8; ret.offset_top = 6; ret.offset_bottom = -6
+	# el retrato asoma un poco por arriba: asi los bichos rechonchos (que se ajustan por altura) salen tan
+	# grandes como los alargados (que se ajustan por anchura)
+	ret.offset_left = 0; ret.offset_right = 0; ret.offset_top = -24; ret.offset_bottom = -2
 	ret.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ret.mouse_filter = Control.MOUSE_FILTER_IGNORE
