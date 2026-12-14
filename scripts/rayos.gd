@@ -601,7 +601,9 @@ func _tick_fuego(intensidad: float) -> void:
 # -------------------------------------------------------------- energia que fluye ----
 ## FLUJOS (opcional, "_flujos" en el json): corrientes de energia azul que nacen en un punto (los ojos del
 ## Lightdrog Oscuro) y fluyen hacia atras pegadas al cuerpo. Cada una es una cinta que siempre mira a la
-## camara, por puntos anclados a huesos: [{"puntos": [[hueso, x, y, z], ...], "ancho": 0.06}].
+## camara, por puntos anclados a huesos: [{"puntos": [[hueso, x, y, z], ...], "ancho": 0.06, "aparece": 3}].
+## "aparece" (opcional): indice del punto donde empieza a verse; antes va escondida (p. ej. por dentro del
+## craneo, donde la cinta, al mirar a la camara, atravesaria el hueso) y alli nace como un hilo fino.
 ## El final de la corriente va con retraso (al moverse se queda atras, como una estela). El shader hace
 ## avanzar la energia del principio al final: un filamento brillante que serpentea dentro de un velo
 ## azul con pulsos que corren por ella, y bordes rotos que se deshacen.
@@ -612,7 +614,9 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 
 void fragment() {
-	float u = UV.x;                                    // a lo largo (0 = donde nace)
+	float u_ = UV.x;                                   // a lo largo de toda la cinta
+	float aparece = COLOR.b;                           // antes de aqui no se ve (va por dentro del cuerpo)
+	float u = clamp((u_ - aparece) / max(1.0 - aparece, 0.01), 0.0, 1.0);   // 0 = donde nace a la vista
 	float v = UV.y * 2.0 - 1.0;                        // a lo ancho
 	float semilla = COLOR.g * 10.0;
 	float fuerza = COLOR.r;
@@ -635,7 +639,7 @@ void fragment() {
 	vec3 cian = vec3(0.45, 0.85, 1.0);
 	float a = clamp(velo * pulsos * 0.75 + hilo * (0.7 + 0.3 * pulsos), 0.0, 1.0);
 	ALBEDO = mix(azul, cian, clamp(hilo, 0.0, 1.0)) * (1.3 + 0.5 * pulsos * hilo);
-	ALPHA = a * clamp(fuerza, 0.0, 1.0);
+	ALPHA = a * clamp(fuerza, 0.0, 1.0) * step(aparece, u_);
 }
 """
 var _flujos: Array = []          # [{"pt": [[bone, offset]], "pos": [Vector3], "ancho": float, "semilla": float}]
@@ -654,7 +658,8 @@ func _setup_flujos() -> void:
 			var q := Vector3(float(p[1]), float(p[3]), -float(p[2]))        # Blender -> Godot
 			pts.append([bi, _skel.get_bone_global_rest(bi).affine_inverse() * q])
 		if pts.size() >= 2:
-			_flujos.append({"pt": pts, "pos": [], "ancho": float(f.get("ancho", 0.06)), "semilla": fmod(k * 0.37, 1.0)})
+			_flujos.append({"pt": pts, "pos": [], "ancho": float(f.get("ancho", 0.06)), "semilla": fmod(k * 0.37, 1.0),
+				"aparece": clampi(int(f.get("aparece", 0)), 0, pts.size() - 2)})
 			k += 1
 	if _flujos.is_empty():
 		return
@@ -716,7 +721,7 @@ func _tick_flujos(intensidad: float) -> void:
 			largo += (curva[i] as Vector3).distance_to(curva[i - 1])
 			acum.append(largo)
 		var w: float = f.ancho * esc
-		var col := Color(intensidad, f.semilla, 0.0, 1.0)
+		var col := Color(intensidad, f.semilla, float(acum[int(f.aparece) * 8]) / largo, 1.0)
 		var izq: Array = []
 		var der: Array = []
 		for i in curva.size():

@@ -114,7 +114,7 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 const OSCUROS := {
 	"lightdrog": {"glb": "criaturas/propias/lightdrog_dark.glb", "nombre": "Lightdrog Oscuro", "clave": "lightdrog_oscuro",
 		"retrato": "retratos/lightdrog_oscuro.png", "tipo": "Eléctrico · Sombra",
-		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y una energía azul le brota de los ojos y le recorre el lomo.",
+		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y una energía azul le brilla en los ojos y le recorre el lomo.",
 		"efecto": "se llenará de energía azul"},
 	"skylance": {"glb": "criaturas/propias/skylance_dark.glb", "nombre": "Skylance Oscuro", "clave": "skylance_oscuro",
 		"retrato": "retratos/skylance_oscuro.png", "tipo": "Agua · Sombra",

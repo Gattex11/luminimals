@@ -14754,7 +14754,8 @@
      0.581
     ]
    ],
-   "ancho": 0.08
+   "ancho": 0.08,
+   "aparece": 3
   },
   {
    "puntos": [
@@ -14807,7 +14808,8 @@
      0.581
     ]
    ],
-   "ancho": 0.08
+   "ancho": 0.08,
+   "aparece": 3
   }
  ],
  "ataque_mazazo": {
