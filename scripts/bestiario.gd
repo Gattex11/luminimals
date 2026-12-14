@@ -254,6 +254,11 @@ void fragment() {
 	cam.look_at(Vector3(-1.9, 0.6, 0))            # la criatura queda a la derecha, libre de las fichas
 	if OS.get_cmdline_user_args().has("--cerca"):
 		cam.position = Vector3(0.6, 1.2, 2.6); cam.look_at(Vector3(0, 0.55, 0))
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--cam="):                    # pruebas: --cam=x,y,z,mira_x,mira_y,mira_z
+			var c := arg.get_slice("=", 1).split_floats(",")
+			if c.size() == 6:
+				cam.position = Vector3(c[0], c[1], c[2]); cam.look_at(Vector3(c[3], c[4], c[5]))
 
 
 func _poner_criatura(i: int) -> void:
