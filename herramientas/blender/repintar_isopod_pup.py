@@ -1,6 +1,6 @@
 # Retoque de textura del ISOPOD PUP (se paso una vez sobre el glb original de Tripo):
-#   ojos de estilo anime (iris magenta/cian con contorno negro) -> ojo de bicho cian con reflejos violeta, como
-#   los del Colt y el Max, con borde suave
+#   ojos de estilo anime (iris magenta/cian con contorno negro) -> se queda el iris (magenta y cian, pupila
+#   negra) y el negro grueso de alrededor pasa a ojo de bicho cian con reflejos violeta, como los del Colt y el Max
 #   antenas grises con rayas negras -> lila del cuerpo
 # Repinta el color base y la rugosidad y los vuelve a meter en el glb sin tocar malla, rig ni animaciones.
 # Uso: python repintar_isopod_pup.py <entrada.glb> <salida.glb>
@@ -55,6 +55,12 @@ borde = np.clip(d / 5.0, 0, 1)[..., None]
 piel = nd.gaussian_filter(a * (~ojo)[..., None], (8, 8, 0)) / (nd.gaussian_filter((~ojo).astype(float), 8)[..., None] + 1e-4)
 rim = piel * 0.5 + hondo * 0.5
 nuevo_ojo = rim * (1 - borde) + col * borde
+# el iris original (magenta y cian, con su pupila negra) se conserva tal cual: solo desaparece el negro de alrededor
+iris = ojo & (lum > 0.25) & (sat > 0.4)
+iris = nd.binary_fill_holes(nd.binary_closing(iris, iterations=4))
+iris = nd.binary_opening(iris, iterations=2)
+k_i = nd.gaussian_filter(iris.astype(float), 1.2)[..., None]            # borde del iris suavizado
+nuevo_ojo = a * k_i + nuevo_ojo * (1 - k_i)
 a = np.where(ojo[..., None], nuevo_ojo, a)
 
 # ---- ANTENAS: tiras grises (borde izquierdo de la textura) -> lila del cuerpo, sin rayas negras
@@ -93,4 +99,4 @@ while len(js) % 4: js += b' '
 total = 12 + 8 + len(js) + 8 + len(out)
 res = struct.pack('<III', 0x46546C67, 2, total) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(out), 0x004E4942) + out
 open(dst, 'wb').write(res)
-print('ojo px', int(ojo.sum()), 'antena px', int(gris.sum()), 'glb', len(b), '->', len(res))
+print('ojo px', int(ojo.sum()), 'iris', int(iris.sum()), 'antena px', int(gris.sum()), 'glb', len(b), '->', len(res))
