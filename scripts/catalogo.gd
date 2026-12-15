@@ -49,6 +49,11 @@ func _ready() -> void:
 			pagina = clampi(int(a.get_slice("=", 1)), 0, PAGINAS.size() - 1)
 		elif a == "--ampliar":
 			abrir_ampliada = true
+	if Engine.has_meta("cat_sel"):                    # vuelves del bestiario: esa criatura seleccionada
+		var cs: Array = Engine.get_meta("cat_sel")
+		Engine.remove_meta("cat_sel")
+		pagina = 1 if bool(cs[2]) else 0
+		sel = Vector2i(int(cs[0]), FILAS - 1 if bool(cs[2]) else int(cs[1]))
 	theme = Theme.new()
 	theme.default_font = UI.fuente(800)
 	add_child(load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0))

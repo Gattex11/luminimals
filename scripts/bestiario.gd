@@ -334,6 +334,20 @@ func _ui() -> void:
 	titulo.add_theme_color_override("font_color", ACCENT)
 	titulo.position = Vector2(36, 24)
 	ui.add_child(titulo)
+	if _eligiendo == "":                                # salir del visor de la familia al catalogo general
+		var volver := Button.new()
+		volver.text = "←  Volver al catálogo   Esc"
+		volver.tooltip_text = "Todas tus criaturas de un vistazo"
+		volver.position = Vector2(262, 32)
+		volver.custom_minimum_size = Vector2(0, 40)
+		volver.focus_mode = Control.FOCUS_NONE
+		volver.add_theme_font_size_override("font_size", 16)
+		volver.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+		for est in ["normal", "pressed"]:
+			volver.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 10, Color(1, 1, 1, 0.14), 1))
+		volver.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 10, Color(ACCENT, 0.6), 1))
+		volver.pressed.connect(_volver_catalogo)
+		ui.add_child(volver)
 	var ch := Label.new()
 	ch.text = "✦ %d chispas" % chispas
 	ch.add_theme_font_size_override("font_size", 22)
@@ -387,7 +401,7 @@ func _ui() -> void:
 	catalogo.anchor_left = 1; catalogo.anchor_right = 1
 	catalogo.offset_left = -820; catalogo.offset_right = -680; catalogo.offset_top = 28; catalogo.offset_bottom = 66
 	catalogo.add_theme_color_override("font_color", Color("#ffe23a"))
-	catalogo.pressed.connect(func(): get_tree().change_scene_to_file("res://catalogo.tscn"))
+	catalogo.pressed.connect(_volver_catalogo)
 	ui.add_child(catalogo)
 
 	# FICHA DE COMBATE (stats y ataques de la criatura seleccionada), en el hueco central
@@ -560,6 +574,13 @@ func _cartas() -> void:
 		fa.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 		v.add_child(fa)
 		cartas.append(b)
+
+
+## Al catalogo general, con la casilla de la criatura que estabas viendo seleccionada (la oscura, en su pagina)
+func _volver_catalogo() -> void:
+	var max_ := _fichas().size() - 1
+	Engine.set_meta("cat_sel", [linea, sel, sel == max_ and _oscura_a_la_vista()])
+	get_tree().change_scene_to_file("res://catalogo.tscn")
 
 
 ## Flechas ◀ ▶ (o Q / E): la familia anterior o la siguiente, dando la vuelta
@@ -1006,6 +1027,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_pasar_linea(1)
 		elif k.keycode == KEY_ENTER:
 			_ir_combate()
+		elif k.keycode == KEY_ESCAPE and _eligiendo == "":
+			_volver_catalogo()
 
 
 # --------------------------------------------------------- ficha de combate ----
