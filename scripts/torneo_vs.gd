@@ -7,7 +7,7 @@ extends Control
 ##   Engine meta "torneo" = ronda (0..2). Al pulsar "¡A luchar!" deja "luchador" y "torneo_especial" ("" = ninguno)
 ##   y pasa a combate.tscn. Tras ganar una ronda, el combate vuelve aqui con la siguiente.
 ##   Pruebas: --torneo=N (ronda), --elegir=id, --sin_especial, --captura=t1,t2 (capturas/torneo_vs_<t>.png),
-##   --luchar=T (pulsa "¡A luchar!" a los T s; entonces las capturas las hace el combate)
+##   --rueda=t1,t2 (siguiente Luminimal a esos segundos), --luchar=T (pulsa "¡A luchar!" a los T s; entonces las capturas las hace el combate)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Luchador := preload("res://scripts/luchador.gd")
@@ -76,6 +76,10 @@ func _ready() -> void:
 			ronda = int(a.get_slice("=", 1))
 		elif a.begins_with("--luchar="):
 			luchar_en = float(a.get_slice("=", 1))
+		elif a.begins_with("--rueda="):                # pruebas: gira la rueda (siguiente Luminimal) a esos segundos
+			for x in a.get_slice("=", 1).split(","):
+				get_tree().create_timer(float(x)).timeout.connect(func():
+					_elegir(mios[posmod(mios.find(elegido) + 1, mios.size())]))
 		elif a == "--sin_especial":
 			sin_especial = true
 		elif a.begins_with("--elegir="):
@@ -672,9 +676,9 @@ func _bicho(clave: String, glb: String, color: Dictionary, peana: Node3D) -> Nod
 		var c := caja.get_center()
 		b.position = Vector3(-c.x * k, -caja.position.y * k, -c.z * k)
 		_bichos[clave] = b
-	elif b.get_parent() != peana:
-		b.reparent(peana, false)
-	b.visible = true
+	elif b.get_parent() == null:
+		peana.add_child(b)                                 # vuelve a escena (empieza otra vez en su idle)
+		b.reproducir("idle", 1.0, 0.0)
 	return b
 
 
@@ -683,8 +687,10 @@ func _poner_yo() -> void:
 		return
 	var clave := elegido + ("_oscuro" if DatosCombate.es_oscuro(elegido, progreso) else "")
 	for k in _bichos:
-		if _bichos[k] != _rival_bicho and k != clave:
-			_bichos[k].visible = false
+		var b: Node3D = _bichos[k]
+		if b != _rival_bicho and k != clave and b.get_parent() != null:
+			# fuera de la escena (no basta con ocultarlo: sus rayos van sueltos, "top_level", y se quedarian ahi)
+			b.get_parent().remove_child(b)
 	_yo_bicho = _bicho(clave, DatosCombate.glb_de(elegido, progreso), DatosCombate.color_de(elegido, progreso), _peana_yo)
 
 
@@ -808,3 +814,11 @@ func _process(delta: float) -> void:
 	var b: Node3D = _yo_bicho if randf() < 0.5 else _rival_bicho
 	if b and b.ap and b.ap.has_animation("idle_action") and b.ap.current_animation == "idle":
 		b.reproducir("idle_action", 1.0, 0.25)
+
+
+## Los que estaban fuera de la escena no los libera nadie: se liberan aqui
+func _exit_tree() -> void:
+	for k in _bichos:
+		var b: Node3D = _bichos[k]
+		if is_instance_valid(b) and b.get_parent() == null:
+			b.free()
