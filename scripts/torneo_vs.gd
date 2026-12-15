@@ -2,13 +2,20 @@ extends Control
 ## PREVIA DE CADA RONDA DEL TORNEO: pantalla TU VS RIVAL.
 ##   Antes de cada combate ves a quien te enfrentas (su retrato, stats y ataques) y eliges con cual de TUS
 ##   Luminimals luchas (cualquiera que tengas, en su forma actual; se puede repetir de una ronda a otra) y que
-##   ATAQUE ESPECIAL de los comprados en la tienda llevas (uno por duelo, o ninguno).
+##   ATAQUE ESPECIAL de los comprados en la tienda llevas (uno por duelo, o ninguno). La rueda del raton pasa de
+##   un Luminimal a otro, y abajo se elige la MUSICA del combate (suena ya aqui): Engine meta "torneo_musica".
 ##   Engine meta "torneo" = ronda (0..2). Al pulsar "¡A luchar!" deja "luchador" y "torneo_especial" ("" = ninguno)
 ##   y pasa a combate.tscn. Tras ganar una ronda, el combate vuelve aqui con la siguiente.
 ##   Pruebas: --torneo=N (ronda), --elegir=id, --sin_especial, --captura=t1,t2 (capturas/torneo_vs_<t>.png),
 ##   --luchar=T (pulsa "¡A luchar!" a los T s; entonces las capturas las hace el combate)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
+const Luchador := preload("res://scripts/luchador.gd")
+## ESCENARIO 3D: las dos criaturas EN MOVIMIENTO (su idle; de vez en cuando su idle action), grandes, cara a cara.
+## Cada una se escala para caber en una caja de LARGO x ALTO (m) centrada en su peana.
+const LARGO := 2.35
+const ALTO := 1.95
+const SEPARA := 1.3             # distancia del centro a cada peana
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const AZUL := Color("#4fb3ff")
@@ -16,6 +23,9 @@ const ROJO := Color("#ff5a5a")
 const ORO := Color("#ffc94a")
 ## Retratos que miran a la IZQUIERDA (el resto miran a la derecha): tu Luminimal debe mirar a la derecha y el rival a la izquierda
 const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png"]
+## Musica de combate que puedes elegir (se oye aqui mientras eliges; el combate la usa): [archivo de musica/, nombre]
+const MUSICAS := [["jungla.mp3", "Jungle Battle"], ["combate.mp3", "Combate"], ["tactical_pulse.mp3", "Tactical Pulse"],
+	["beat_loop.mp3", "Beat Loop"]]
 const TIPOS_NOMBRE := {"basico": "básico", "distancia": "distancia", "rapido": "rápido", "fuerte": "fuerte"}
 
 var base_dir := ""
@@ -27,7 +37,19 @@ var especiales: Array = []      # ids comprados
 var especial_sel := ""          # "" = ninguno
 var _saliendo := false
 
-var _yo_retrato: TextureRect
+var _vista: SubViewport
+var _mundo: Node3D
+var _peana_yo: Node3D
+var _peana_rival: Node3D
+var _bichos: Dictionary = {}    # id -> Luchador ya cargado (al cambiar de eleccion no se vuelve a cargar)
+var _yo_bicho: Node3D
+var _rival_bicho: Node3D
+var _t_accion := 3.0
+var _selector: Control          # marco animado sobre la carta elegida (se desliza de una a otra)
+var _sel_t := 0.0
+var musica_sel := 0             # indice en MUSICAS
+var _musica: AudioStreamPlayer
+var _musica_lbl: Label
 var _yo_ficha: VBoxContainer
 var _cartas: Dictionary = {}    # id -> Button
 var _cartas_esp: Dictionary = {}
@@ -75,7 +97,13 @@ func _ready() -> void:
 	especial_sel = String(Engine.get_meta("torneo_especial", especiales[0] if not especiales.is_empty() else ""))
 	if (especial_sel != "" and not especiales.has(especial_sel)) or sin_especial:
 		especial_sel = ""
-	add_child(load("res://scripts/musica_menu.gd").crear(String(DatosCombate.TORNEO.rivales[ronda].get("musica", "combate.mp3")), -12.0))
+	var tema := String(Engine.get_meta("torneo_musica", "jungla.mp3"))
+	for i in MUSICAS.size():
+		if MUSICAS[i][0] == tema:
+			musica_sel = i
+	_musica = AudioStreamPlayer.new()
+	add_child(_musica)
+	_sonar_musica()
 	_ui()
 	_pintar_yo()
 	_fundido = ColorRect.new()
@@ -201,15 +229,12 @@ void fragment() {
 		if i < t.rivales.size() - 1:
 			_lbl(camino, "›", 15, Color(1, 1, 1, 0.3))
 
-	# ---- TU (izquierda) · VS · RIVAL (derecha)
-	var yo := HBoxContainer.new()
-	yo.position = Vector2(40, 130)
-	yo.add_theme_constant_override("separation", 10)
-	add_child(yo)
+	# ---- TU (izquierda) · VS · RIVAL (derecha): las criaturas en 3D en el centro, las fichas a los lados
+	_escenario()
 	_yo_ficha = VBoxContainer.new()
-	_yo_ficha.custom_minimum_size = Vector2(330, 0)
-	yo.add_child(_yo_ficha)
-	_yo_retrato = _marco_retrato(yo, AZUL)
+	_yo_ficha.position = Vector2(32, 120)
+	_yo_ficha.custom_minimum_size = Vector2(300, 0)
+	add_child(_yo_ficha)
 
 	var vs := Label.new()
 	vs.text = "VS"
@@ -220,7 +245,7 @@ void fragment() {
 	vs.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	vs.add_theme_constant_override("shadow_offset_y", 6)
 	vs.anchor_left = 0.5; vs.anchor_right = 0.5
-	vs.offset_left = -90; vs.offset_right = 90; vs.offset_top = 250
+	vs.offset_left = -90; vs.offset_right = 90; vs.offset_top = 120
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs.pivot_offset = Vector2(90, 60)
 	add_child(vs)
@@ -228,17 +253,11 @@ void fragment() {
 	tw.tween_property(vs, "scale", Vector2(1.08, 1.08), 0.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(vs, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
-	var el := HBoxContainer.new()
-	el.anchor_left = 1; el.anchor_right = 1
-	el.offset_left = -40 - 330 - 10 - 330; el.offset_right = -40; el.offset_top = 130
-	el.add_theme_constant_override("separation", 10)
-	el.alignment = BoxContainer.ALIGNMENT_END
-	add_child(el)
-	var r_ret := _marco_retrato(el, ROJO)
-	_retrato(r_ret, rv.luchador, 3, false, false)          # de cara a ti
 	var r_ficha := VBoxContainer.new()
-	r_ficha.custom_minimum_size = Vector2(330, 0)
-	el.add_child(r_ficha)
+	r_ficha.anchor_left = 1; r_ficha.anchor_right = 1
+	r_ficha.offset_left = -332; r_ficha.offset_right = -32; r_ficha.offset_top = 120
+	add_child(r_ficha)
+	_rival_bicho = _bicho("rival_" + rv.luchador, DatosCombate.LUCHADORES[rv.luchador].glb[-1], {}, _peana_rival)
 	var st_r: Dictionary = DatosCombate.stats(3).duplicate()
 	st_r.vida = float(rv.vida)
 	_ficha(r_ficha, "RIVAL", ROJO, DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
@@ -279,6 +298,11 @@ void fragment() {
 		for id in especiales:
 			fe.add_child(_carta_especial(id))
 	_pintar_especiales()
+	_selector = Control.new()
+	_selector.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selector.draw.connect(_dibujar_selector)
+	add_child(_selector)
+	_mover_selector.call_deferred(false)
 
 	# ---- botones
 	var abandonar := Button.new()
@@ -301,22 +325,32 @@ void fragment() {
 	_luchar.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.45), 12, ORO, 2, 10))
 	_luchar.pressed.connect(_a_luchar)
 	add_child(_luchar)
-	var ayuda := _lbl(self, "Clic en una carta para elegir  ·  Intro: luchar  ·  Esc: abandonar", 14, Color(1, 1, 1, 0.4))
+	# ---- musica de combate: ◀ nombre ▶ (suena ya aqui)
+	var mus := HBoxContainer.new()
+	mus.anchor_left = 0.5; mus.anchor_right = 0.5; mus.anchor_top = 1; mus.anchor_bottom = 1
+	mus.offset_left = -280; mus.offset_right = 280; mus.offset_top = -86; mus.offset_bottom = -46
+	mus.alignment = BoxContainer.ALIGNMENT_CENTER
+	mus.add_theme_constant_override("separation", 10)
+	add_child(mus)
+	for paso in [-1, 1]:
+		var fl := Button.new()
+		fl.text = "◀" if paso < 0 else "▶"
+		fl.custom_minimum_size = Vector2(44, 40)
+		fl.focus_mode = Control.FOCUS_NONE
+		fl.add_theme_font_size_override("font_size", 18)
+		fl.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 4))
+		fl.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1, 4))
+		fl.pressed.connect(_cambiar_musica.bind(paso))
+		mus.add_child(fl)
+		if paso < 0:
+			_musica_lbl = _lbl(mus, "", 19, ACCENT)
+			_musica_lbl.custom_minimum_size.x = 300
+			_musica_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_musica_lbl.text = "🎵  " + String(MUSICAS[musica_sel][1])
+	var ayuda := _lbl(self, "Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar", 14, Color(1, 1, 1, 0.4))
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
-	ayuda.offset_left = -300; ayuda.offset_right = 300; ayuda.offset_top = -58
+	ayuda.offset_left = -300; ayuda.offset_right = 300; ayuda.offset_top = -38
 	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-
-func _marco_retrato(padre: Node, col: Color) -> TextureRect:
-	var marco := PanelContainer.new()
-	marco.add_theme_stylebox_override("panel", _estilo(Color(col, 0.08), 18, Color(col, 0.7), 2, 6))
-	padre.add_child(marco)
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(330, 330)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	marco.add_child(tr)
-	return tr
 
 
 ## Ficha: etiqueta, nombre, fase/tipo, stats y los 4 ataques (con su dano real, ya con la fuerza)
@@ -409,7 +443,7 @@ func _carta_especial(id: String) -> Button:
 func _pintar_yo() -> void:
 	var fase := DatosCombate.fase_de(elegido, progreso)
 	var osc := DatosCombate.es_oscuro(elegido, progreso)
-	_retrato(_yo_retrato, elegido, fase, osc, true)        # de cara al rival
+	_poner_yo()
 	_ficha(_yo_ficha, "TÚ", AZUL, DatosCombate.nombre_de(elegido, progreso),
 		"Fase %d  ·  Tipo %s" % [fase, _tipo(elegido, osc)], _stats(elegido),
 		DatosCombate.ataques_de(elegido, fase), osc)
@@ -437,16 +471,48 @@ func _pintar_especiales() -> void:
 
 
 func _elegir(id: String) -> void:
+	if id == elegido:
+		return
 	elegido = id
 	_pintar_yo()
-	_yo_retrato.get_parent().pivot_offset = _yo_retrato.get_parent().size * 0.5
-	_yo_retrato.get_parent().scale = Vector2(0.94, 0.94)
-	create_tween().tween_property(_yo_retrato.get_parent(), "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_mover_selector(true)
+	if _yo_bicho and _yo_bicho.ap and _yo_bicho.ap.has_animation("idle_action"):
+		_yo_bicho.reproducir("idle_action", 1.0, 0.2)     # sale a escena luciendose
+	_t_accion = 5.0
 
 
 func _elegir_especial(id: String) -> void:
 	especial_sel = id
 	_pintar_especiales()
+
+
+## Rueda del raton: pasa de un Luminimal tuyo al siguiente (arriba, al anterior)
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and mios.size() > 1 \
+			and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var paso := 1 if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+		_elegir(mios[posmod(mios.find(elegido) + paso, mios.size())])
+		get_viewport().set_input_as_handled()
+
+
+func _cambiar_musica(paso: int) -> void:
+	musica_sel = posmod(musica_sel + paso, MUSICAS.size())
+	_musica_lbl.text = "🎵  " + String(MUSICAS[musica_sel][1])
+	_sonar_musica()
+
+
+## Pone a sonar (en bucle, con un fundido) la musica elegida
+func _sonar_musica() -> void:
+	var path := base_dir.path_join("musica/" + String(MUSICAS[musica_sel][0]))
+	if not FileAccess.file_exists(path):
+		return
+	var st := AudioStreamMP3.new()
+	st.data = FileAccess.get_file_as_bytes(path)
+	st.loop = true
+	_musica.stream = st
+	_musica.volume_db = -30.0
+	_musica.play()
+	create_tween().tween_property(_musica, "volume_db", -8.0, 0.8)
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -462,6 +528,7 @@ func _a_luchar() -> void:
 		return
 	Engine.set_meta("luchador", elegido)
 	Engine.set_meta("torneo_especial", especial_sel)
+	Engine.set_meta("torneo_musica", String(MUSICAS[musica_sel][0]))
 	Engine.set_meta("torneo", ronda)
 	_salir("res://combate.tscn")
 
@@ -470,7 +537,7 @@ func _a_luchar() -> void:
 func _abandonar() -> void:
 	if _saliendo:
 		return
-	for k in ["torneo", "torneo_especial"]:
+	for k in ["torneo", "torneo_especial", "torneo_musica"]:
 		if Engine.has_meta(k):
 			Engine.remove_meta(k)
 	var v := String(Engine.get_meta("volver_a", "res://mapa.tscn"))
@@ -483,4 +550,188 @@ func _salir(escena: String) -> void:
 	_saliendo = true
 	var tw := create_tween()
 	tw.tween_property(_fundido, "color:a", 1.0, 0.6)
+	tw.parallel().tween_property(_musica, "volume_db", -40.0, 0.6)
 	tw.tween_callback(func(): get_tree().change_scene_to_file(escena))
+
+
+# ------------------------------------------------------------- escenario 3D ----
+func _escenario() -> void:
+	var cont := SubViewportContainer.new()
+	cont.stretch = true
+	cont.position = Vector2(320, 92)
+	cont.size = Vector2(960, 500)
+	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cont)
+	_vista = SubViewport.new()
+	_vista.transparent_bg = true
+	_vista.own_world_3d = true
+	_vista.msaa_3d = Viewport.MSAA_4X
+	cont.add_child(_vista)
+	_mundo = Node3D.new()
+	_vista.add_child(_mundo)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	var cielo := Sky.new()                              # solo para los reflejos (escamas, metal)
+	var csm := ProceduralSkyMaterial.new()
+	csm.sky_top_color = Color("#6f8fc4"); csm.sky_horizon_color = Color("#d8c8b0")
+	csm.ground_bottom_color = Color("#1a1f2a"); csm.ground_horizon_color = Color("#8a8f99")
+	cielo.sky_material = csm
+	env.sky = cielo
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c8d4e8")
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_mundo.add_child(we)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-40, 20, 0)
+	sol.light_energy = 1.2
+	sol.shadow_enabled = true
+	_mundo.add_child(sol)
+	for lado in [-1.0, 1.0]:                            # contraluz de su color: azul tu lado, rojo el del rival
+		var l := OmniLight3D.new()
+		l.position = Vector3(lado * (SEPARA + 1.0), 2.2, -1.2)
+		l.light_color = AZUL if lado < 0 else ROJO
+		l.light_energy = 2.5
+		l.omni_range = 5.0
+		_mundo.add_child(l)
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	cam.position = Vector3(0, 1.25, 4.9)
+	_mundo.add_child(cam)
+	cam.look_at(Vector3(0, 0.88, 0))
+	_peana_yo = _peana(-SEPARA, AZUL, 62.0)
+	_peana_rival = _peana(SEPARA, ROJO, -62.0)
+
+
+## Peana con un aro de luz; la criatura va encima mirando hacia el centro (y algo hacia la camara)
+func _peana(x: float, col: Color, giro: float) -> Node3D:
+	var p := Node3D.new()
+	p.position = Vector3(x, 0, 0)
+	_mundo.add_child(p)
+	var disco := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.95; cy.bottom_radius = 0.98; cy.height = 0.05; cy.radial_segments = 64
+	disco.mesh = cy
+	disco.position.y = -0.025
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+uniform vec3 col;
+void fragment() {
+	vec2 uv = UV * 2.0 - 1.0;
+	float r = length((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz - NODE_POSITION_WORLD.xz);
+	float aro = smoothstep(0.05, 0.0, abs(r - 0.85)) + 0.5 * smoothstep(0.04, 0.0, abs(r - 0.58));
+	float pulso = 0.6 + 0.4 * sin(TIME * 2.5 - r * 3.0);
+	ALBEDO = vec3(0.06, 0.07, 0.1);
+	EMISSION = col * aro * pulso * 1.6;
+	ROUGHNESS = 0.5;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("col", Vector3(col.r, col.g, col.b))
+	disco.material_override = m
+	p.add_child(disco)
+	var giro_n := Node3D.new()
+	giro_n.name = "giro"
+	giro_n.rotation_degrees.y = giro
+	p.add_child(giro_n)
+	return giro_n
+
+
+## Carga una criatura (o la reutiliza), la escala para caber en LARGO x ALTO y la centra en su peana
+func _bicho(clave: String, glb: String, color: Dictionary, peana: Node3D) -> Node3D:
+	var b = _bichos.get(clave)
+	if b == null:
+		b = Luchador.new()
+		b.gain_db = -16.0
+		peana.add_child(b)
+		if not b.cargar(base_dir.path_join(glb)):
+			push_error("No se pudo cargar " + glb)
+			return b
+		b.colorear(color)
+		var bb_ = b
+		b.ap.animation_finished.connect(func(n):           # tras su idle action vuelve al idle
+			if String(n) != "idle" and is_instance_valid(bb_):
+				bb_.reproducir("idle", 1.0, 0.3))
+		var caja := AABB()
+		var primera := true
+		for mi in b.model.find_children("*", "MeshInstance3D", true, false):
+			var bb: AABB = b.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			caja = bb if primera else caja.merge(bb)
+			primera = false
+		var k := minf(LARGO / maxf(caja.size.z, 0.01), ALTO / maxf(caja.size.y, 0.01))
+		k = minf(k, LARGO / maxf(caja.size.x, 0.01))
+		b.scale = Vector3.ONE * k
+		var c := caja.get_center()
+		b.position = Vector3(-c.x * k, -caja.position.y * k, -c.z * k)
+		_bichos[clave] = b
+	elif b.get_parent() != peana:
+		b.reparent(peana, false)
+	b.visible = true
+	return b
+
+
+func _poner_yo() -> void:
+	if _peana_yo == null:
+		return
+	var clave := elegido + ("_oscuro" if DatosCombate.es_oscuro(elegido, progreso) else "")
+	for k in _bichos:
+		if _bichos[k] != _rival_bicho and k != clave:
+			_bichos[k].visible = false
+	_yo_bicho = _bicho(clave, DatosCombate.glb_de(elegido, progreso), DatosCombate.color_de(elegido, progreso), _peana_yo)
+
+
+## Lleva el selector a la carta elegida (deslizandose, o de golpe al empezar)
+func _mover_selector(animar: bool) -> void:
+	if _selector == null or not _cartas.has(elegido):
+		return
+	var r: Rect2 = (_cartas[elegido] as Control).get_global_rect().grow(10)
+	if r.size.x < 30.0:                                   # aun sin colocar: al frame siguiente
+		_mover_selector.call_deferred(animar)
+		return
+	if not animar:
+		_selector.position = r.position
+		_selector.size = r.size
+		return
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_selector, "position", r.position, 0.28)
+	tw.tween_property(_selector, "size", r.size, 0.28)
+	_sel_t = 0.0
+
+
+## Marco del selector: borde que respira, esquinas que laten hacia fuera y una flecha que bota encima
+func _dibujar_selector() -> void:
+	var sz := _selector.size
+	var pulso := 0.5 + 0.5 * sin(_sel_t * 5.0)
+	var col := AZUL.lerp(Color(1, 1, 1), 0.25 * pulso)
+	for i in 4:                                           # resplandor: bordes cada vez mas anchos y tenues
+		_selector.draw_rect(Rect2(Vector2(-i * 2, -i * 2), sz + Vector2(i * 4, i * 4)), Color(AZUL, 0.16 - i * 0.035), false, 2.0)
+	_selector.draw_rect(Rect2(Vector2.ZERO, sz), Color(col, 0.55 + 0.35 * pulso), false, 2.0)
+	var e := 6.0 * pulso                                  # las esquinas se abren y se cierran
+	var l := 26.0
+	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		var p := Vector2(c.x * sz.x, c.y * sz.y) + Vector2(-1 if c.x == 0 else 1, -1 if c.y == 0 else 1) * e
+		var dx := l if c.x == 0 else -l
+		var dy := l if c.y == 0 else -l
+		_selector.draw_polyline(PackedVector2Array([p + Vector2(dx, 0), p, p + Vector2(0, dy)]), Color(1, 1, 1, 0.95), 4.0)
+	var y := -16.0 - 6.0 * absf(sin(_sel_t * 4.0))        # flecha que bota
+	var cx := sz.x * 0.5
+	_selector.draw_colored_polygon(PackedVector2Array([Vector2(cx - 12, y - 12), Vector2(cx + 12, y - 12), Vector2(cx, y)]), Color(1, 0.95, 0.8))
+
+
+## De vez en cuando, uno de los dos hace su idle action (se pican antes del combate)
+func _process(delta: float) -> void:
+	_sel_t += delta
+	if _selector:
+		_selector.queue_redraw()
+	_t_accion -= delta
+	if _t_accion > 0.0:
+		return
+	_t_accion = randf_range(4.0, 7.0)
+	var b: Node3D = _yo_bicho if randf() < 0.5 else _rival_bicho
+	if b and b.ap and b.ap.has_animation("idle_action") and b.ap.current_animation == "idle":
+		b.reproducir("idle_action", 1.0, 0.25)

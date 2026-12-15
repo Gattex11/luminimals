@@ -1006,6 +1006,8 @@ func _musica() -> void:
 		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
 	if TEMA_UNICO != "":                                 # de momento: todas las batallas con el tema principal
 		tema = TEMA_UNICO
+	if ronda >= 0 and Engine.has_meta("torneo_musica"):  # torneo: la que elegiste en la pantalla VS
+		tema = String(Engine.get_meta("torneo_musica"))
 	var path := base_dir.path_join("musica/" + tema)
 	if not FileAccess.file_exists(path):
 		path = base_dir.path_join("musica/combate.mp3")
@@ -1732,8 +1734,9 @@ func _volver_base() -> void:
 	_guardar_progreso()
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")                    # salir (o acabar) deja el torneo
-	if Engine.has_meta("torneo_especial"):
-		Engine.remove_meta("torneo_especial")
+	for k in ["torneo_especial", "torneo_musica"]:
+		if Engine.has_meta(k):
+			Engine.remove_meta(k)
 	var negro := ColorRect.new()
 	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	negro.color = Color(0, 0, 0, 0)

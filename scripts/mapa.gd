@@ -694,7 +694,7 @@ func _crear_caja_nuevo() -> void:
 func _ir_al_torneo() -> void:
 	if DatosCombate.max_disponibles(progreso).is_empty():
 		return
-	for k in ["luchador", "torneo_especial"]:          # cada torneo empieza con la eleccion por defecto
+	for k in ["luchador", "torneo_especial", "torneo_musica"]:          # cada torneo empieza con la eleccion por defecto
 		if Engine.has_meta(k):
 			Engine.remove_meta(k)
 	Engine.set_meta("torneo", 0)                         # empieza por la primera ronda
