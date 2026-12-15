@@ -16,6 +16,8 @@ const COLUMNAS := 4
 const FILAS := 3
 const CELDA := Vector2(300, 200)
 const PAGINAS := ["LUMINIMALS", "OSCUROS"]
+## Retratos que salen demasiado grandes en su casilla (los muy rechonchos llenan toda la altura): su escala
+const ESCALA_RETRATO := {"retratos/isopod_pup.png": 0.74}
 
 var base_dir := ""
 var _prog: Dictionary = {}
@@ -178,6 +180,11 @@ func _celda(fila: int, col: int, pos: Vector2) -> Dictionary:
 	b.add_child(ret)
 	if not d.is_empty():
 		ret.texture = _textura(d.retrato)
+		var k: float = ESCALA_RETRATO.get(d.retrato, 1.0)
+		if k < 1.0:                                       # mas pequeno, con los pies donde estaban
+			var alto := b.size.y + 22.0
+			ret.offset_left = b.size.x * (1.0 - k) * 0.5; ret.offset_right = -ret.offset_left
+			ret.offset_top = -24.0 + alto * (1.0 - k)
 		if not d.tiene:
 			ret.modulate = Color(0.12, 0.04, 0.25, 0.92)          # silueta: aun no la tienes
 		var marca := UI.etiqueta(["PUP", "COLT", "MAX"][fila] if pagina == 0 else "OSCURO", 17,
