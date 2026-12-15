@@ -72,6 +72,8 @@ var _rng := RandomNumberGenerator.new()
 # IA del rival
 var _ia_t := 1.5
 var _ia_guardia_hasta := 0.0
+var _ia_meta: Dictionary = {}      # el ataque gordo para el que esta ahorrando energia (no spamea el basico)
+var _ia_basicos := 0               # basicos seguidos (como mucho 2 y vuelve a ahorrar)
 var _reloj := 0.0
 var _auto := false              # --autojuego: el jugador tambien lo lleva la IA (pruebas)
 var _auto_t := 1.0
@@ -830,18 +832,36 @@ func _ia(delta: float) -> void:
 	if _ia_t > 0.0 or rival.ocupado:
 		return
 	_ia_t = _rng.randf_range(0.5, 1.3)
-	# el ataque mas fuerte que pueda pagar, con algo de azar
-	var opciones: Array = []
+	# META: elige un ataque potente y ahorra energia para el. Mientras ahorra, el basico solo
+	# de vez en cuando (y nunca mas de 2 seguidos): asi no spamea el ataque 1 sin energia.
+	var gordos: Array = ataques_rival.filter(func(a): return a.tipo != "basico")
+	if _ia_meta.is_empty() and not gordos.is_empty():
+		var r := _rng.randf()                               # fuerte 45 % · distancia 30 % · rapido 25 %
+		var tipo := "fuerte" if r < 0.45 else ("distancia" if r < 0.75 else "rapido")
+		for a in gordos:
+			if a.tipo == tipo:
+				_ia_meta = a
+		if _ia_meta.is_empty():
+			_ia_meta = gordos[-1]
+	if not _ia_meta.is_empty() and rival.puede_atacar(_ia_meta):
+		rival.atacar(_ia_meta)
+		_ia_meta = {}
+		_ia_basicos = 0
+		return
+	# otro ataque gordo que ya pueda pagar, a veces (sin perder la meta)
+	var pagables: Array = gordos.filter(func(a): return rival.puede_atacar(a))
+	if not pagables.is_empty() and _rng.randf() < 0.25:
+		rival.atacar(pagables[_rng.randi() % pagables.size()])
+		_ia_basicos = 0
+		return
+	# el basico: poco, y nunca mas de 2 seguidos; si no, espera ahorrando
 	for a in ataques_rival:
-		if rival.puede_atacar(a):
-			opciones.append(a)
-	if opciones.is_empty():
-		return
-	var elegido: Dictionary = opciones[-1] if _rng.randf() < 0.6 else opciones[_rng.randi() % opciones.size()]
-	# a veces se guarda la energia para algo mas gordo
-	if elegido.tipo == "basico" and rival.energia < 0.6 * rival.energia_max and _rng.randf() < 0.35:
-		return
-	rival.atacar(elegido)
+		if a.tipo == "basico" and rival.puede_atacar(a) and _ia_basicos < 2 and _rng.randf() < 0.3:
+			rival.atacar(a)
+			_ia_basicos += 1
+			return
+	_ia_basicos = 0 if _rng.randf() < 0.5 else _ia_basicos   # tras una espera puede volver a meter alguno
+	_ia_t = _rng.randf_range(0.8, 1.6)                          # ahorrando: piensa un poco mas despacio
 
 
 # ------------------------------------------------------------------- bucle ----
@@ -1823,6 +1843,8 @@ func _especial_empieza() -> void:
 	jugador.reproducir(_esp_anim.anim, float(_esp_anim.vel))
 	rival.aturdir(_esp_t + 0.6)
 	_ia_guardia_hasta = 0.0
+	_ia_meta = {}
+	_ia_basicos = 0
 	_esp_barra.value = 0.0
 	_esp_tiempo.value = 1.0
 	_esp_panel.visible = true
