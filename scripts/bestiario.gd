@@ -64,7 +64,7 @@ var tiene: Dictionary = {}       # id de linea -> ya la has cazado
 var formas: Dictionary = {}      # id de linea -> su forma actual (1 Pup, 2 Colt, 3 Max)
 var _eligiendo := ""             # se vino a elegir luchador (desde el mapa): a donde vuelve el combate
 var columna: VBoxContainer
-var pestanas: Array = []
+var familia_lbl: Label          # nombre de la familia abierta, entre las flechas ◀ ▶
 var chispas := 0
 var especiales: Array = []       # ataques especiales comprados en la tienda (sirven para todas)
 var ficha_panel: PanelContainer
@@ -351,7 +351,7 @@ func _ui() -> void:
 	ui.add_child(runa_lbl)
 	_poner_runa_lbl()
 	var pista := Label.new()
-	pista.text = "Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción"
+	pista.text = "Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción  ·  Q / E: otra familia"
 	pista.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 	pista.add_theme_font_size_override("font_size", 15)
 	pista.anchor_top = 1; pista.anchor_bottom = 1
@@ -400,20 +400,30 @@ func _ui() -> void:
 	ficha_caja.add_theme_constant_override("separation", 8)
 	ficha_panel.add_child(ficha_caja)
 
-	# pestañas de linea (una por criatura) y fichas (columna a la izquierda)
+	# familia abierta: ◀ nombre ▶ (se pasa de una a otra hacia delante o hacia atras; teclas Q / E)
 	var tabs := HBoxContainer.new()
 	tabs.position = Vector2(36, 96)
-	tabs.add_theme_constant_override("separation", 10)
+	tabs.custom_minimum_size = Vector2(380, 40)
+	tabs.add_theme_constant_override("separation", 8)
 	ui.add_child(tabs)
-	for k in LINEAS.size():
-		var tb := Button.new()
-		tb.text = LINEAS[k].tab
-		tb.custom_minimum_size = Vector2((380.0 - 10.0 * (LINEAS.size() - 1)) / LINEAS.size(), 40)   # todas caben sobre la columna
-		tb.focus_mode = Control.FOCUS_NONE
-		tb.add_theme_font_size_override("font_size", 18 if LINEAS.size() <= 2 else 16)
-		tb.pressed.connect(_cambiar_linea.bind(k))
-		tabs.add_child(tb)
-		pestanas.append(tb)
+	for paso in [-1, 1]:
+		var fl := Button.new()
+		fl.text = "◀" if paso < 0 else "▶"
+		fl.custom_minimum_size = Vector2(44, 40)
+		fl.focus_mode = Control.FOCUS_NONE
+		fl.add_theme_font_size_override("font_size", 16)
+		for est in ["normal", "pressed"]:
+			fl.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 10, Color(1, 1, 1, 0.12), 1))
+		fl.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 10, Color(ACCENT, 0.6), 1))
+		fl.pressed.connect(_pasar_linea.bind(paso))
+		tabs.add_child(fl)
+		if paso < 0:
+			familia_lbl = Label.new()
+			familia_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			familia_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			familia_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			familia_lbl.add_theme_font_size_override("font_size", 20)
+			tabs.add_child(familia_lbl)
 	columna = VBoxContainer.new()
 	columna.position = Vector2(36, 148)
 	columna.add_theme_constant_override("separation", 14)
@@ -481,12 +491,8 @@ func _cartas() -> void:
 		c.queue_free()
 	cartas.clear()
 	_retratos.clear()
-	for k in pestanas.size():
-		var on := k == linea
-		var col: Color = LINEAS[k].col
-		for est in ["normal", "hover", "pressed"]:
-			pestanas[k].add_theme_stylebox_override(est, _estilo(Color(col, 0.28 if on else 0.08), 10, col if on else Color(1, 1, 1, 0.12), 2))
-		pestanas[k].add_theme_color_override("font_color", Color.WHITE if on else Color(1, 1, 1, 0.55))
+	familia_lbl.text = "%s   %d / %d" % [LINEAS[linea].tab, linea + 1, LINEAS.size()]
+	familia_lbl.add_theme_color_override("font_color", LINEAS[linea].col)
 	for i in _fichas().size():
 		var f: Dictionary = _ficha(i)
 		var b := Button.new()
@@ -554,6 +560,11 @@ func _cartas() -> void:
 		fa.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 		v.add_child(fa)
 		cartas.append(b)
+
+
+## Flechas ◀ ▶ (o Q / E): la familia anterior o la siguiente, dando la vuelta
+func _pasar_linea(paso: int) -> void:
+	_cambiar_linea((linea + paso + LINEAS.size()) % LINEAS.size())
 
 
 func _cambiar_linea(k: int) -> void:
@@ -989,6 +1000,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_elegir((sel + _fichas().size() - 1) % _fichas().size())
 		elif k.keycode == KEY_DOWN:
 			_elegir((sel + 1) % _fichas().size())
+		elif k.keycode == KEY_Q:
+			_pasar_linea(-1)
+		elif k.keycode == KEY_E:
+			_pasar_linea(1)
 		elif k.keycode == KEY_ENTER:
 			_ir_combate()
 
