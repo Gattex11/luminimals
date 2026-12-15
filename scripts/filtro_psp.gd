@@ -136,8 +136,8 @@ static func _leer() -> bool:
 	if FileAccess.file_exists(AJUSTES):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(AJUSTES))
 		if d is Dictionary:
-			return bool(d.get("filtro_psp", false))
-	return false
+			return bool(d.get("filtro_psp", true))          # por defecto, con filtro PSP
+	return true
 
 
 func _ready() -> void:

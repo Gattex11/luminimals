@@ -461,7 +461,7 @@ func _ui() -> void:
 	iv.add_child(botones)
 	combatir = Button.new()
 	combatir.text = "⚔"
-	combatir.custom_minimum_size = Vector2(380, 80)
+	combatir.custom_minimum_size = Vector2(530, 80)
 	combatir.add_theme_font_size_override("font_size", L)
 	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
 	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
@@ -480,13 +480,6 @@ func _ui() -> void:
 	oscuro_btn.visible = false
 	iv.add_child(oscuro_btn)                     # su propia fila, encima de Combatir
 	iv.move_child(oscuro_btn, botones.get_index())
-	var lab := Button.new()
-	lab.text = "🧪"
-	lab.tooltip_text = "Laboratorio de criaturas"
-	lab.custom_minimum_size = Vector2(130, 80)
-	lab.add_theme_font_size_override("font_size", L)
-	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
-	botones.add_child(lab)
 
 	_ui_color(ui)
 

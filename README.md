@@ -36,7 +36,7 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 ### 🐟 Skylance (tipo agua)
 
-Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). Ya se pueden ver en el Laboratorio, el Pup **se captura en el capítulo 2** (Arrecife de Belice) y luego **combate** con sus propios ataques de agua.
+Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). El Pup **se captura en el capítulo 2** (Arrecife de Belice) y luego **combate** con sus propios ataques de agua.
 
 ### 🌑 Las formas oscuras
 
@@ -82,7 +82,6 @@ No hacen falta máscaras ni UV nuevas: [`scripts/colores.gd`](scripts/colores.gd
 - **Tienda**: las chispas compran **ataques especiales**. El primero es el **Terremoto**: sacude el ratón arriba y abajo para hacer temblar la arena mientras el rival espera.
 - **Evolución**: cada victoria "algo está ocurriendo…" y tu criatura evoluciona en un prado al atardecer (Pup → Colt → Max). El Lightdrog se carga de rayos; el Skylance, de burbujas. Cada uno guarda su propia forma.
 - **Bestiario**: pestañas Lightdrog / Skylance, tus criaturas en un pedestal (gíralas arrastrando), con **ficha de combate** (stats, ataques y tus especiales) y un **selector de color** para darle a cada una su propio color. Antes de cada pelea (p. ej. la Arena del mapa) pasas por aquí para **elegir con quién combatir**.
-- **Laboratorio de criaturas**: visor para probar modelos, animaciones, sonidos y efectos.
 
 | Caza: rastreo | Caza: debilitar | Tienda |
 |---|---|---|

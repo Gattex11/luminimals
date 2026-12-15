@@ -64,7 +64,6 @@ func _ready() -> void:
 		caja.add_child(_boton("Continuar", _continuar, true))
 	_btn_nueva = _boton("Iniciar juego" if not tiene else "Nueva partida", _nueva.bind(tiene), not tiene)
 	caja.add_child(_btn_nueva)
-	caja.add_child(_boton("Laboratorio", func(): _ir("res://main.tscn"), false))
 	caja.add_child(_boton("Canciones", func(): _ir("res://canciones.tscn"), false))
 	var psp := _boton("", func(): pass, false)                # filtro PSP (todo el juego), tambien con F9
 	psp.pressed.connect(func():

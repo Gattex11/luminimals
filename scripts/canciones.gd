@@ -19,7 +19,7 @@ const PISTAS := [
 	["tactical_pulse.mp3", "Tactical Pulse", "Sin usar de momento"],
 	["beat_loop.mp3", "Beat Loop", "Caza del Lightdrog y persecución del Skylance"],
 	["mapa.mp3", "Beat Loop (mapa)", "Mapa del mundo"],
-	["laboratorio.mp3", "Laboratorio", "Laboratorio"],
+	["laboratorio.mp3", "Laboratorio", "Sin usar de momento"],
 	["bestiario.mp3", "Mis criaturas", "Bestiario"],
 	["tienda.mp3", "Tienda", "Tienda de chispas"],
 	["prado.wav", "Prado", "Evolución y costa de Bretaña"],
