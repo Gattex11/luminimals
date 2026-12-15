@@ -143,11 +143,12 @@ Cada ataque lleva un **tipo de golpe** (`"golpe"` en `datos_combate.gd`, lista e
 - **Ritmo por tipo de ataque** (`datos_combate.gd` → `TIPOS`): cada tipo conecta SIEMPRE en el mismo instante y cuesta lo mismo, sea cual sea la criatura. La animación va a la velocidad justa para golpear en ese instante y, tras el golpe, se recupera a su ritmo (`vel_tras`).
   | tipo | golpea a | energía | daño |
   |---|---|---|---|
-  | rápido | 0,7 s | 22 | 12 |
+  | rápido | 0,7 s | 45 | 12 |
   | básico | 1,5 s | 12 | 8 |
   | distancia | 1,8 s | 28 | 20 |
   | fuerte | 2,2 s | 45 | 34 |
   La ficha del Bestiario enseña «1,5 s · 12 energía» junto a cada ataque.
+  - **El rápido cuesta lo mismo que el fuerte (45)**: pegar casi sin preparación es tan caro como el ataque devastador. Es el peor en daño por energía (0,27), así que se guarda para cuando el rival está a punto de caer o hay que interrumpirlo.
 - **Estándar de tamaños** (`_escala` del `.rayos.json`; en la arena manda `escala_combate` de `datos_combate.gd` si la criatura lo tiene): dentro de una familia, el Colt mide ~1,7× la altura del Pup y el Max ~2,4× (referencia: Lightdrog 0,76 → 1,28 → 1,81 m). **Las tres formas Max miden lo mismo de largo en la arena (~3,9 m)**: Lightdrog Max 1,9 · Skylance Max 1,93 (escala_combate) · Isopod Max 3,08. Isopod en la arena 1,19 / 2,24 / 3,08 (escala_combate; en su caza el Pup sigue a 0,85).
 - **Stats por forma** (`DatosCombate.FORMAS`): Pup 100 vida · daño ×1,0 · 100 energía (3,5/s) — Colt 250 · ×1,4 · 130 (4,0/s) — Max 500 · ×1,8 · 160 (4,5/s). La fuerza multiplica el daño de los ataques y del especial. La vida crece más que el daño: los duelos entre Max duran ~2× los de Pups, y un Max arrasa a un Pup. El Lightdrog salvaje es un Pup.
 - **Arena**: cada luchador se coloca según su tamaño (morro a 1,5 m del centro, mínimo 2,6 m), el disco crece para que quepan enteros y la cámara se aleja en proporción, desde arriba (~35°).

@@ -94,7 +94,7 @@ No hacen falta máscaras ni UV nuevas: [`scripts/colores.gd`](scripts/colores.gd
 |---|---|---|---|---|---|
 | 1 | Mazazo de cola | Coletazo | 12 | 8 | Básico y barato |
 | 2 | Latido eléctrico | Chorro a presión | 28 | 20 | Lento y telegrafiado: el que más rinde |
-| 3 | Salto relámpago | Tajo de aletas | 22 | 12 | Casi sin preparación: la velocidad se paga |
+| 3 | Salto relámpago | Tajo de aletas | 45 | 12 | Casi sin preparación: cuesta lo mismo que el más fuerte |
 | 4 | Sobrecarga | Maremoto | 55 | 34 | Devastador, pero te deja seco |
 
 Todas las decisiones de diseño (y por qué) están en [`NOTAS_DISENO.md`](NOTAS_DISENO.md).

@@ -6,14 +6,14 @@ extends RefCounted
 ## criatura (cada una tiene su animacion, con el golpe en otro momento: la animacion va a la velocidad justa
 ## para conectar a "golpe_en" segundos y, tras el golpe, se recupera a "vel_tras").
 ##   tipo        golpea a   energia   dano   dano/energia
-##   rapido      0,7 s      22        12     0,55  casi sin preparacion: la velocidad se paga
+##   rapido      0,7 s      45        12     0,27  casi sin preparacion: cuesta lo mismo que el fuerte (la velocidad se paga cara)
 ##   basico      1,5 s      12         8     0,67  el mas barato
 ##   distancia   1,8 s      28        20     0,71  lento, rinde mucho
 ##   fuerte      2,2 s      45        34     0,76  se ve venir de lejos (por eso el mejor rendimiento), devastador
 ## EQUILIBRIO: lo RAPIDO se paga (peor dano por energia: cuesta esquivarlo); lo LENTO se premia (mejor
 ## dano por energia: se ve venir y se puede esquivar o bloquear).
 const TIPOS := {
-	"rapido": {"golpe_en": 0.7, "coste": 22.0, "vel_tras": 1.45},
+	"rapido": {"golpe_en": 0.7, "coste": 45.0, "vel_tras": 1.45},     # tan caro como el fuerte
 	"basico": {"golpe_en": 1.5, "coste": 12.0, "vel_tras": 1.2},
 	"distancia": {"golpe_en": 1.8, "coste": 28.0, "vel_tras": 1.0},
 	"fuerte": {"golpe_en": 2.2, "coste": 45.0, "vel_tras": 1.0},
