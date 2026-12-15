@@ -6,7 +6,7 @@ extends RefCounted
 ## criatura (cada una tiene su animacion, con el golpe en otro momento: la animacion va a la velocidad justa
 ## para conectar a "golpe_en" segundos y, tras el golpe, se recupera a "vel_tras").
 ##   tipo        golpea a   energia   dano   dano/energia
-##   rapido      0,7 s      45        12     0,27  casi sin preparacion: cuesta lo mismo que el fuerte (la velocidad se paga cara)
+##   rapido      0,7 s      45        20     0,44  pega como el de distancia pero casi sin preparacion; cuesta lo mismo que el fuerte
 ##   basico      1,5 s      12         8     0,67  el mas barato
 ##   distancia   1,8 s      28        20     0,71  lento, rinde mucho
 ##   fuerte      2,0 s      45        34     0,76  se ve venir de lejos (por eso el mejor rendimiento), devastador
@@ -40,8 +40,8 @@ const ATAQUES := [
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Latido eléctrico", "golpe": "electrico", "desc": "Dispara una descarga desde el corazón. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "golpe": "electrico", "desc": "Salta encima del rival entre rayos. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "golpe": "electrico", "desc": "Salta encima del rival entre rayos. Pega como el segundo ataque, pero casi sin preparación.",
+	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Sobrecarga", "golpe": "electrico", "desc": "Se carga hasta reventar en una tormenta. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
@@ -59,8 +59,8 @@ const ATAQUES_SKY := [
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro a presión", "golpe": "acuatico", "desc": "Dispara un chorro de agua desde el pico. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "golpe": "cuchilla", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Casi sin preparación: la velocidad se paga.",
-	 "anim": "ataque_cuchillas", "dano": 12.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "golpe": "cuchilla", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Pega como el segundo ataque, pero casi sin preparación.",
+	 "anim": "ataque_cuchillas", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "golpe": "acuatico", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
@@ -71,8 +71,8 @@ const ATAQUES_ISO := [
 	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
 	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Chorro de marea", "golpe": "acuatico", "desc": "Se alza sobre las patas de atrás y escupe agua a presión. Lento, pero rinde mucho.",
 	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
-	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "golpe": "cortante", "desc": "Se lanza con la boca de ventosa por delante. Casi sin preparación: la velocidad se paga.",
-	 "anim": "attack0", "dano": 12.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "golpe": "cortante", "desc": "Se lanza con la boca de ventosa por delante. Pega como el segundo ataque, pero casi sin preparación.",
+	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "golpe": "tierra", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
 	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
 ]
