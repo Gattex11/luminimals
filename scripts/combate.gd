@@ -818,7 +818,9 @@ func _ia_reacciona(atk: Dictionary) -> void:
 		get_tree().create_timer(max(0.05, t_golpe - _rng.randf_range(0.06, 0.22))).timeout.connect(func():
 			if estado == "lucha" and not rival.ocupado and rival.esquiva_perfecta():
 				_texto_flotante(rival, "Esquiva perfecta", Color("#bfe8ff")))
-	elif dado < 0.55 and rival.energia > 12.0:
+	elif dado < 0.55 and rival.energia > 16.0 \
+			and (float(atk.dano) >= 20.0 or rival.energia >= 0.75 * rival.energia_max):
+		# con la energia escasa, el escudo (16 como minimo) solo para golpes gordos o si le sobra energia
 		# el escudo tarda en salir (ESCUDO_ARRANQUE): se pone en pose con tiempo
 		get_tree().create_timer(max(0.05, t_golpe - 0.45 - rival.ESCUDO_ARRANQUE)).timeout.connect(func():
 			_ia_guardia_hasta = _reloj + 0.7 + rival.ESCUDO_ARRANQUE)
@@ -848,19 +850,18 @@ func _ia(delta: float) -> void:
 		_ia_meta = {}
 		_ia_basicos = 0
 		return
-	# otro ataque gordo que ya pueda pagar, a veces (sin perder la meta)
+	# otro ataque gordo que ya pueda pagar, solo con la barra casi llena (no tira la recarga ni roba la meta)
 	var pagables: Array = gordos.filter(func(a): return rival.puede_atacar(a))
-	if not pagables.is_empty() and _rng.randf() < 0.25:
+	if not pagables.is_empty() and rival.energia >= 0.9 * rival.energia_max:
 		rival.atacar(pagables[_rng.randi() % pagables.size()])
 		_ia_basicos = 0
 		return
-	# el basico: poco, y nunca mas de 2 seguidos; si no, espera ahorrando
+	# el basico: como mucho UNO entre dos ataques gordos (con la energia escasa, si no, nunca junta para la meta)
 	for a in ataques_rival:
-		if a.tipo == "basico" and rival.puede_atacar(a) and _ia_basicos < 2 and _rng.randf() < 0.3:
+		if a.tipo == "basico" and rival.puede_atacar(a) and _ia_basicos < 1 and _rng.randf() < 0.3:
 			rival.atacar(a)
 			_ia_basicos += 1
 			return
-	_ia_basicos = 0 if _rng.randf() < 0.5 else _ia_basicos   # tras una espera puede volver a meter alguno
 	_ia_t = _rng.randf_range(0.8, 1.6)                          # ahorrando: piensa un poco mas despacio
 
 
