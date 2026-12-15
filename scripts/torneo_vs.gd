@@ -45,7 +45,8 @@ var _bichos: Dictionary = {}    # id -> Luchador ya cargado (al cambiar de elecc
 var _yo_bicho: Node3D
 var _rival_bicho: Node3D
 var _t_accion := 3.0
-var _selector: Control          # marco animado sobre la carta elegida (se desliza de una a otra)
+var _selector: ColorRect        # marco holografico sobre la carta elegida (se desliza de una a otra)
+var _selector_esp: ColorRect    # el dorado, sobre el ataque especial elegido
 var _sel_t := 0.0
 var musica_sel := 0             # indice en MUSICAS
 var _musica: AudioStreamPlayer
@@ -204,6 +205,7 @@ void fragment() {
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	fondo.material = m
+	fondo.z_index = -2
 	add_child(fondo)
 
 	var t: Dictionary = DatosCombate.TORNEO
@@ -266,16 +268,16 @@ void fragment() {
 	# ---- abajo a la izquierda: tus Luminimals
 	var abajo := HBoxContainer.new()
 	abajo.anchor_top = 1; abajo.anchor_bottom = 1; abajo.anchor_right = 1
-	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -330; abajo.offset_bottom = -100
+	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -338; abajo.offset_bottom = -100
 	abajo.add_theme_constant_override("separation", 28)
 	add_child(abajo)
 	var col_l := VBoxContainer.new()
 	col_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col_l.add_theme_constant_override("separation", 8)
+	col_l.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_l)
 	_lbl(col_l, "ELIGE TU LUMINIMAL", 18, AZUL)
 	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 12)
+	fila.add_theme_constant_override("separation", 40)          # sitio para los chevrones del selector
 	col_l.add_child(fila)
 	for id in mios:
 		fila.add_child(_carta(id))
@@ -283,7 +285,7 @@ void fragment() {
 	# ---- abajo a la derecha: el ataque especial que llevas
 	var col_r := VBoxContainer.new()
 	col_r.custom_minimum_size = Vector2(560, 0)
-	col_r.add_theme_constant_override("separation", 8)
+	col_r.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_r)
 	_lbl(col_r, "ATAQUE ESPECIAL  ·  uno por duelo", 18, ORO)
 	if especiales.is_empty():
@@ -292,17 +294,17 @@ void fragment() {
 		nada.custom_minimum_size.x = 540
 	else:
 		var fe := HBoxContainer.new()
-		fe.add_theme_constant_override("separation", 12)
+		fe.add_theme_constant_override("separation", 40)
 		col_r.add_child(fe)
 		fe.add_child(_carta_especial(""))
 		for id in especiales:
 			fe.add_child(_carta_especial(id))
 	_pintar_especiales()
-	_selector = Control.new()
-	_selector.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_selector.draw.connect(_dibujar_selector)
-	add_child(_selector)
+	_selector = _crear_selector(AZUL)
 	_mover_selector.call_deferred(false)
+	if not _cartas_esp.is_empty():
+		_selector_esp = _crear_selector(ORO)
+		_mover_a.call_deferred(_selector_esp, _cartas_esp, especial_sel, false)
 
 	# ---- botones
 	var abandonar := Button.new()
@@ -384,7 +386,7 @@ func _carta(id: String) -> Button:
 	var fase := DatosCombate.fase_de(id, progreso)
 	var osc := DatosCombate.es_oscuro(id, progreso)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(170, 196)
+	b.custom_minimum_size = Vector2(170, 180)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
 	b.pressed.connect(_elegir.bind(id))
@@ -395,7 +397,7 @@ func _carta(id: String) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(0, 120)
+	tr.custom_minimum_size = Vector2(0, 106)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_retrato(tr, id, fase, osc, true)
@@ -414,7 +416,7 @@ func _carta(id: String) -> Button:
 func _carta_especial(id: String) -> Button:
 	var e: Dictionary = DatosCombate.especial(id) if id != "" else {}
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(170, 196)
+	b.custom_minimum_size = Vector2(170, 180)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
 	b.pressed.connect(_elegir_especial.bind(id))
@@ -484,6 +486,7 @@ func _elegir(id: String) -> void:
 func _elegir_especial(id: String) -> void:
 	especial_sel = id
 	_pintar_especiales()
+	_mover_a(_selector_esp, _cartas_esp, especial_sel, true)
 
 
 ## Rueda del raton: pasa de un Luminimal tuyo al siguiente (arriba, al anterior)
@@ -685,49 +688,119 @@ func _poner_yo() -> void:
 	_yo_bicho = _bicho(clave, DatosCombate.glb_de(elegido, progreso), DatosCombate.color_de(elegido, progreso), _peana_yo)
 
 
-## Lleva el selector a la carta elegida (deslizandose, o de golpe al empezar)
-func _mover_selector(animar: bool) -> void:
-	if _selector == null or not _cartas.has(elegido):
+## SELECTOR: una MIRA DE VISOR hexagonal (como el escaner de caza) sobre la carta elegida. Hexagono holografico de
+## doble linea con nodos en los vertices que laten, dos chispas que lo recorren, un barrido de luz y dos chevrones
+## a los lados que se cierran sobre la carta. Se desliza de una carta a otra (la elegida crece, las otras se apagan).
+const SHADER_SEL := """
+shader_type canvas_item;
+uniform vec2 tam = vec2(300.0);
+uniform float r = 100.0;          // radio interior del hexagono (px), de punta arriba
+uniform vec4 col : source_color = vec4(0.3, 0.7, 1.0, 1.0);
+float sd_hex(vec2 p, float ri) {
+	const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+	p = abs(p.yx);                      // de punta arriba
+	p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+	p -= vec2(clamp(p.x, -k.z * ri, k.z * ri), ri);
+	return length(p) * sign(p.y);
+}
+float tri(vec2 p, vec2 a, vec2 b, vec2 c) {     // 1 dentro del triangulo abc
+	vec2 e0 = b - a, e1 = c - b, e2 = a - c;
+	float s0 = e0.x * (p.y - a.y) - e0.y * (p.x - a.x);
+	float s1 = e1.x * (p.y - b.y) - e1.y * (p.x - b.x);
+	float s2 = e2.x * (p.y - c.y) - e2.y * (p.x - c.x);
+	return step(0.0, s0) * step(0.0, s1) * step(0.0, s2) + step(s0, 0.0) * step(s1, 0.0) * step(s2, 0.0);
+}
+void fragment() {
+	vec2 p = (UV - 0.5) * tam;
+	float pulso = 0.5 + 0.5 * sin(TIME * 4.0);
+	float R = r / 0.866025404;                         // radio de los vertices
+	float d = sd_hex(p, r);
+	float linea = smoothstep(2.4, 0.4, abs(d));
+	float linea2 = smoothstep(1.4, 0.2, abs(d + 7.0)) * 0.55;   // segunda linea, por dentro
+	float halo = (1.0 - step(d, 0.0)) * exp(-max(d, 0.0) / 7.0) * 0.6;
+	// chispas que recorren el hexagono (por el angulo), en sentidos opuestos
+	float ang = atan(p.x, p.y);
+	float s1 = pow(0.5 + 0.5 * cos(ang - TIME * 2.4), 26.0);
+	float s2 = pow(0.5 + 0.5 * cos(ang + TIME * 1.6 + 2.5), 26.0);
+	float chispa = (s1 + s2) * smoothstep(8.0, 0.0, abs(d));
+	// nodos en los 6 vertices (de punta arriba: a 90 + 60k grados)
+	float nodos = 0.0;
+	for (int k = 0; k < 6; k++) {
+		float a = radians(90.0 + 60.0 * float(k));
+		vec2 v = vec2(cos(a), sin(a)) * R;
+		float dv = length(p - v);
+		nodos += smoothstep(4.5 + 1.5 * pulso, 2.5, dv) + 0.35 * smoothstep(11.0, 4.0, dv) * pulso;
+	}
+	// barrido de luz que baja por dentro del hexagono
+	float dentro = step(d, 0.0);
+	float barrido = dentro * smoothstep(14.0, 0.0, abs(fract(p.y / (2.0 * R) + 0.5 - TIME * 0.35) - 0.5) * 2.0 * R) * 0.16;
+	// chevrones a izquierda y derecha que se cierran hacia la carta
+	float ch = 0.0;
+	for (int lado = -1; lado <= 1; lado += 2) {
+		float x0 = float(lado) * (r + 10.0 + 7.0 * pulso);
+		float sx = float(lado);
+		ch += tri(p, vec2(x0, 0.0), vec2(x0 + sx * 13.0, -13.0), vec2(x0 + sx * 13.0, 13.0));
+		ch += 0.5 * tri(p, vec2(x0 + sx * 11.0, 0.0), vec2(x0 + sx * 21.0, -10.0), vec2(x0 + sx * 21.0, 10.0));
+	}
+	vec3 rgb = col.rgb * (linea * (0.8 + 0.2 * pulso) + linea2 + halo + barrido) + vec3(1.0) * (chispa + nodos * 0.9 + ch * 0.85)
+		+ col.rgb * ch * 0.4;
+	float alfa = clamp(linea + linea2 + halo + barrido + chispa + nodos + ch, 0.0, 1.0);
+	COLOR = vec4(rgb, alfa);
+}
+"""
+
+
+func _crear_selector(col: Color) -> ColorRect:
+	var rc := ColorRect.new()
+	rc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rc.color = Color(1, 1, 1, 1)
+	var sh := Shader.new()
+	sh.code = SHADER_SEL
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("col", col)
+	rc.material = m
+	rc.z_index = -1                                       # detras de las cartas (el fondo va a -2): la carta se monta encima
+	add_child(rc)
+	return rc
+
+
+## Lleva un selector a una carta (deslizandose, o de golpe al empezar); la carta elegida crece y las otras se apagan
+func _mover_a(sel: ColorRect, cartas: Dictionary, clave: String, animar: bool) -> void:
+	if sel == null or not cartas.has(clave):
 		return
-	var r: Rect2 = (_cartas[elegido] as Control).get_global_rect().grow(10)
-	if r.size.x < 30.0:                                   # aun sin colocar: al frame siguiente
-		_mover_selector.call_deferred(animar)
+	var carta: Control = cartas[clave]
+	if carta.size.x < 30.0:                               # aun sin colocar: al frame siguiente
+		_mover_a.call_deferred(sel, cartas, clave, animar)
 		return
+	for k in cartas:
+		var c: Control = cartas[k]
+		c.pivot_offset = c.size * 0.5
+		var si: bool = k == clave
+		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c, "scale", Vector2.ONE * (1.06 if si else 0.94), 0.25 if animar else 0.01)
+		tw.tween_property(c, "modulate", Color(1, 1, 1) if si else Color(0.6, 0.64, 0.74), 0.25 if animar else 0.01)
+	var ri := carta.size.x * 1.06 * 0.5 + 11.0            # el hexagono, detras de la carta (ya crecida), asoma por los lados
+	var lado := 2.0 * (ri / 0.866 + 26.0)
+	(sel.material as ShaderMaterial).set_shader_parameter("r", ri)
+	(sel.material as ShaderMaterial).set_shader_parameter("tam", Vector2(lado, lado))
+	var rr := Rect2(carta.get_global_rect().get_center() - Vector2(lado, lado) * 0.5, Vector2(lado, lado))
 	if not animar:
-		_selector.position = r.position
-		_selector.size = r.size
+		sel.position = rr.position
+		sel.size = rr.size
 		return
-	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_selector, "position", r.position, 0.28)
-	tw.tween_property(_selector, "size", r.size, 0.28)
-	_sel_t = 0.0
+	var tw2 := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(sel, "position", rr.position, 0.3)
+	tw2.tween_property(sel, "size", rr.size, 0.3)
 
 
-## Marco del selector: borde que respira, esquinas que laten hacia fuera y una flecha que bota encima
-func _dibujar_selector() -> void:
-	var sz := _selector.size
-	var pulso := 0.5 + 0.5 * sin(_sel_t * 5.0)
-	var col := AZUL.lerp(Color(1, 1, 1), 0.25 * pulso)
-	for i in 4:                                           # resplandor: bordes cada vez mas anchos y tenues
-		_selector.draw_rect(Rect2(Vector2(-i * 2, -i * 2), sz + Vector2(i * 4, i * 4)), Color(AZUL, 0.16 - i * 0.035), false, 2.0)
-	_selector.draw_rect(Rect2(Vector2.ZERO, sz), Color(col, 0.55 + 0.35 * pulso), false, 2.0)
-	var e := 6.0 * pulso                                  # las esquinas se abren y se cierran
-	var l := 26.0
-	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-		var p := Vector2(c.x * sz.x, c.y * sz.y) + Vector2(-1 if c.x == 0 else 1, -1 if c.y == 0 else 1) * e
-		var dx := l if c.x == 0 else -l
-		var dy := l if c.y == 0 else -l
-		_selector.draw_polyline(PackedVector2Array([p + Vector2(dx, 0), p, p + Vector2(0, dy)]), Color(1, 1, 1, 0.95), 4.0)
-	var y := -16.0 - 6.0 * absf(sin(_sel_t * 4.0))        # flecha que bota
-	var cx := sz.x * 0.5
-	_selector.draw_colored_polygon(PackedVector2Array([Vector2(cx - 12, y - 12), Vector2(cx + 12, y - 12), Vector2(cx, y)]), Color(1, 0.95, 0.8))
+func _mover_selector(animar: bool) -> void:
+	_mover_a(_selector, _cartas, elegido, animar)
 
 
 ## De vez en cuando, uno de los dos hace su idle action (se pican antes del combate)
 func _process(delta: float) -> void:
 	_sel_t += delta
-	if _selector:
-		_selector.queue_redraw()
 	_t_accion -= delta
 	if _t_accion > 0.0:
 		return
