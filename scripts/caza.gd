@@ -70,6 +70,7 @@ var sfx_escaneo: AudioStreamPlayer
 var sfx_descarga: AudioStreamPlayer
 var sfx_captura: AudioStreamPlayer
 var musica: AudioStreamPlayer
+var _nuevo := false                     # es la primera vez que lo capturas (luego se va a su ficha del catalogo)
 
 
 # ======================================================================= HUD ====
@@ -789,7 +790,11 @@ func _capturado() -> void:
 		fin.parallel().tween_property(musica, "volume_db", -80.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://mapa.tscn"))
+		if _nuevo:                                   # NUEVO Luminimal: a su ficha del catalogo, con la musica de captura
+			Engine.set_meta("cat_nuevo", "lightdrog")
+			get_tree().change_scene_to_file("res://catalogo.tscn")
+		else:
+			get_tree().change_scene_to_file("res://mapa.tscn"))
 
 
 func _poner_brillo() -> void:
@@ -850,6 +855,7 @@ func _guardar() -> void:
 		var p = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if p is Dictionary:
 			d = p
+	_nuevo = not bool(d.get("capturado", false))
 	d["capturado"] = true
 	d["tutorial_caza"] = true                  # las siguientes cazas ya no paran a explicar
 	d["fase"] = int(d.get("fase", 1))

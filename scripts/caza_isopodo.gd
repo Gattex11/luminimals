@@ -85,6 +85,7 @@ var sfx_captura: AudioStreamPlayer
 var sfx_fallo: AudioStreamPlayer
 var sfx_ola: AudioStreamPlayer
 var musica: AudioStreamPlayer
+var _nuevo := false                     # es la primera vez que lo capturas (luego se va a su ficha del catalogo)
 
 
 # ======================================================================= HUD ====
@@ -1104,7 +1105,11 @@ func _capturado() -> void:
 		fin.parallel().tween_property(musica, "volume_db", -80.0, 1.0)
 	fin.tween_callback(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://mapa.tscn"))
+		if _nuevo:                                   # NUEVO Luminimal: a su ficha del catalogo, con la musica de captura
+			Engine.set_meta("cat_nuevo", "isopod")
+			get_tree().change_scene_to_file("res://catalogo.tscn")
+		else:
+			get_tree().change_scene_to_file("res://mapa.tscn"))
 
 
 ## Mas chispas si no lo asustaste ni una vez
@@ -1144,6 +1149,7 @@ func _guardar() -> void:
 		if p is Dictionary:
 			d = p
 	var ya := bool(d.get("isopod", false))
+	_nuevo = not ya
 	d["isopod"] = true
 	d["tutorial_poza"] = true
 	d["chispas"] = int(d.get("chispas", 0)) + (_premio() if not ya else 10)

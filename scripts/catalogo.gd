@@ -5,7 +5,8 @@ extends Control
 ##   Dos paginas (flechas laterales, A / D): LUMINIMALS y OSCUROS (las formas oscuras, en su propia seccion).
 ## Teclas: flechas mover · Espacio ampliar (ficha grande) · Enter ver en el bestiario (3D, combatir) ·
 ##         Q / E pestanas de la consola (mapa / tienda) · M ir a cazar (mapa) · Esc menu
-## Pruebas: --captura=t1,t2 (capturas/cat_XX.png) --pagina=1 (abre los Oscuros) --ampliar
+## Pruebas: --captura=t1,t2 (capturas/cat_XX.png) --pagina=1 (abre los Oscuros) --ampliar --nuevo=isopod
+## Tras CAPTURAR un Luminimal nuevo (Engine meta "cat_nuevo" = id) se abre su ficha ampliada con musica/captura_completa.mp3
 
 const Bestiario := preload("res://scripts/bestiario.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
@@ -56,14 +57,27 @@ func _ready() -> void:
 			pagina = clampi(int(a.get_slice("=", 1)), 0, PAGINAS.size() - 1)
 		elif a == "--ampliar":
 			abrir_ampliada = true
+		elif a.begins_with("--nuevo="):
+			Engine.set_meta("cat_nuevo", a.get_slice("=", 1))
 	if Engine.has_meta("cat_sel"):                    # vuelves del bestiario: esa criatura seleccionada
 		var cs: Array = Engine.get_meta("cat_sel")
 		Engine.remove_meta("cat_sel")
 		pagina = 1 if bool(cs[2]) else 0
 		sel = Vector2i(int(cs[0]), FILAS - 1 if bool(cs[2]) else int(cs[1]))
+	var pista := "bestiario.mp3"
+	if Engine.has_meta("cat_nuevo"):                  # vienes de CAPTURAR un Luminimal nuevo: su ficha ampliada y la musica de captura
+		var id := String(Engine.get_meta("cat_nuevo"))
+		Engine.remove_meta("cat_nuevo")
+		for c in Bestiario.LINEAS.size():
+			if Bestiario.LINEAS[c].id == id:
+				pagina = 0
+				sel = Vector2i(c, 0)                      # se captura en forma Pup
+				abrir_ampliada = true
+		pista = "captura_completa.mp3"
+		Engine.remove_meta("musica_pos_captura_completa")   # siempre desde el principio
 	theme = Theme.new()
 	theme.default_font = UI.fuente(800)
-	add_child(load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0))
+	add_child(load("res://scripts/musica_menu.gd").crear(pista, -8.0 if pista != "bestiario.mp3" else -10.0))
 	var fondo := FondoHud.new()
 	fondo.centro = Vector2(0.5, 0.52)
 	add_child(fondo)
@@ -90,6 +104,22 @@ func _ready() -> void:
 	_montar()
 	if abrir_ampliada:
 		_ampliar()
+	if pista == "captura_completa.mp3" and ampliada:
+		_cartel_capturado()
+
+
+## «¡LUMINIMAL CAPTURADO!» encima de su ficha ampliada (entre la cabecera y la ficha), con un rebote
+func _cartel_capturado() -> void:
+	var c := UI.etiqueta("¡LUMINIMAL CAPTURADO!", 64, UI.AMARILLO, 900, 12, UI.TINTA)
+	c.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.offset_left = -600; c.offset_right = 600; c.offset_top = 98; c.offset_bottom = 172
+	c.pivot_offset = Vector2(600, 37)
+	c.scale = Vector2(0.2, 0.2)
+	ampliada.add_child(c)
+	var tw := create_tween()
+	tw.tween_interval(0.35)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ------------------------------------------------------------------ datos ----
