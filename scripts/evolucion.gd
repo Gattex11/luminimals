@@ -272,9 +272,9 @@ func _ui() -> void:
 	fundido.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(fundido)
 	titulo = _label(capa, 0.2, 52, Color("#9ff0ff"))
-	subtitulo = _label(capa, 0.2, 24, Color(1, 1, 1, 0.9))
-	subtitulo.offset_top = 70
-	aviso = _label(capa, 0.92, 16, Color(1, 1, 1, 0.6))
+	subtitulo = _label(capa, 0.2, 52, Color(1, 1, 1, 0.95))
+	subtitulo.offset_top = 80
+	aviso = _label(capa, 0.86, 64, Color(1, 1, 1, 0.8))
 
 
 func _label(capa: CanvasLayer, y: float, tam: int, col: Color) -> Label:
@@ -409,14 +409,14 @@ func _process(delta: float) -> void:
 				_t_colt = _t
 				bicho.reproducir("idle_action", 1.0, 0.2)
 				_mostrar(titulo, "¡%s HA EVOLUCIONADO!" % datos.nombre[0].to_upper())
-				_mostrar(subtitulo, "%s  →  %s" % [datos.forma[fase_ini - 1], datos.forma[fase_ini]], 1.4)
+				_mostrar(subtitulo, "%s  ➜  %s" % [String(datos.forma[fase_ini - 1]).get_slice(" ", 1), String(datos.forma[fase_ini]).get_slice(" ", 1)], 1.4)
 				_guardar_evolucion()
 				if _musica:
 					create_tween().tween_property(_musica, "volume_db", -8.0, 2.0)
 		"colt":
 			if _t - _t_colt > 5.2 and aviso.modulate.a == 0.0:
 				bicho.reproducir("idle", 1.0, 0.3)
-				_mostrar(aviso, "Pulsa cualquier tecla para continuar")
+				_mostrar(aviso, "▶")                     # pulsa cualquier tecla para continuar
 	# camara: de lado, acompanandole; al evolucionar se acerca y gira un poco
 	var cam_evo: Dictionary = datos.get("camara_evo", {})
 	var foco: Vector3 = bicho.position + Vector3(0, float(cam_evo.get("alto", 0.45)), 0)

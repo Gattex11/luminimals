@@ -45,20 +45,20 @@ func _ready() -> void:
 	# subtitulos (abajo, con contorno) y aviso de saltar (arriba a la derecha)
 	sub = Label.new()
 	sub.anchor_left = 0.1; sub.anchor_right = 0.9; sub.anchor_top = 1; sub.anchor_bottom = 1
-	sub.offset_top = -150; sub.offset_bottom = -50
+	sub.offset_top = -200; sub.offset_bottom = -40
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 30)
+	sub.add_theme_font_size_override("font_size", 52)
 	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	sub.add_theme_constant_override("outline_size", 10)
 	add_child(sub)
 	saltar = Label.new()
-	saltar.text = "Pulsa cualquier tecla para saltar"
+	saltar.text = "▶▶"                                  # pulsa cualquier tecla para saltar
 	saltar.anchor_left = 1; saltar.anchor_right = 1
 	saltar.offset_left = -420; saltar.offset_right = -30; saltar.offset_top = 24
 	saltar.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	saltar.add_theme_font_size_override("font_size", 16)
+	saltar.add_theme_font_size_override("font_size", 52)
 	saltar.add_theme_color_override("font_color", Color(1, 1, 1, 0.0))
 	add_child(saltar)
 	negro = ColorRect.new()

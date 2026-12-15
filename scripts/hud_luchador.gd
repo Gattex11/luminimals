@@ -63,7 +63,7 @@ func _draw() -> void:
 	var latido := 0.5 + 0.5 * sin(_t * (9.0 if bajo else 2.0))
 
 	# ---- emblema hexagonal con el glifo del elemento (rayo)
-	var ec := Vector2(_x(48), 52)
+	var ec := Vector2(_x(48), 62)
 	var hx := _hex(ec, 44)
 	draw_colored_polygon(hx, Color(0.05, 0.07, 0.11, 0.95))
 	var borde := color.lerp(Color("#ff5a4d"), latido * 0.8) if bajo else color
@@ -87,19 +87,9 @@ func _draw() -> void:
 	if _golpe > 0.0:
 		draw_colored_polygon(hx, Color(1, 1, 1, _golpe * 0.35))
 
-	# ---- placa del nombre
-	var placa := _para(96, 6, 230, 28, 12)
-	draw_colored_polygon(placa, Color(color.darkened(0.55), 0.92))
-	var pc := placa.duplicate()
-	pc.append(placa[0])
-	draw_polyline(pc, Color(color, 0.8), 2.0, true)
-	var tw := font.get_string_size(nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	var tx := _x(112) - (tw if derecha else 0.0)
-	draw_string(font, Vector2(tx, 27), nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 1, 1, 0.95))
-
-	# ---- vida: 10 segmentos inclinados
+	# ---- vida: el NUMERO grande arriba (letra minima 52; el nombre ya no: se ve la criatura) y 10 segmentos
 	var x0 := 96.0
-	var y0 := 42.0
+	var y0 := 56.0
 	var ancho_total := 330.0
 	var n := 10
 	var gap := 4.0
@@ -122,12 +112,13 @@ func _draw() -> void:
 			draw_colored_polygon(_para(xs, y0, w * f, 26, 9), cv)
 			draw_colored_polygon(_para(xs, y0, w * f, 8, 9), Color(1, 1, 1, 0.22))     # brillo de arriba
 	var vt := "%d" % ceili(vida)
-	var vw := font.get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var vx := _x(x0 + ancho_total + 18) - (vw if derecha else 0.0)
-	draw_string(font, Vector2(vx, y0 + 22), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, cv.lightened(0.3))
+	var vw := font.get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x
+	var vx := _x(x0 + 6) - (vw if derecha else 0.0)
+	draw_string_outline(font, Vector2(vx, y0 - 8), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.75))
+	draw_string(font, Vector2(vx, y0 - 8), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, cv.lightened(0.3))
 
 	# ---- estamina: barra electrica con franjas que corren
-	var ey := 76.0
+	var ey := 90.0
 	var ew := 300.0
 	var epct := clampf(energia / maxf(energia_max, 1.0), 0.0, 1.0)
 	draw_colored_polygon(_para(x0, ey, ew, 12, 6), Color(1, 1, 1, 0.07))

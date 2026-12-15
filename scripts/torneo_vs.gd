@@ -11,6 +11,12 @@ extends Control
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Luchador := preload("res://scripts/luchador.gd")
+const BarraStat := preload("res://scripts/barra_stat.gd")
+const Icono := preload("res://scripts/icono.gd")
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
+const L := 52                    # letra minima del juego (se lee con el filtro PSP)
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
 ## ESCENARIO 3D: las dos criaturas EN MOVIMIENTO (su idle; de vez en cuando su idle action), grandes, cara a cara.
 ## Cada una se escala para caber en una caja de LARGO x ALTO (m) centrada en su peana.
 const LARGO := 2.55
@@ -217,30 +223,31 @@ void fragment() {
 	# ---- cabecera: torneo, ronda y el camino de rivales
 	var cab := VBoxContainer.new()
 	cab.anchor_left = 0.5; cab.anchor_right = 0.5
-	cab.offset_left = -400; cab.offset_right = 400; cab.offset_top = 16
-	cab.add_theme_constant_override("separation", 2)
+	cab.offset_left = -400; cab.offset_right = 400; cab.offset_top = 8
+	cab.add_theme_constant_override("separation", 0)
 	add_child(cab)
-	var tag := _lbl(cab, String(t.nombre).to_upper(), 18, ORO)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var tit := _lbl(cab, "RONDA %d DE %d" % [ronda + 1, t.rivales.size()] if ronda < t.rivales.size() - 1 else "¡LA FINAL!", 38)
-	tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# la ronda, en puntos: ✓ ganadas · ● la de ahora (roja) · ○ las que faltan; el nombre del torneo, en la ayuda
 	var camino := HBoxContainer.new()
 	camino.alignment = BoxContainer.ALIGNMENT_CENTER
-	camino.add_theme_constant_override("separation", 10)
+	camino.add_theme_constant_override("separation", 14)
+	camino.tooltip_text = "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()]
+	camino.mouse_filter = Control.MOUSE_FILTER_PASS
 	cab.add_child(camino)
+	_lbl(camino, "🏆" if ronda == t.rivales.size() - 1 else "⚔", L, ORO)
 	for i in t.rivales.size():
-		var n: String = DatosCombate.LUCHADORES[t.rivales[i].luchador].nombre[-1]
-		var col := Color(1, 1, 1, 0.35) if i > ronda else (ROJO if i == ronda else ACCENT)
-		_lbl(camino, ("✓ " if i < ronda else "") + n, 15, col)
-		if i < t.rivales.size() - 1:
-			_lbl(camino, "›", 15, Color(1, 1, 1, 0.3))
+		if i < ronda:
+			camino.add_child(Icono.crear("ok", ACCENT, 52.0))
+		else:
+			_lbl(camino, "●" if i == ronda else "○", L, ROJO if i == ronda else Color(1, 1, 1, 0.35))
+	var tag := FiltroPsp.texto_ayuda("%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()], 18, ORO)
+	cab.add_child(tag)
 
 	# ---- TU (izquierda) · VS · RIVAL (derecha): las criaturas en 3D en el centro, las fichas a los lados
 	_escenario()
 	_yo_ficha = VBoxContainer.new()
-	_yo_ficha.custom_minimum_size = Vector2(270, 0)
+	_yo_ficha.custom_minimum_size = Vector2(340, 0)
 	var pf := _panel_ficha()
-	pf.position = Vector2(24, 112)
+	pf.position = Vector2(24, 96)
 	pf.add_child(_yo_ficha)
 
 	var vs := Label.new()
@@ -252,7 +259,7 @@ void fragment() {
 	vs.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	vs.add_theme_constant_override("shadow_offset_y", 6)
 	vs.anchor_left = 0.5; vs.anchor_right = 0.5
-	vs.offset_left = -90; vs.offset_right = 90; vs.offset_top = 120
+	vs.offset_left = -90; vs.offset_right = 90; vs.offset_top = 110
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs.pivot_offset = Vector2(90, 60)
 	add_child(vs)
@@ -261,29 +268,29 @@ void fragment() {
 	tw.tween_property(vs, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
 	var r_ficha := VBoxContainer.new()
-	r_ficha.custom_minimum_size = Vector2(270, 0)
+	r_ficha.custom_minimum_size = Vector2(340, 0)
 	var pr := _panel_ficha()
 	pr.anchor_left = 1; pr.anchor_right = 1
-	pr.offset_left = -24 - 270 - 28; pr.offset_right = -24; pr.offset_top = 112
+	pr.offset_left = -24 - 340 - 28; pr.offset_right = -24; pr.offset_top = 96
 	pr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	pr.add_child(r_ficha)
 	_rival_bicho = _bicho("rival_" + rv.luchador, DatosCombate.LUCHADORES[rv.luchador].glb[-1], {}, _peana_rival)
 	var st_r: Dictionary = DatosCombate.stats(3).duplicate()
 	st_r.vida = float(rv.vida)
 	_ficha(r_ficha, "RIVAL", ROJO, DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
-		"Fase 3  ·  Tipo %s" % _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, 3), false)
+		3, _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, 3), false)
 
 	# ---- abajo a la izquierda: tus Luminimals
 	var abajo := HBoxContainer.new()
 	abajo.anchor_top = 1; abajo.anchor_bottom = 1; abajo.anchor_right = 1
-	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -290; abajo.offset_bottom = -104
+	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -330; abajo.offset_bottom = -110
 	abajo.add_theme_constant_override("separation", 28)
 	add_child(abajo)
 	var col_l := VBoxContainer.new()
 	col_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_l.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_l)
-	_titulo(_lbl(col_l, "ELIGE TU LUMINIMAL", 18, AZUL))
+	col_l.add_child(FiltroPsp.texto_ayuda("Elige tu Luminimal (rueda del ratón o clic)", 18, AZUL))
 	var fila := HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 40)          # sitio para los chevrones del selector
 	col_l.add_child(fila)
@@ -295,11 +302,16 @@ void fragment() {
 	col_r.custom_minimum_size = Vector2(560, 0)
 	col_r.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_r)
-	_titulo(_lbl(col_r, "ATAQUE ESPECIAL  ·  uno por duelo", 18, ORO))
-	if especiales.is_empty():
-		var nada := _lbl(col_r, "Aún no tienes ninguno. Cómpralos en la tienda con las chispas que sueltan los rivales.", 16, Color(1, 1, 1, 0.6))
-		nada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nada.custom_minimum_size.x = 540
+	col_r.add_child(FiltroPsp.texto_ayuda("Ataque especial: uno por duelo", 18, ORO))
+	if especiales.is_empty():                         # aun no tienes: candado y la tienda
+		var nada := HBoxContainer.new()
+		nada.add_theme_constant_override("separation", 16)
+		nada.tooltip_text = "Aún no tienes ataques especiales. Cómpralos en la tienda con chispas."
+		nada.mouse_filter = Control.MOUSE_FILTER_PASS
+		col_r.add_child(nada)
+		nada.add_child(Icono.crear("candado", Color(1, 1, 1, 0.5), 72.0))
+		_lbl(nada, "➜ ✦", L, ORO)
+		col_r.add_child(FiltroPsp.texto_ayuda("Aún no tienes ninguno. Cómpralos en la tienda con las chispas que sueltan los rivales.", 16))
 	else:
 		var fe := HBoxContainer.new()
 		fe.add_theme_constant_override("separation", 40)
@@ -316,20 +328,22 @@ void fragment() {
 
 	# ---- botones
 	var abandonar := Button.new()
-	abandonar.text = "←  Abandonar el torneo"
-	abandonar.add_theme_font_size_override("font_size", 18)
+	abandonar.text = "←"
+	abandonar.tooltip_text = "Abandonar el torneo (Esc)"
+	abandonar.add_theme_font_size_override("font_size", L)
 	abandonar.anchor_top = 1; abandonar.anchor_bottom = 1
-	abandonar.offset_left = 40; abandonar.offset_top = -50; abandonar.offset_right = 320; abandonar.offset_bottom = -8
+	abandonar.offset_left = 40; abandonar.offset_top = -96; abandonar.offset_right = 160; abandonar.offset_bottom = -16
 	abandonar.focus_mode = Control.FOCUS_NONE
 	abandonar.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 10))
 	abandonar.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ROJO, 1, 10))
 	abandonar.pressed.connect(_abandonar)
 	add_child(abandonar)
 	_luchar = Button.new()
-	_luchar.text = "⚔  ¡A luchar!"
-	_luchar.add_theme_font_size_override("font_size", 26)
+	_luchar.text = "⚔  ¡A LUCHAR!"
+	_luchar.tooltip_text = "Intro"
+	_luchar.add_theme_font_size_override("font_size", L)
 	_luchar.anchor_left = 1; _luchar.anchor_right = 1; _luchar.anchor_top = 1; _luchar.anchor_bottom = 1
-	_luchar.offset_left = -360; _luchar.offset_top = -56; _luchar.offset_right = -40; _luchar.offset_bottom = -6
+	_luchar.offset_left = -500; _luchar.offset_top = -96; _luchar.offset_right = -40; _luchar.offset_bottom = -16
 	_luchar.focus_mode = Control.FOCUS_NONE
 	_luchar.add_theme_stylebox_override("normal", _estilo(Color(ORO, 0.25), 12, ORO, 2, 10))
 	_luchar.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.45), 12, ORO, 2, 10))
@@ -338,57 +352,81 @@ void fragment() {
 	# ---- musica de combate: ◀ nombre ▶ (suena ya aqui)
 	var mus := HBoxContainer.new()
 	mus.anchor_left = 0.5; mus.anchor_right = 0.5; mus.anchor_top = 1; mus.anchor_bottom = 1
-	mus.offset_left = -280; mus.offset_right = 280; mus.offset_top = -66; mus.offset_bottom = -28
+	mus.offset_left = -200; mus.offset_right = 200; mus.offset_top = -96; mus.offset_bottom = -16
 	mus.alignment = BoxContainer.ALIGNMENT_CENTER
 	mus.add_theme_constant_override("separation", 10)
 	add_child(mus)
 	for paso in [-1, 1]:
 		var fl := Button.new()
 		fl.text = "◀" if paso < 0 else "▶"
-		fl.custom_minimum_size = Vector2(44, 40)
+		fl.custom_minimum_size = Vector2(72, 80)
 		fl.focus_mode = Control.FOCUS_NONE
-		fl.add_theme_font_size_override("font_size", 18)
+		fl.add_theme_font_size_override("font_size", L)
 		fl.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 4))
 		fl.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1, 4))
 		fl.pressed.connect(_cambiar_musica.bind(paso))
 		mus.add_child(fl)
 		if paso < 0:
-			_musica_lbl = _lbl(mus, "", 19, ACCENT)
-			_musica_lbl.custom_minimum_size.x = 300
+			_musica_lbl = _lbl(mus, "", L, ACCENT)
+			_musica_lbl.custom_minimum_size.x = 180
+			_musica_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 			_musica_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_musica_lbl.text = "🎵  " + String(MUSICAS[musica_sel][1])
-	var ayuda := _lbl(self, "Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar", 14, Color(1, 1, 1, 0.4))
+	_poner_musica_lbl()
+	var b_ayuda := FiltroPsp.boton_ayuda(self)            # ? : que es cada cosa (F1)
+	b_ayuda.anchor_top = 1; b_ayuda.anchor_bottom = 1
+	b_ayuda.offset_left = 180; b_ayuda.offset_right = 252; b_ayuda.offset_top = -92; b_ayuda.offset_bottom = -20
+	add_child(b_ayuda)
+	var ayuda := FiltroPsp.texto_ayuda("Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar  ·  ◀ ▶: música", 16)
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
-	ayuda.offset_left = -300; ayuda.offset_right = 300; ayuda.offset_top = -24
-	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ayuda.offset_left = -400; ayuda.offset_right = 400; ayuda.offset_top = -120; ayuda.offset_bottom = -98
+	add_child(ayuda)
+
+
+## Musica elegida: la nota y su numero (el nombre, en la ayuda del raton)
+func _poner_musica_lbl() -> void:
+	_musica_lbl.text = "🎵%d" % (musica_sel + 1)
+	_musica_lbl.tooltip_text = String(MUSICAS[musica_sel][1])
 
 
 ## Ficha: etiqueta, nombre, fase/tipo, stats y los 4 ataques (con su dano real, ya con la fuerza)
-func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, sub: String, st: Dictionary,
+func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, fase: int, tipo: String, st: Dictionary,
 		ataques: Array, oscuro: bool) -> void:
 	for c in v.get_children():
 		c.queue_free()
-	v.add_theme_constant_override("separation", 2)
-	_lbl(v, etiqueta, 14, col)
-	_lbl(v, nombre, 26, Color("#b9a8ff") if oscuro else Color(1, 1, 1))
-	_lbl(v, sub, 14, ACCENT)
-	var sep := HSeparator.new()
-	sep.add_theme_constant_override("separation", 8)
-	v.add_child(sep)
-	_lbl(v, "♥  Vida  %d" % int(st.vida), 15, Color("#ff7a8a"))
-	_lbl(v, "⚡  Energía  %d  ·  %.1f/s" % [int(st.energia), float(st.regen)], 15, Color("#7ad7ff"))
-	_lbl(v, "✊  Daño  ×%.1f" % float(st.fuerza), 15, Color("#ffd27a"))
-	var sep2 := HSeparator.new()
-	sep2.add_theme_constant_override("separation", 8)
-	v.add_child(sep2)
-	for a in ataques:                                     # una linea por ataque: nombre · dano · energia
+	v.add_theme_constant_override("separation", 4)
+	# TU / RIVAL, la fase en puntos y el tipo en icono; el nombre, en la ayuda
+	var cab := HBoxContainer.new()
+	cab.add_theme_constant_override("separation", 12)
+	cab.tooltip_text = nombre
+	cab.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_child(cab)
+	var et := _lbl(cab, etiqueta, L, col)
+	et.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl(cab, "●".repeat(fase), L, Color("#b9a8ff") if oscuro else Color(1, 1, 1, 0.9))
+	for t in tipo.split("·"):
+		var tt := t.strip_edges()
+		cab.add_child(Icono.crear(TIPO_ICONO.get(tt, "chispa"), TIPO_COLOR.get(tt, Color.WHITE), 52.0))
+	v.add_child(FiltroPsp.texto_ayuda(nombre, 18, Color("#b9a8ff") if oscuro else Color.WHITE))
+	# stats en barras con el numero grande: tu ficha y la del rival se comparan de un vistazo
+	v.add_child(BarraStat.crear("vida", "%d" % int(st.vida), BarraStat.parte("vida", st.vida), Color("#ff7a8a"), "Vida", 44.0))
+	v.add_child(BarraStat.crear("energia", "%d" % int(st.energia), BarraStat.parte("energia", st.energia),
+		Color("#7ad7ff"), "Energía (+%s/s)" % String.num(float(st.regen), 1).replace(".", ","), 44.0))
+	v.add_child(BarraStat.crear("fuerza", "×%s" % String.num(float(st.fuerza), 1).replace(".", ","),
+		BarraStat.parte("fuerza", st.fuerza), Color("#ffd27a"), "Fuerza", 44.0))
+	# los 4 ataques: solo su DANO real, en 2 x 2 (el nombre y la energia, en la ayuda del raton)
+	var rej := GridContainer.new()
+	rej.columns = 2
+	rej.add_theme_constant_override("h_separation", 16)
+	v.add_child(rej)
+	for a in ataques:
 		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		v.add_child(h)
-		var n := _lbl(h, String(a.nombre), 15)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_lbl(h, "%d" % roundi(float(a.dano) * float(st.fuerza)), 15, ORO)
-		_lbl(h, "%d⚡" % int(DatosCombate.coste(a)), 13, Color(0.6, 0.85, 1, 0.7))
+		h.add_theme_constant_override("separation", 6)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.tooltip_text = "%s · ⚡%d" % [a.nombre, int(DatosCombate.coste(a))]
+		h.mouse_filter = Control.MOUSE_FILTER_PASS
+		rej.add_child(h)
+		h.add_child(Icono.crear("dano", ORO, 40.0))
+		_lbl(h, "%d" % roundi(float(a.dano) * float(st.fuerza)), L, ORO)
 
 
 ## Titulo legible encima de las criaturas y las peanas: con contorno oscuro
@@ -410,9 +448,10 @@ func _carta(id: String) -> Button:
 	var fase := DatosCombate.fase_de(id, progreso)
 	var osc := DatosCombate.es_oscuro(id, progreso)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(150, 160)
+	b.custom_minimum_size = Vector2(170, 190)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
+	b.tooltip_text = DatosCombate.nombre_de(id, progreso)
 	b.pressed.connect(_elegir.bind(id))
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -421,17 +460,13 @@ func _carta(id: String) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(0, 92)
+	tr.custom_minimum_size = Vector2(0, 110)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_retrato(tr, id, fase, osc, true)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tr)
-	var n := _lbl(v, DatosCombate.nombre_de(id, progreso), 16, Color("#b9a8ff") if osc else Color(1, 1, 1))
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.clip_text = true
-	var st := _stats(id)
-	var s := _lbl(v, "Fase %d  ·  ♥ %d" % [fase, int(st.vida)], 14, Color(1, 1, 1, 0.55))
+	var s := _lbl(v, "●".repeat(fase), L, Color("#b9a8ff") if osc else Color(1, 1, 1, 0.85))   # su fase, en puntos
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cartas[id] = b
 	return b
@@ -440,7 +475,7 @@ func _carta(id: String) -> Button:
 func _carta_especial(id: String) -> Button:
 	var e: Dictionary = DatosCombate.especial(id) if id != "" else {}
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(150, 160)
+	b.custom_minimum_size = Vector2(170, 190)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
 	b.pressed.connect(_elegir_especial.bind(id))
@@ -452,16 +487,14 @@ func _carta_especial(id: String) -> Button:
 	v.add_theme_constant_override("separation", 4)
 	b.add_child(v)
 	var col: Color = e.color if id != "" else Color(1, 1, 1, 0.5)
-	var ic := _lbl(v, String(e.icono) if id != "" else "🚫", 46, col)
+	var ic := _lbl(v, String(e.icono) if id != "" else "✗", 72, col)
 	ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var n := _lbl(v, String(e.nombre) if id != "" else "Sin especial", 18, Color(1, 1, 1))
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var d := _lbl(v, ("%d-%d daño  ·  tecla %s" % [int(e.dano_min), int(e.dano_max), OS.get_keycode_string(e.tecla)])
-		if id != "" else "Solo tus 4 ataques", 13, Color(1, 1, 1, 0.55))
-	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if id != "":
-		b.tooltip_text = String(e.desc)
+	if id != "":                                      # su dano, en grande; nombre, tecla y que hace, en la ayuda
+		var d := _lbl(v, "%d-%d" % [int(e.dano_min), int(e.dano_max)], L, ORO)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = "%s (tecla %s)\n%s" % [e.nombre, OS.get_keycode_string(e.tecla), e.desc]
+	else:
+		b.tooltip_text = "Sin especial: solo tus 4 ataques"
 	_cartas_esp[id] = b
 	return b
 
@@ -471,7 +504,7 @@ func _pintar_yo() -> void:
 	var osc := DatosCombate.es_oscuro(elegido, progreso)
 	_poner_yo()
 	_ficha(_yo_ficha, "TÚ", AZUL, DatosCombate.nombre_de(elegido, progreso),
-		"Fase %d  ·  Tipo %s" % [fase, _tipo(elegido, osc)], _stats(elegido),
+		fase, _tipo(elegido, osc), _stats(elegido),
 		DatosCombate.ataques_de(elegido, fase), osc)
 	for id in _cartas:
 		var b: Button = _cartas[id]
@@ -524,7 +557,7 @@ func _input(ev: InputEvent) -> void:
 
 func _cambiar_musica(paso: int) -> void:
 	musica_sel = posmod(musica_sel + paso, MUSICAS.size())
-	_musica_lbl.text = "🎵  " + String(MUSICAS[musica_sel][1])
+	_poner_musica_lbl()
 	_sonar_musica()
 
 

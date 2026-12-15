@@ -120,7 +120,7 @@ func _draw() -> void:
 			var pc := Color("#5bc8ff") if energia_ok else Color("#ff6b5a")
 			draw_line(Vector2(x - r * 0.1, y), Vector2(x + r * 0.1, y), pc, w * 0.9, true)
 	if tecla != "":
-		draw_string(get_theme_default_font(), Vector2(8, 18), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.45))
+		draw_string(get_theme_default_font(), Vector2(6, 44), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, Color(1, 1, 1, 0.5))   # letra minima 52
 	# escudo: anillo que se cierra sobre el glifo cuando llega un golpe; brilla en la ventana perfecta
 	if tipo == "escudo" and aviso > 0.0:
 		var rr := r * (1.2 + 1.6 * (1.0 - aviso))

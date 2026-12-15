@@ -11,6 +11,7 @@ extends Node3D
 ## Al capturarlo se guarda en el progreso ("skylance": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/agua_XX.png) --desde=aros (empieza en el recorrido)
 
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 const PEZ := "criaturas/propias/skylance_pup.glb"
@@ -131,12 +132,15 @@ class Hud extends Control:
 			var dy := l if p.y < c.y else -l
 			draw_line(p, p + Vector2(dx, 0), COL, 4)
 			draw_line(p, p + Vector2(0, dy), COL, 4)
-		draw_string(f, Vector2(m + 10, m + 34), "VISOR  ·  MODO " + {"rastreo": "RASTREO", "aparicion": "CONTACTO",
+		draw_string_outline(f, Vector2(m + 14, m + 60), {"rastreo": "RASTREO", "aparicion": "CONTACTO",
 			"cuenta": "PERSECUCIÓN", "aros": "PERSECUCIÓN", "captura": "CAPTURA", "capturado": "CAPTURADO",
-			"huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COL)
+			"huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.6))
+		draw_string(f, Vector2(m + 14, m + 60), {"rastreo": "RASTREO", "aparicion": "CONTACTO",
+			"cuenta": "PERSECUCIÓN", "aros": "PERSECUCIÓN", "captura": "CAPTURA", "capturado": "CAPTURADO",
+			"huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 52, COL)   # el modo del visor, a 52
 		# profundimetro (derecha)
-		var txt := ("PROF. %d m" % int(round(-prof))) if prof < 0.0 else ("ALT. +%d m" % int(round(prof)))
-		draw_string(f, Vector2(sz.x - m - 170, m + 34), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
+		var txt := ("↓%d m" % int(round(-prof))) if prof < 0.0 else ("↑%d m" % int(round(prof)))
+		draw_string(f, Vector2(sz.x - m - 14 - f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x, m + 60), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52,
 			COL if prof < 0.0 else Color(1.0, 0.85, 0.5, 0.9))
 		match fase:
 			"rastreo":
@@ -145,7 +149,6 @@ class Hud extends Control:
 					draw_line(c + d * 20, c + d * 50, COL, 2)
 				var bx := m + 10.0
 				var by := sz.y - m - 20.0
-				draw_string(f, Vector2(bx, by - 110), "SEÑAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL)
 				for i in 10:
 					var on := senal * 10.0 > i
 					var h := 12.0 + i * 8.0
@@ -169,13 +172,13 @@ class Hud extends Control:
 						var lat := 0.5 + 0.5 * sin(t * 8.0)
 						draw_arc(aro_pantalla, aro_r + 6 + 4 * lat, 0, TAU, 48, Color(ORO_UI, 0.5), 2)
 				# contador de aros
-				var tx := "AROS  %d / %d" % [aciertos, total]
-				var w := f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-				var tp := Vector2(c.x - w * 0.5, m + 40)
-				draw_string_outline(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(0, 0, 0, 0.7))
-				draw_string(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, ORO_UI if aciertos >= minimo else Color.WHITE)
+				var tx := "◯ %d / %d" % [aciertos, total]
+				var w := f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x
+				var tp := Vector2(c.x - w * 0.5, m + 56)
+				draw_string_outline(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.7))
+				draw_string(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, ORO_UI if aciertos >= minimo else Color.WHITE)
 				for i in total:
-					var pc := Vector2(c.x + (i - (total - 1) * 0.5) * 22, m + 62)
+					var pc := Vector2(c.x + (i - (total - 1) * 0.5) * 22, m + 80)
 					var col := Color(1, 1, 1, 0.18)
 					if i < hechos:
 						col = Color(0.3, 0.3, 0.35, 0.6)
@@ -184,14 +187,12 @@ class Hud extends Control:
 					draw_circle(pc, 7, col)
 					if i == minimo - 1:
 						draw_arc(pc, 10, 0, TAU, 20, Color(1, 1, 1, 0.6), 2)
-				var mt := "mínimo %d para no perderlo" % minimo
-				var w2 := f.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-				draw_string(f, Vector2(c.x - w2 * 0.5, m + 90), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.55))
+				# el minimo para no perderlo ya lo marca el anillo blanco del punto
 				if racha >= 2:
-					var rt := "RACHA x%d" % racha
-					var w3 := f.get_string_size(rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-					draw_string_outline(f, Vector2(c.x - w3 * 0.5, m + 122), rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.6))
-					draw_string(f, Vector2(c.x - w3 * 0.5, m + 122), rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.5, 1.0, 0.7))
+					var rt := "×%d" % racha                          # racha
+					var w3 := f.get_string_size(rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x
+					draw_string_outline(f, Vector2(c.x - w3 * 0.5, m + 150), rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.6))
+					draw_string(f, Vector2(c.x - w3 * 0.5, m + 150), rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, Color(0.5, 1.0, 0.7))
 			"captura":
 				if punto.x > -900:
 					draw_arc(punto, radio, 0, TAU, 64, Color(COL, 0.3), 3)
@@ -953,10 +954,14 @@ void fragment() {
 	hud.total = N_AROS
 	hud.minimo = MIN_AROS
 	capa.add_child(hud)
-	titulo = _label(capa, 0.2, 40, CIAN)
+	titulo = _label(capa, 0.2, 64, CIAN)
 	guia = _label(capa, 0.2, 20, Color(1, 1, 1, 0.85))
+	guia.add_to_group("ayuda")                    # la explicacion de cada fase, en la ayuda (F1)
+	guia.visible = FiltroPsp.en_ayuda(self)
 	guia.offset_top = 56
 	doctora = _label(capa, 0.86, 20, Color("#ffe2a8"))
+	doctora.add_to_group("ayuda")                 # la radio de la Dra. Soler, en la ayuda (F1)
+	doctora.visible = FiltroPsp.en_ayuda(self)
 	cuenta_lbl = _label(capa, 0.42, 110, Color.WHITE)
 	cuenta_lbl.modulate.a = 0.0
 	ayuda_panel = PanelContainer.new()
@@ -1001,8 +1006,8 @@ void fragment() {
 	tarjeta_txt.add_theme_constant_override("line_spacing", 8)
 	tv.add_child(tarjeta_txt)
 	tarjeta_btn = Button.new()
-	tarjeta_btn.custom_minimum_size = Vector2(0, 54)
-	tarjeta_btn.add_theme_font_size_override("font_size", 22)
+	tarjeta_btn.custom_minimum_size = Vector2(0, 80)
+	tarjeta_btn.add_theme_font_size_override("font_size", 52)
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(CIAN, 0.2)
 	bsb.border_color = CIAN
@@ -1088,7 +1093,8 @@ func _leer(f: String, despues: Callable) -> void:
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
 	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
-	tarjeta_btn.text = "¡Entendido!"
+	tarjeta_btn.text = "✓"
+	FiltroPsp.ayuda_auto(self, true)            # el tutorial se lee sin el filtro PSP
 	tarjeta_btn.grab_focus()
 	if _auto:
 		get_tree().create_timer(0.6).timeout.connect(_cerrar_tarjeta)
@@ -1097,6 +1103,7 @@ func _leer(f: String, despues: Callable) -> void:
 func _cerrar_tarjeta() -> void:
 	if not tarjeta.visible:
 		return
+	FiltroPsp.ayuda_auto(self, false)
 	tarjeta_btn.release_focus()                # que Espacio vuelva a ser del juego
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)

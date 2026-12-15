@@ -3,6 +3,7 @@ extends Node3D
 ## Carga en tiempo real los .glb de criaturas/recuperadas y criaturas/propias.
 
 const OrbitCamera := preload("res://scripts/orbit_camera.gd")
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const LUZ_YAW := deg_to_rad(-5.0)          # luz principal respecto a la camara (-35 con la camara inicial a -30)
 const CONTRALUZ_YAW := deg_to_rad(180.0)   # contraluz: por detras de la criatura, de cara a la camara
 
@@ -67,6 +68,7 @@ var _reloj := 0.0
 
 
 func _ready() -> void:
+	FiltroPsp.sin_filtro(self)                   # el laboratorio es un visor con listas y texto: sin filtro PSP
 	RenderingServer.set_debug_generate_wireframes(true)
 	base_dir = _find_base_dir()
 	# musica del laboratorio (baja, para que se oigan los sonidos de las criaturas)

@@ -34,7 +34,7 @@ func _ready() -> void:
 		logo.texture = load("res://intro/logo.png")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.anchor_left = 0.2; logo.anchor_right = 0.8; logo.anchor_top = 0.06; logo.anchor_bottom = 0.4
+	logo.anchor_left = 0.2; logo.anchor_right = 0.8; logo.anchor_top = 0.04; logo.anchor_bottom = 0.3
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ml := ShaderMaterial.new()
 	ml.shader = Shader.new()
@@ -43,19 +43,19 @@ func _ready() -> void:
 	add_child(logo)
 
 	var sub := Label.new()
-	sub.text = "INVIZIMALS FANMADE  ·  CAZADORES DE CRIATURAS"
-	sub.add_theme_font_size_override("font_size", 19)
+	sub.text = "INVIZIMALS FANMADE"
+	sub.add_theme_font_size_override("font_size", 52)
 	sub.add_theme_font_override("font", _fuente(700))
 	sub.add_theme_color_override("font_color", Color(0.35, 0.37, 0.45, 0.85))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.anchor_left = 0.0; sub.anchor_right = 1.0; sub.anchor_top = 0.4; sub.anchor_bottom = 0.4
+	sub.anchor_left = 0.0; sub.anchor_right = 1.0; sub.anchor_top = 0.3; sub.anchor_bottom = 0.3
 	sub.offset_top = 4
 	add_child(sub)
 
 	var caja := VBoxContainer.new()
-	caja.anchor_left = 0.5; caja.anchor_right = 0.5; caja.anchor_top = 0.47; caja.anchor_bottom = 0.95
-	caja.offset_left = -230; caja.offset_right = 230
-	caja.add_theme_constant_override("separation", 14)
+	caja.anchor_left = 0.5; caja.anchor_right = 0.5; caja.anchor_top = 0.39; caja.anchor_bottom = 0.98
+	caja.offset_left = -300; caja.offset_right = 300
+	caja.add_theme_constant_override("separation", 9)
 	add_child(caja)
 
 	var d := _progreso()
@@ -64,7 +64,7 @@ func _ready() -> void:
 		caja.add_child(_boton("Continuar", _continuar, true))
 	_btn_nueva = _boton("Iniciar juego" if not tiene else "Nueva partida", _nueva.bind(tiene), not tiene)
 	caja.add_child(_btn_nueva)
-	caja.add_child(_boton("Laboratorio de criaturas", func(): _ir("res://main.tscn"), false))
+	caja.add_child(_boton("Laboratorio", func(): _ir("res://main.tscn"), false))
 	caja.add_child(_boton("Canciones", func(): _ir("res://canciones.tscn"), false))
 	var psp := _boton("", func(): pass, false)                # filtro PSP (todo el juego), tambien con F9
 	psp.pressed.connect(func():
@@ -96,7 +96,8 @@ var _filtro: Node
 
 
 func _texto_psp(b: Button) -> void:
-	b.text = "FILTRO PSP: %s" % ("SÍ" if FiltroPsp.encendido(self) else "NO")
+	b.text = "PSP  %s" % ("✓" if FiltroPsp.encendido(self) else "✗")
+	b.tooltip_text = "Filtro de pantalla de PSP (F9)"
 
 
 const MORADO := Color("#7a3cf0")
@@ -125,10 +126,10 @@ func _tema() -> Theme:
 func _boton(texto: String, cb: Callable, principal: bool) -> Button:
 	var b := Button.new()
 	b.text = texto.to_upper()
-	b.custom_minimum_size = Vector2(460, 62)
+	b.custom_minimum_size = Vector2(600, 72)
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_font_override("font", _fuente(900))
-	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_font_size_override("font_size", 52)
 	b.add_theme_color_override("font_color", Color.WHITE if principal else TINTA)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -235,7 +236,8 @@ func _continuar() -> void:
 func _nueva(habia: bool) -> void:
 	if habia and not _confirmar:
 		_confirmar = true
-		_btn_nueva.text = "¿SEGURO? SE BORRA TODO (OTRA VEZ)"
+		_btn_nueva.text = "¿SEGURO?  🗑"                  # se borra todo: pulsa otra vez para confirmar
+		_btn_nueva.tooltip_text = "Se borra todo tu progreso. Pulsa otra vez para confirmar."
 		return
 	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)
 	if f:

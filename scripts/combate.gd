@@ -10,6 +10,7 @@ extends Node3D
 ## Antes de cada ronda, la pantalla TU VS RIVAL (torneo_vs.tscn) elige tu luchador ("luchador") y el especial que
 ## llevas ("torneo_especial", "" = ninguno). Al ganar se vuelve a ella con la siguiente; ganar la ultima completa el capitulo.
 
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
 const Hud := preload("res://scripts/hud_luchador.gd")
@@ -384,7 +385,8 @@ func _ui() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var th := Theme.new()
-	th.default_font_size = 15
+	th.default_font_size = 52                    # letra minima del juego (se lee con el filtro PSP)
+	th.set_font_size("font_size", "TooltipLabel", 20)     # la ayuda del raton, a tamano normal
 	th.set_color("font_color", "Label", Color(0.93, 0.95, 0.98))
 	ui.theme = th
 	capa.add_child(ui)
@@ -401,7 +403,7 @@ func _ui() -> void:
 			h.offset_left = -18 - 470; h.offset_right = -18
 		else:
 			h.offset_left = 18; h.offset_right = 18 + 470
-		h.offset_top = 14; h.offset_bottom = 14 + 104
+		h.offset_top = 14; h.offset_bottom = 14 + 118
 		ui.add_child(h)
 		huds[quien] = h
 	# contador de chispas (arriba, en el centro)
@@ -413,11 +415,11 @@ func _ui() -> void:
 	caja.add_theme_constant_override("separation", 6)
 	ui.add_child(caja)
 	chispas_icono = ChispaUI.new()
-	chispas_icono.custom_minimum_size = Vector2(40, 40)
-	chispas_icono.radio = 13.0
+	chispas_icono.custom_minimum_size = Vector2(60, 60)
+	chispas_icono.radio = 19.0
 	caja.add_child(chispas_icono)
 	chispas_lbl = Label.new()
-	chispas_lbl.add_theme_font_size_override("font_size", 28)
+	chispas_lbl.add_theme_font_size_override("font_size", 52)
 	chispas_lbl.add_theme_color_override("font_color", Color("#ffe27a"))
 	chispas_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.0, 0.9))
 	chispas_lbl.add_theme_constant_override("outline_size", 8)
@@ -427,12 +429,12 @@ func _ui() -> void:
 	var fila := HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 12)
 	fila.anchor_left = 0.5; fila.anchor_right = 0.5; fila.anchor_top = 1; fila.anchor_bottom = 1
-	fila.offset_top = -132; fila.offset_bottom = -22
+	fila.offset_top = -152; fila.offset_bottom = -22
 	fila.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ui.add_child(fila)
 	for i in ataques.size():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(118, 118)
+		b.custom_minimum_size = Vector2(130, 130)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_stylebox_override("normal", _carta(Color(0.1, 0.13, 0.19, 0.92), AZUL))
 		b.add_theme_stylebox_override("hover", _carta(Color(0.14, 0.2, 0.3, 0.95), ACCENT))
@@ -451,13 +453,14 @@ func _ui() -> void:
 	if not especial.is_empty():                  # ATAQUE ESPECIAL comprado en la tienda: carta dorada aparte
 		var ce: Color = especial.color
 		_esp_boton = Button.new()
-		_esp_boton.custom_minimum_size = Vector2(150, 118)
+		_esp_boton.custom_minimum_size = Vector2(170, 130)
 		_esp_boton.focus_mode = Control.FOCUS_NONE
 		_esp_boton.add_theme_stylebox_override("normal", _carta(Color(0.2, 0.12, 0.04, 0.92), ce))
 		_esp_boton.add_theme_stylebox_override("hover", _carta(Color(0.3, 0.18, 0.06, 0.95), Color("#ffe27a")))
 		_esp_boton.add_theme_stylebox_override("pressed", _carta(Color(0.4, 0.24, 0.08, 0.95), Color("#ffe27a")))
 		_esp_boton.add_theme_stylebox_override("disabled", _carta(Color(0.07, 0.08, 0.1, 0.85), Color(1, 1, 1, 0.1)))
-		_esp_boton.add_theme_font_size_override("font_size", 17)
+		_esp_boton.add_theme_font_size_override("font_size", 52)
+		_esp_boton.tooltip_text = "%s (tecla %s)" % [especial.nombre, OS.get_keycode_string(especial.tecla)]
 		_esp_boton.add_theme_color_override("font_color", ce)
 		_esp_boton.add_theme_color_override("font_hover_color", Color("#ffe27a"))
 		_esp_boton.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
@@ -485,7 +488,7 @@ func _ui() -> void:
 	ui.add_child(boton_escudo)
 	glifo_escudo = Glifo.new()
 	glifo_escudo.tipo = "escudo"
-	glifo_escudo.tecla = "ESP"
+	glifo_escudo.tecla = "␣"
 	glifo_escudo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	boton_escudo.add_child(glifo_escudo)
 
@@ -523,7 +526,7 @@ void fragment() {
 	subcartel.offset_top = 100
 	subcartel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	subcartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subcartel.add_theme_font_size_override("font_size", 22)
+	subcartel.add_theme_font_size_override("font_size", 52)
 	subcartel.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	subcartel.add_theme_constant_override("outline_size", 8)
 	ui.add_child(subcartel)
@@ -545,9 +548,9 @@ void fragment() {
 	et.add_theme_constant_override("outline_size", 14)
 	_esp_panel.add_child(et)
 	var ei := Label.new()
-	ei.text = "↕   Mueve el ratón ARRIBA y ABAJO, ¡rápido!   ↕"
+	ei.text = "↕  🖱  ↕"                         # mueve el raton arriba y abajo, rapido
 	ei.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ei.add_theme_font_size_override("font_size", 26)
+	ei.add_theme_font_size_override("font_size", 64)
 	ei.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	ei.add_theme_constant_override("outline_size", 8)
 	_esp_panel.add_child(ei)
@@ -565,10 +568,15 @@ void fragment() {
 	ayuda.text = "1-4 atacar   ·   Espacio o botón de escudo: mantener = escudo, tocar justo antes del golpe = esquiva perfecta   ·   V aviso de esquiva   ·   Esc salir"
 	if not especial.is_empty():
 		ayuda.text = ayuda.text.replace("1-4 atacar", "1-4 atacar   ·   %s %s" % [OS.get_keycode_string(especial.tecla), especial.nombre])
-	ayuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
-	ayuda.add_theme_font_size_override("font_size", 13)
+	ayuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))     # solo en el modo ayuda (F1 / ?)
+	ayuda.add_theme_font_size_override("font_size", 17)
+	ayuda.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	ayuda.add_theme_constant_override("outline_size", 6)
+	ayuda.add_to_group("ayuda")
+	ayuda.visible = false
+	ayuda.ready.connect(func(): ayuda.visible = FiltroPsp.en_ayuda(ayuda))
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
-	ayuda.offset_top = -158
+	ayuda.offset_top = -190
 	ayuda.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(ayuda)
@@ -577,15 +585,24 @@ void fragment() {
 	boton_aviso = Button.new()
 	boton_aviso.focus_mode = Control.FOCUS_NONE
 	boton_aviso.anchor_left = 0; boton_aviso.anchor_right = 0; boton_aviso.anchor_top = 1; boton_aviso.anchor_bottom = 1
-	boton_aviso.offset_left = 24; boton_aviso.offset_right = 24 + 230
-	boton_aviso.offset_top = -24 - 34; boton_aviso.offset_bottom = -24
-	boton_aviso.add_theme_font_size_override("font_size", 14)
+	boton_aviso.offset_left = 24 + 84; boton_aviso.offset_right = 24 + 84 + 150
+	boton_aviso.offset_top = -24 - 72; boton_aviso.offset_bottom = -24
+	boton_aviso.add_theme_font_size_override("font_size", 52)
+	boton_aviso.tooltip_text = "Avisos de esquiva perfecta (V)"
 	boton_aviso.add_theme_stylebox_override("normal", _estilo(Color(0.06, 0.1, 0.16, 0.8), 10))
 	boton_aviso.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.16, 0.24, 0.9), 10))
 	boton_aviso.add_theme_stylebox_override("pressed", _estilo(Color(0.1, 0.16, 0.24, 0.9), 10))
 	boton_aviso.pressed.connect(func(): _poner_aviso(not aviso_esquiva))
 	ui.add_child(boton_aviso)
 	_poner_aviso(aviso_esquiva, false)
+	var b_ayuda := FiltroPsp.boton_ayuda(self)            # ? : que es cada cosa (F1)
+	b_ayuda.anchor_top = 1; b_ayuda.anchor_bottom = 1
+	b_ayuda.offset_left = 24; b_ayuda.offset_right = 24 + 72; b_ayuda.offset_top = -24 - 72; b_ayuda.offset_bottom = -24
+	ui.add_child(b_ayuda)
+	var a_aviso := FiltroPsp.texto_ayuda("Avisos de esquiva (V)", 14)
+	a_aviso.anchor_top = 1; a_aviso.anchor_bottom = 1
+	a_aviso.offset_left = 24 + 84; a_aviso.offset_right = 24 + 84 + 180; a_aviso.offset_top = -24 - 100; a_aviso.offset_bottom = -24 - 76
+	ui.add_child(a_aviso)
 
 
 func _carta(fondo: Color, borde: Color) -> StyleBoxFlat:
@@ -617,8 +634,7 @@ func _actualizar_ui() -> void:
 		b.disabled = not g.activo
 	if _esp_boton:
 		_esp_boton.disabled = not _especial_listo()
-		_esp_boton.text = "%s\n%s\n%s" % [especial.icono, especial.nombre.to_upper(),
-			"usado" if _esp_usado else "[%s]" % OS.get_keycode_string(especial.tecla)]
+		_esp_boton.text = "%s %s" % [especial.icono, "✓" if _esp_usado else OS.get_keycode_string(especial.tecla)]
 	# aviso de esquiva perfecta: anillo que se cierra sobre el boton de escudo + bordes de pantalla
 	var falta: float = rival.tiempo_hasta_golpe() if estado == "lucha" else INF
 	var aviso := 0.0 if falta == INF else clampf(1.0 - falta / 1.2, 0.0, 1.0)
@@ -668,8 +684,7 @@ func _empezar() -> void:
 	_esp_usado = false
 	_esp_panel.visible = false
 	if ronda >= 0:
-		subcartel.text = "%s  ·  RONDA %d / %d  ·  %s" % [DatosCombate.TORNEO.nombre.to_upper(), ronda + 1,
-			DatosCombate.TORNEO.rivales.size(), rival.nombre]
+		subcartel.text = "⚔  %d / %d" % [ronda + 1, DatosCombate.TORNEO.rivales.size()]   # la ronda del torneo
 
 
 func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
@@ -782,7 +797,7 @@ func _celebrar(ganador_l) -> void:
 	cartel.scale = Vector2(0.6, 0.6)
 	cartel.pivot_offset = cartel.size * 0.5
 	create_tween().tween_property(cartel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	subcartel.text = "Volviendo al mapa..." if String(Engine.get_meta("volver_a", "")) == "res://mapa.tscn" else "Volviendo al bestiario..."
+	subcartel.text = "➜ MAPA" if String(Engine.get_meta("volver_a", "")) == "res://mapa.tscn" else "➜ BESTIARIO"
 
 
 func _jugador_ataca(i: int) -> void:
@@ -1613,14 +1628,14 @@ func _torneo_resultado(gano: bool) -> void:
 	if not gano:
 		cab.text = "ELIMINADO"
 		cab.add_theme_color_override("font_color", ROJO)
-		subcartel.text = "Caíste en la ronda %d de %d. Para ganar el torneo tendrás que empezar otra vez desde la primera ronda" % [ronda + 1, t.rivales.size()]
+		subcartel.text = "↺  ⚔ 1 / %d" % t.rivales.size()          # vuelta a empezar desde la primera ronda
 		_guardar_progreso()
 		get_tree().create_timer(6.0).timeout.connect(_volver_base)
 	elif not ultima:
 		cab.text = "¡RONDA %d SUPERADA!" % (ronda + 1)
 		cab.add_theme_color_override("font_color", ACCENT)
 		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
-		subcartel.text = "Siguiente rival: %s  ·  elige con quién luchas" % sig.nombre[-1]
+		subcartel.text = "➜  %s" % sig.nombre[-1]                  # el siguiente rival
 		_guardar_progreso()
 		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
 	else:
@@ -1629,7 +1644,7 @@ func _torneo_resultado(gano: bool) -> void:
 		var espera := 9.0
 		if bool(_progreso.get(t.id, false)):
 			# cada victoria da otra Runa Oscura (de momento sin limite: para ir oscureciendo a todos tus Max)
-			subcartel.text = "Has vuelto a ganar el %s  ·  premio: otra Runa Oscura" % t.nombre
+			subcartel.text = "🌑 +1"                                  # premio: otra Runa Oscura
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
 			espera = 12.0
@@ -1639,7 +1654,7 @@ func _torneo_resultado(gano: bool) -> void:
 			for i in 25:                                 # el premio vuela al contador en 25 chispas
 				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
 					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
-			subcartel.text = "%s superado  ·  premio: %d chispas y una Runa Oscura" % [t.nombre, int(t.premio)]
+			subcartel.text = "✦ +%d    🌑 +1" % int(t.premio)          # premio: chispas y una Runa Oscura
 			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a uno de tus Max (Lightdrog, Skylance o Isopod)
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			_progreso[DatosCombate.RUNA_DADA] = true
@@ -1663,7 +1678,7 @@ func _mostrar_runa() -> void:
 	sb.content_margin_left = 24; sb.content_margin_right = 24; sb.content_margin_top = 10; sb.content_margin_bottom = 18
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.anchor_left = 0.5; panel.anchor_right = 0.5; panel.anchor_top = 0.5; panel.anchor_bottom = 0.5
-	panel.offset_left = -220; panel.offset_right = 220; panel.offset_top = 20; panel.offset_bottom = 300   # bajo el cartel
+	panel.offset_left = -240; panel.offset_right = 240; panel.offset_top = 20; panel.offset_bottom = 340   # bajo el cartel
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(panel)
 	var v := VBoxContainer.new()
@@ -1676,17 +1691,21 @@ func _mostrar_runa() -> void:
 	var t := Label.new()
 	t.text = "¡RUNA OSCURA!"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 30)
+	t.add_theme_font_size_override("font_size", 52)
 	t.add_theme_color_override("font_color", Color("#b9a8ff"))
 	v.add_child(t)
 	var d := Label.new()
-	d.text = "Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance o Isopod): se volverá oscuro para siempre. Cada torneo que ganes te da otra."
+	d.text = "MAX ➜ 🌑"                          # usala en el bestiario con uno de tus Max: se vuelve oscuro
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 390
-	d.add_theme_font_size_override("font_size", 16)
-	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	d.add_theme_font_size_override("font_size", 52)
+	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	v.add_child(d)
+	var da := FiltroPsp.texto_ayuda("Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance o Isopod): se volverá oscuro para siempre. Cada torneo que ganes te da otra.", 16)
+	da.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	da.custom_minimum_size.x = 390
+	v.add_child(da)
 	panel.pivot_offset = Vector2(220, 140)
 	panel.scale = Vector2(0.2, 0.2)
 	panel.modulate.a = 0.0
@@ -1763,7 +1782,7 @@ func _leer_ajustes() -> void:
 func _poner_aviso(si: bool, guardar := true) -> void:
 	aviso_esquiva = si
 	if boton_aviso:
-		boton_aviso.text = "Aviso de esquiva: " + ("SÍ" if si else "NO") + "   (V)"
+		boton_aviso.text = "◎ " + ("✓" if si else "✗")         # aviso de esquiva perfecta (V)
 		boton_aviso.add_theme_color_override("font_color", Color("#7fe8ff") if si else Color(1, 1, 1, 0.55))
 	if guardar:
 		var d := {}
@@ -1885,7 +1904,7 @@ func _especial_fin() -> void:
 	var r: Array = rival.recibir(dano)
 	print("[duelo] TERREMOTO: fuerza %.2f -> %d de dano (%s)" % [_esp_fuerza, int(r[1]), r[0]])
 	_texto_flotante(rival, "%s  -%d" % [especial.nombre.to_upper(), int(r[1])], especial.color, true)
-	subcartel.text = "¡Devastador!" if _esp_fuerza >= 0.85 else ("¡Buen temblor!" if _esp_fuerza >= 0.45 else "Temblor flojito: ¡sacude más rápido!")
+	subcartel.text = "¡DEVASTADOR!" if _esp_fuerza >= 0.85 else ("¡BIEN!" if _esp_fuerza >= 0.45 else "¡FLOJITO!")
 	get_tree().create_timer(1.6).timeout.connect(func():
 		if estado == "lucha":
 			subcartel.text = "")

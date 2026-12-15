@@ -10,6 +10,7 @@ extends Node3D
 ## Al capturarlo se guarda en el progreso ("capturado": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2,... (capturas/caza_XX.png)
 
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
@@ -102,16 +103,16 @@ class Visor extends Control:
 			draw_line(p, p + Vector2(0, dy), col, 4)
 		# texto de estado
 		var f := ThemeDB.fallback_font
-		draw_string(f, Vector2(m + 10, m + 34), "VISOR  ·  MODO " + {"rastreo": "RASTREO", "aparicion": "CONTACTO",
-			"debilitar": "COMBATE", "captura": "CAPTURA", "capturado": "CAPTURADO", "huida": "SIN SEÑAL"}.get(fase, ""),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
+		draw_string_outline(f, Vector2(m + 14, m + 60), {"rastreo": "RASTREO", "aparicion": "CONTACTO",
+			"debilitar": "COMBATE", "captura": "CAPTURA", "capturado": "CAPTURADO", "huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.6))
+		draw_string(f, Vector2(m + 14, m + 60), {"rastreo": "RASTREO", "aparicion": "CONTACTO",
+			"debilitar": "COMBATE", "captura": "CAPTURA", "capturado": "CAPTURADO", "huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 52, col)   # el modo del visor, a 52
 		# bateria
 		var bw := 180.0
 		var bp := Vector2(s.x - m - 10 - bw, m + 18)
 		draw_rect(Rect2(bp, Vector2(bw, 16)), Color(col, 0.35), false, 2)
 		var bc := col if bateria > 35 else Color(1, 0.4, 0.3)
 		draw_rect(Rect2(bp + Vector2(3, 3), Vector2((bw - 6) * bateria / 100.0, 10)), bc)
-		draw_string(f, bp + Vector2(-80, 14), "BATERÍA", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 		if fase == "rastreo":
 			# reticula central
 			draw_arc(c, 34, 0, TAU, 48, Color(col, 0.6), 2)
@@ -122,7 +123,6 @@ class Visor extends Control:
 			# barras de senal
 			var bx := m + 10.0
 			var by := s.y - m - 20.0
-			draw_string(f, Vector2(bx, by - 110), "SEÑAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
 			for i in 10:
 				var on := senal * 10.0 > i
 				var h := 12.0 + i * 8.0
@@ -143,8 +143,8 @@ class Visor extends Control:
 						var an := TAU * k / 10.0 + t * 1.5
 						var d0 := Vector2(cos(an), sin(an))
 						draw_line(punto + d0 * radio * 1.45, punto + d0 * radio * (1.75 + 0.15 * lat), Color(1, 1, 0.7, carga), 4)
-					var txt := "¡CLIC AHORA!"
-					var tam := 40
+					var txt := "¡CLIC!"
+					var tam := 64
 					var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 					var tp := punto + Vector2(-w * 0.5, radio * 1.95 + 40)
 					draw_string_outline(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 10, Color(0, 0, 0, 0.8 * carga))
@@ -156,8 +156,6 @@ class Visor extends Control:
 						var a0 := TAU * k / 16.0 + t * 0.8
 						draw_arc(punto, rr, a0, a0 + TAU / 32.0, 6, Color(col, 0.25 + 0.5 * pre), 3)
 					draw_arc(punto, radio, 0, TAU, 64, Color(col, 0.3), 2)
-					var w2 := f.get_string_size("cargando…", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-					draw_string(f, punto + Vector2(-w2 * 0.5, radio + 30), "cargando…", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(col, 0.5 + 0.4 * pre))
 				for i in vida_max:
 					var pc := punto + Vector2((i - (vida_max - 1) * 0.5) * 26, -radio - 26)
 					draw_circle(pc, 8, Color(1, 0.85, 0.3) if i < vida else Color(1, 1, 1, 0.15))
@@ -323,10 +321,14 @@ void fragment() {
 	visor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	visor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(visor)
-	titulo = _label(capa, 0.16, 40, CIAN)
+	titulo = _label(capa, 0.16, 64, CIAN)
 	guia = _label(capa, 0.16, 20, Color(1, 1, 1, 0.85))
+	guia.add_to_group("ayuda")                    # la explicacion de cada fase, en la ayuda (F1)
+	guia.visible = FiltroPsp.en_ayuda(self)
 	guia.offset_top = 56
 	doctora = _label(capa, 0.86, 20, Color("#ffe2a8"))
+	doctora.add_to_group("ayuda")                 # la radio de la Dra. Soler, en la ayuda (F1)
+	doctora.visible = FiltroPsp.en_ayuda(self)
 	# CÓMO SE HACE: panel fijo con las acciones de la fase actual
 	ayuda_panel = PanelContainer.new()
 	ayuda_panel.anchor_left = 1; ayuda_panel.anchor_right = 1; ayuda_panel.anchor_top = 0.5; ayuda_panel.anchor_bottom = 0.5
@@ -370,8 +372,8 @@ void fragment() {
 	tarjeta_txt.add_theme_constant_override("line_spacing", 8)
 	tv.add_child(tarjeta_txt)
 	tarjeta_btn = Button.new()
-	tarjeta_btn.custom_minimum_size = Vector2(0, 54)
-	tarjeta_btn.add_theme_font_size_override("font_size", 22)
+	tarjeta_btn.custom_minimum_size = Vector2(0, 80)
+	tarjeta_btn.add_theme_font_size_override("font_size", 52)
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(CIAN, 0.2)
 	bsb.border_color = CIAN
@@ -453,7 +455,8 @@ func _leer(f: String, despues: Callable) -> void:
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
 	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
-	tarjeta_btn.text = "¡Entendido!"
+	tarjeta_btn.text = "✓"
+	FiltroPsp.ayuda_auto(self, true)            # el tutorial se lee sin el filtro PSP
 	tarjeta_btn.grab_focus()
 	if _auto:
 		get_tree().create_timer(0.6).timeout.connect(_cerrar_tarjeta)
@@ -462,6 +465,7 @@ func _leer(f: String, despues: Callable) -> void:
 func _cerrar_tarjeta() -> void:
 	if not tarjeta.visible:
 		return
+	FiltroPsp.ayuda_auto(self, false)
 	tarjeta_btn.release_focus()                # que Espacio vuelva a ser del juego
 	var tw := create_tween()
 	tw.tween_property(tarjeta, "modulate:a", 0.0, 0.25)

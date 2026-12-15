@@ -9,6 +9,12 @@ const Glifo := preload("res://scripts/glifo.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const RunaOscura := preload("res://scripts/runa_oscura.gd")
 const Colores := preload("res://scripts/colores.gd")
+const BarraStat := preload("res://scripts/barra_stat.gd")
+const Icono := preload("res://scripts/icono.gd")
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
+const L := 52                    # letra minima del juego (se lee con el filtro PSP)
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const AZUL := Color("#4fb3ff")
@@ -68,6 +74,9 @@ var familia_lbl: Label          # nombre de la familia abierta, entre las flecha
 var chispas := 0
 var especiales: Array = []       # ataques especiales comprados en la tienda (sirven para todas)
 var ficha_panel: PanelContainer
+var _ver_ficha := false          # stats y ataques: ocultos al entrar (se ve la criatura); boton 📊
+var _ver_color := false          # panel de color: oculto al entrar; boton 🎨
+var _color_ok := false           # la criatura elegida se puede pintar
 var ficha_caja: VBoxContainer
 var cartas: Array = []
 var sel := 0
@@ -79,6 +88,7 @@ var _giro_ini := 0.0             # pruebas: --giro=grados (ver la criatura de la
 var _arrastrando := false
 var _movido := 0.0               # pixeles arrastrados (si casi no se mueve, es un clic sobre la criatura)
 var nombre_lbl: Label
+var fase_fila: HBoxContainer
 var fase_lbl: Label
 var texto_lbl: Label
 var combatir: Button
@@ -324,90 +334,72 @@ func _ui() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(ui)
 	var th := Theme.new()
-	th.default_font_size = 16
+	th.default_font_size = L
+	th.set_font_size("font_size", "TooltipLabel", 20)     # la ayuda del raton, a tamano normal (no es parte del filtro)
 	th.set_color("font_color", "Label", Color(0.93, 0.95, 0.98))
 	ui.theme = th
 
-	var titulo := Label.new()
-	titulo.text = ("ELIGE TU LUCHADOR PARA EL TORNEO" if Engine.has_meta("torneo") else "ELIGE TU LUCHADOR") 		if _eligiendo != "" else "BESTIARIO"
-	titulo.add_theme_font_size_override("font_size", 40)
-	titulo.add_theme_color_override("font_color", ACCENT)
-	titulo.position = Vector2(36, 24)
+	# CABECERA: titulo, botones con icono y chispas, todo a la letra minima del juego (52)
+	var titulo := _lbl("ELIGE TU LUCHADOR" if _eligiendo != "" else "BESTIARIO", L, ACCENT)
+	titulo.position = Vector2(36, 12)
 	ui.add_child(titulo)
 	if _eligiendo == "":                                # salir del visor de la familia al catalogo general
-		var volver := Button.new()
-		volver.text = "←  Volver al catálogo   Esc"
-		volver.tooltip_text = "Todas tus criaturas de un vistazo"
-		volver.position = Vector2(262, 32)
-		volver.custom_minimum_size = Vector2(0, 40)
-		volver.focus_mode = Control.FOCUS_NONE
-		volver.add_theme_font_size_override("font_size", 16)
-		volver.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
-		for est in ["normal", "pressed"]:
-			volver.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 10, Color(1, 1, 1, 0.14), 1))
-		volver.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 10, Color(ACCENT, 0.6), 1))
-		volver.pressed.connect(_volver_catalogo)
+		var volver := _boton_icono("←", Color(1, 1, 1, 0.85), "Volver al catálogo (Esc)", _volver_catalogo)
+		volver.position = Vector2(340, 12)
 		ui.add_child(volver)
-	var ch := Label.new()
-	ch.text = "✦ %d chispas" % chispas
-	ch.add_theme_font_size_override("font_size", 22)
-	ch.add_theme_color_override("font_color", Color("#ffe27a"))
+	var ch := _lbl("✦ %d" % chispas, L, Color("#ffe27a"))
+	ch.tooltip_text = "Chispas"
+	ch.mouse_filter = Control.MOUSE_FILTER_PASS
 	ch.anchor_left = 1; ch.anchor_right = 1
-	ch.offset_left = -260; ch.offset_right = -36; ch.offset_top = 34
+	ch.offset_left = -330; ch.offset_right = -36; ch.offset_top = 12
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(ch)
-	runa_lbl = Label.new()
-	runa_lbl.add_theme_font_size_override("font_size", 17)
-	runa_lbl.add_theme_color_override("font_color", Color("#b9a8ff"))
+	runa_lbl = _lbl("", L, Color("#b9a8ff"))
+	runa_lbl.tooltip_text = "Runa Oscura"
+	runa_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	runa_lbl.anchor_left = 1; runa_lbl.anchor_right = 1
-	runa_lbl.offset_left = -260; runa_lbl.offset_right = -36; runa_lbl.offset_top = 66
+	runa_lbl.offset_left = -880; runa_lbl.offset_right = -740; runa_lbl.offset_top = 12
 	runa_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(runa_lbl)
 	_poner_runa_lbl()
-	var pista := Label.new()
-	pista.text = "Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción  ·  Q / E: otra familia"
-	pista.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
-	pista.add_theme_font_size_override("font_size", 15)
-	pista.anchor_top = 1; pista.anchor_bottom = 1
-	pista.offset_left = 36; pista.offset_top = -40
+	var pista := FiltroPsp.texto_ayuda("Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción  ·  Q / E: otra familia", 18)
+	pista.anchor_top = 1; pista.anchor_bottom = 1; pista.anchor_right = 0.6
+	pista.offset_left = 300; pista.offset_top = -70
+	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ui.add_child(pista)
-	# vuelta al menu de inicio (Continuar / Nueva partida)
-	var menu := Button.new()
-	menu.text = "☰  Menú"
-	menu.tooltip_text = "Menú de inicio (Continuar / Nueva partida)"
-	menu.anchor_left = 1; menu.anchor_right = 1
-	menu.offset_left = -400; menu.offset_right = -280; menu.offset_top = 28; menu.offset_bottom = 66
-	menu.pressed.connect(func(): get_tree().change_scene_to_file("res://menu.tscn"))
-	ui.add_child(menu)
-	var tienda := Button.new()
-	tienda.text = "✦  Tienda"
-	tienda.tooltip_text = "Gasta tus chispas en ataques especiales"
-	tienda.anchor_left = 1; tienda.anchor_right = 1
-	tienda.offset_left = -540; tienda.offset_right = -410; tienda.offset_top = 28; tienda.offset_bottom = 66
-	tienda.add_theme_color_override("font_color", Color("#ffe27a"))
-	tienda.pressed.connect(func(): get_tree().change_scene_to_file("res://tienda.tscn"))
-	ui.add_child(tienda)
-	var mapa := Button.new()
-	mapa.text = "◉  Mapa"
-	mapa.tooltip_text = "Mapa del mundo: historia y combates"
-	mapa.anchor_left = 1; mapa.anchor_right = 1
-	mapa.offset_left = -670; mapa.offset_right = -550; mapa.offset_top = 28; mapa.offset_bottom = 66
-	mapa.add_theme_color_override("font_color", Color("#7fe8ff"))
-	mapa.pressed.connect(func(): get_tree().change_scene_to_file("res://mapa.tscn"))
-	ui.add_child(mapa)
-	var catalogo := Button.new()
-	catalogo.text = "▦  Catálogo"
-	catalogo.tooltip_text = "Todas tus criaturas (y las formas oscuras) de un vistazo"
-	catalogo.anchor_left = 1; catalogo.anchor_right = 1
-	catalogo.offset_left = -820; catalogo.offset_right = -680; catalogo.offset_top = 28; catalogo.offset_bottom = 66
-	catalogo.add_theme_color_override("font_color", Color("#ffe23a"))
-	catalogo.pressed.connect(_volver_catalogo)
-	ui.add_child(catalogo)
+	var ayuda := FiltroPsp.boton_ayuda(self)            # ? : que es cada cosa (F1)
+	ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
+	ayuda.offset_left = 36; ayuda.offset_right = 36 + 64; ayuda.offset_top = -100; ayuda.offset_bottom = -36
+	ayuda.add_theme_font_size_override("font_size", L)
+	ui.add_child(ayuda)
+	# desplegables: stats/ataques y color (empiezan cerrados para que se vea bien la criatura)
+	var b_ficha := _boton_icono("📊", Color("#ffd24d"), "Stats y ataques", func():
+		_ver_ficha = not _ver_ficha
+		ficha_panel.visible = _ver_ficha)
+	b_ficha.anchor_top = 1; b_ficha.anchor_bottom = 1
+	b_ficha.offset_left = 112; b_ficha.offset_right = 192; b_ficha.offset_top = -116; b_ficha.offset_bottom = -36
+	ui.add_child(b_ficha)
+	var b_color := _boton_icono("🎨", Color.WHITE, "Color de tu criatura", func():
+		_ver_color = not _ver_color
+		color_panel.visible = _color_ok and _ver_color)
+	b_color.anchor_top = 1; b_color.anchor_bottom = 1
+	b_color.offset_left = 204; b_color.offset_right = 284; b_color.offset_top = -116; b_color.offset_bottom = -36
+	ui.add_child(b_color)
+	var nav := [["☰", Color(1, 1, 1, 0.85), "Menú de inicio", func(): get_tree().change_scene_to_file("res://menu.tscn")],
+		["✦", Color("#ffe27a"), "Tienda: gasta tus chispas en ataques especiales", func(): get_tree().change_scene_to_file("res://tienda.tscn")],
+		["◉", Color("#7fe8ff"), "Mapa del mundo", func(): get_tree().change_scene_to_file("res://mapa.tscn")],
+		["▦", Color("#ffe23a"), "Catálogo: todas tus criaturas", _volver_catalogo]]
+	for k in nav.size():
+		var b := _boton_icono(nav[k][0], nav[k][1], nav[k][2], nav[k][3])
+		b.anchor_left = 1; b.anchor_right = 1
+		b.offset_left = -330 - 90 * (k + 1); b.offset_right = b.offset_left + 80; b.offset_top = 12; b.offset_bottom = 92
+		ui.add_child(b)
 
 	# FICHA DE COMBATE (stats y ataques de la criatura seleccionada), en el hueco central
 	ficha_panel = PanelContainer.new()
-	ficha_panel.position = Vector2(450, 100)
-	ficha_panel.custom_minimum_size = Vector2(440, 0)
+	ficha_panel.position = Vector2(470, 110)
+	ficha_panel.visible = false
+	ficha_panel.custom_minimum_size = Vector2(470, 0)
 	ficha_panel.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(1, 1, 1, 0.08), 1))
 	ui.add_child(ficha_panel)
 	ficha_caja = VBoxContainer.new()
@@ -416,16 +408,16 @@ func _ui() -> void:
 
 	# familia abierta: ◀ nombre ▶ (se pasa de una a otra hacia delante o hacia atras; teclas Q / E)
 	var tabs := HBoxContainer.new()
-	tabs.position = Vector2(36, 96)
-	tabs.custom_minimum_size = Vector2(380, 40)
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.position = Vector2(36, 110)
+	tabs.custom_minimum_size = Vector2(410, 72)
+	tabs.add_theme_constant_override("separation", 4)
 	ui.add_child(tabs)
 	for paso in [-1, 1]:
 		var fl := Button.new()
 		fl.text = "◀" if paso < 0 else "▶"
-		fl.custom_minimum_size = Vector2(44, 40)
+		fl.custom_minimum_size = Vector2(64, 72)
 		fl.focus_mode = Control.FOCUS_NONE
-		fl.add_theme_font_size_override("font_size", 16)
+		fl.add_theme_font_size_override("font_size", L)
 		for est in ["normal", "pressed"]:
 			fl.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 10, Color(1, 1, 1, 0.12), 1))
 		fl.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 10, Color(ACCENT, 0.6), 1))
@@ -436,11 +428,12 @@ func _ui() -> void:
 			familia_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			familia_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			familia_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			familia_lbl.add_theme_font_size_override("font_size", 20)
+			familia_lbl.add_theme_font_size_override("font_size", L)
+			familia_lbl.clip_text = true
 			tabs.add_child(familia_lbl)
 	columna = VBoxContainer.new()
-	columna.position = Vector2(36, 148)
-	columna.add_theme_constant_override("separation", 14)
+	columna.position = Vector2(36, 196)
+	columna.add_theme_constant_override("separation", 12)
 	ui.add_child(columna)
 	_cartas()
 
@@ -448,30 +441,35 @@ func _ui() -> void:
 	var info := PanelContainer.new()
 	info.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(ACCENT, 0.4), 2))
 	info.anchor_left = 1; info.anchor_right = 1; info.anchor_top = 1; info.anchor_bottom = 1
-	info.offset_left = -560; info.offset_right = -36; info.offset_top = -250; info.offset_bottom = -36
+	info.offset_left = -600; info.offset_right = -36; info.offset_top = -300; info.offset_bottom = -36
 	info.grow_vertical = Control.GROW_DIRECTION_BEGIN     # si crece (boton de forma oscura), crece hacia arriba
 	ui.add_child(info)
 	var iv := VBoxContainer.new()
 	iv.add_theme_constant_override("separation", 8)
 	info.add_child(iv)
-	nombre_lbl = Label.new(); nombre_lbl.add_theme_font_size_override("font_size", 28); iv.add_child(nombre_lbl)
-	fase_lbl = Label.new(); fase_lbl.add_theme_color_override("font_color", ACCENT); iv.add_child(fase_lbl)
-	texto_lbl = Label.new(); texto_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD; texto_lbl.custom_minimum_size.x = 490
-	texto_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.8)); iv.add_child(texto_lbl)
+	nombre_lbl = _lbl("", L, Color.WHITE); nombre_lbl.clip_text = true; nombre_lbl.custom_minimum_size.x = 530
+	iv.add_child(nombre_lbl)
+	fase_fila = HBoxContainer.new()                     # puntos de fase e iconos de tipo
+	fase_fila.add_theme_constant_override("separation", 14)
+	iv.add_child(fase_fila)
+	fase_lbl = _lbl("", L, ACCENT); fase_fila.add_child(fase_lbl)
+	texto_lbl = FiltroPsp.texto_ayuda("", 18); texto_lbl.custom_minimum_size.x = 530   # la historia, en la ayuda (F1)
+	texto_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	iv.add_child(texto_lbl)
 	var botones := HBoxContainer.new()
 	botones.add_theme_constant_override("separation", 10)
 	iv.add_child(botones)
 	combatir = Button.new()
-	combatir.text = "⚔  Combatir"
-	combatir.custom_minimum_size = Vector2(220, 48)
-	combatir.add_theme_font_size_override("font_size", 20)
+	combatir.text = "⚔"
+	combatir.custom_minimum_size = Vector2(380, 80)
+	combatir.add_theme_font_size_override("font_size", L)
 	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
 	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
 	combatir.pressed.connect(_ir_combate)
 	botones.add_child(combatir)
 	oscuro_btn = Button.new()
-	oscuro_btn.custom_minimum_size = Vector2(190, 48)
-	oscuro_btn.add_theme_font_size_override("font_size", 17)
+	oscuro_btn.custom_minimum_size = Vector2(190, 80)
+	oscuro_btn.add_theme_font_size_override("font_size", L)
 	var violeta := Color("#8f7bff")
 	oscuro_btn.add_theme_stylebox_override("normal", _estilo(Color(0.1, 0.06, 0.2, 0.9), 10, violeta, 2))
 	oscuro_btn.add_theme_stylebox_override("hover", _estilo(Color(0.2, 0.12, 0.4, 0.95), 10, violeta, 2))
@@ -483,8 +481,10 @@ func _ui() -> void:
 	iv.add_child(oscuro_btn)                     # su propia fila, encima de Combatir
 	iv.move_child(oscuro_btn, botones.get_index())
 	var lab := Button.new()
-	lab.text = "Laboratorio"
-	lab.custom_minimum_size = Vector2(150, 48)
+	lab.text = "🧪"
+	lab.tooltip_text = "Laboratorio de criaturas"
+	lab.custom_minimum_size = Vector2(130, 80)
+	lab.add_theme_font_size_override("font_size", L)
 	lab.pressed.connect(func(): get_tree().change_scene_to_file("res://main.tscn"))
 	botones.add_child(lab)
 
@@ -505,12 +505,14 @@ func _cartas() -> void:
 		c.queue_free()
 	cartas.clear()
 	_retratos.clear()
-	familia_lbl.text = "%s   %d / %d" % [LINEAS[linea].tab, linea + 1, LINEAS.size()]
+	familia_lbl.text = String(LINEAS[linea].tab).get_slice(" ", 2) if String(LINEAS[linea].tab).count(" ") >= 2 else String(LINEAS[linea].tab)
+	familia_lbl.tooltip_text = "%d / %d" % [linea + 1, LINEAS.size()]
 	familia_lbl.add_theme_color_override("font_color", LINEAS[linea].col)
 	for i in _fichas().size():
 		var f: Dictionary = _ficha(i)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(380, 150)
+		b.custom_minimum_size = Vector2(410, 185)
+		b.tooltip_text = f.nombre if _desbloqueada(i) else "???"
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func(): _elegir(i))
 		columna.add_child(b)
@@ -521,7 +523,7 @@ func _cartas() -> void:
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(h)
 		var marco := PanelContainer.new()
-		marco.custom_minimum_size = Vector2(130, 130)
+		marco.custom_minimum_size = Vector2(165, 165)
 		marco.add_theme_stylebox_override("panel", _estilo(Color(0.05, 0.07, 0.11), 10, Color(1, 1, 1, 0.1), 1))   # retratos recortados: fondo oscuro
 		marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(marco)
@@ -536,7 +538,7 @@ func _cartas() -> void:
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			# tamano del retrato dentro del marco (el Pup, mas pequeno: es el cachorro)
-			var m_ := 65.0 * (1.0 - float(f.get("retrato_escala", 1.0)))
+			var m_ := 82.0 * (1.0 - float(f.get("retrato_escala", 1.0)))
 			var hueco := MarginContainer.new()
 			hueco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			for lado in ["left", "right", "top", "bottom"]:
@@ -565,14 +567,13 @@ func _cartas() -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(v)
-		var n := Label.new()
-		n.text = f.nombre if desbloq else "???"
-		n.add_theme_font_size_override("font_size", 22)
+		var forma_txt: String = ["PUP", "COLT", "MAX"][mini(i, 2)]
+		var n := _lbl(forma_txt if desbloq else "?", 64, Color.WHITE if desbloq else Color(1, 1, 1, 0.4))
+		if i == _fichas().size() - 1 and _oscura_a_la_vista() and desbloq:
+			n.add_theme_color_override("font_color", Color("#b9a8ff"))
 		v.add_child(n)
-		var fa := Label.new()
-		fa.text = f.fase + ("" if desbloq else "  ·  Bloqueado")
-		fa.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
-		v.add_child(fa)
+		if not desbloq:
+			v.add_child(Icono.crear("candado", Color(1, 1, 1, 0.35), 40.0))
 		cartas.append(b)
 
 
@@ -609,7 +610,19 @@ func _elegir(i: int) -> void:
 		for est in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(est, sb)
 	nombre_lbl.text = f.nombre if desbloq else "???"
-	fase_lbl.text = "%s  ·  Tipo %s" % [f.fase, f.tipo if desbloq else "???"]
+	fase_lbl.text = "●".repeat(i + 1) + "○".repeat(_fichas().size() - 1 - i)
+	fase_lbl.tooltip_text = String(f.fase)
+	fase_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+	for c in fase_fila.get_children():
+		if c != fase_lbl:
+			c.queue_free()
+	if desbloq:
+		for t in String(f.tipo).split("·"):
+			var tt := t.strip_edges()
+			var ic := Icono.crear(TIPO_ICONO.get(tt, "chispa"), TIPO_COLOR.get(tt, Color.WHITE), 52.0)
+			ic.tooltip_text = "Tipo " + tt
+			ic.mouse_filter = Control.MOUSE_FILTER_PASS
+			fase_fila.add_child(ic)
 	var datos: Dictionary = DatosCombate.LUCHADORES[_id()]
 	var lugar: String = LINEAS[linea].lugar
 	texto_lbl.text = f.texto
@@ -619,22 +632,27 @@ func _elegir(i: int) -> void:
 	# se combate con la forma actual de la criatura de la pestaña (cuando ya la tengas; el Lightdrog, si
 	# aun no lo tienes, te lleva a cazarlo)
 	combatir.visible = tiene[_id()] or _id() == "lightdrog"
-	combatir.text = "⚔  Combatir con %s" % (DatosCombate.nombre_de(_id(), _prog) if DatosCombate.es_oscuro(_id(), _prog)
+	combatir.text = "⚔"
+	combatir.tooltip_text = "Combatir con %s" % (DatosCombate.nombre_de(_id(), _prog) if DatosCombate.es_oscuro(_id(), _prog)
 		else datos.forma[formas[_id()] - 1])
 	# en la ficha de tu Max (aun no oscuro): usar la runa, o la pista de donde se consigue
 	var runa := DatosCombate.tiene_runa(_prog)
 	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1
 	if DatosCombate.es_oscuro(_id(), _prog):            # ya es oscuro: ver su otra forma
 		oscuro_btn.disabled = false
-		oscuro_btn.text = "🌑  Ver su forma oscura" if _vista_normal else "☀  Ver su forma normal"
+		oscuro_btn.text = "🌑" if _vista_normal else "☀"
+		oscuro_btn.tooltip_text = "Ver su forma oscura" if _vista_normal else "Ver su forma normal"
 	else:
 		oscuro_btn.disabled = not runa
-		oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el torneo del Coliseo de Roma"
+		oscuro_btn.text = "🌑 ✓" if runa else "🌑 🔒"
+		oscuro_btn.tooltip_text = "Usar la Runa Oscura" if runa else "Runa Oscura: gana el torneo del Coliseo de Roma"
 	if not tiene[_id()]:
-		combatir.text = "◎  Cazar un Lightdrog"
+		combatir.text = "◎"
+		combatir.tooltip_text = "Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
-	color_panel.visible = desbloq and f.glb != ""
+	_color_ok = desbloq and f.glb != ""
+	color_panel.visible = _color_ok and _ver_color
 	_sync_color()
 
 
@@ -668,7 +686,7 @@ func _pedir_runa() -> void:
 	sb.content_margin_left = 30; sb.content_margin_right = 30; sb.content_margin_top = 8; sb.content_margin_bottom = 22
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.anchor_left = 0.5; panel.anchor_right = 0.5; panel.anchor_top = 0.5; panel.anchor_bottom = 0.5
-	panel.offset_left = -250; panel.offset_right = 250; panel.offset_top = -230; panel.offset_bottom = 230
+	panel.offset_left = -270; panel.offset_right = 270; panel.offset_top = -270; panel.offset_bottom = 270
 	_dialogo.add_child(panel)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -677,31 +695,39 @@ func _pedir_runa() -> void:
 	var vista: Control = RunaOscura.vista(Vector2(200, 200))
 	vista.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(vista)
-	var t := _lbl("RUNA OSCURA", 28, Color("#b9a8ff"))
+	var t := _lbl("RUNA OSCURA", L, Color("#b9a8ff"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var o: Dictionary = DatosCombate.OSCUROS[_id()]
 	var d := _lbl("Tu %s %s y se convertirá en %s.\nEs PARA SIEMPRE: no podrá volver a la luz. La runa se consume." % [
-		DatosCombate.LUCHADORES[_id()].forma[-1], o.get("efecto", "se llenará de oscuridad"), o.nombre], 16, Color(1, 1, 1, 0.85))
+		DatosCombate.LUCHADORES[_id()].forma[-1], o.get("efecto", "se llenará de oscuridad"), o.nombre], 18, Color(1, 1, 1, 0.85))
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size.x = 430
+	d.custom_minimum_size.x = 470
+	d.add_to_group("ayuda")                        # el detalle, en la ayuda (F1); a la vista, el aviso en grande
+	d.visible = FiltroPsp.en_ayuda(self)
+	var aviso := _lbl("¡PARA SIEMPRE!", L, Color("#ff8a8a"))
+	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(aviso)
 	v.add_child(d)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 14)
 	v.add_child(h)
 	var si := Button.new()
-	si.text = "🌑  Transformar"
-	si.custom_minimum_size = Vector2(190, 46)
-	si.add_theme_font_size_override("font_size", 18)
+	si.text = "🌑 ✓"
+	si.tooltip_text = "Transformar"
+	si.custom_minimum_size = Vector2(200, 80)
+	si.add_theme_font_size_override("font_size", L)
 	si.add_theme_stylebox_override("normal", _estilo(Color(0.2, 0.12, 0.4, 0.95), 10, Color("#8f7bff"), 2))
 	si.add_theme_stylebox_override("hover", _estilo(Color(0.3, 0.18, 0.55, 1.0), 10, Color("#b9a8ff"), 2))
 	si.pressed.connect(_usar_runa)
 	h.add_child(si)
 	var no := Button.new()
-	no.text = "Cancelar"
-	no.custom_minimum_size = Vector2(150, 46)
+	no.text = "✗"
+	no.tooltip_text = "Cancelar"
+	no.custom_minimum_size = Vector2(150, 80)
+	no.add_theme_font_size_override("font_size", L)
 	no.pressed.connect(_cerrar_dialogo)
 	h.add_child(no)
 	_dialogo.modulate.a = 0.0
@@ -776,7 +802,7 @@ func _usar_runa() -> void:
 func _poner_runa_lbl() -> void:
 	var n := int(_prog.get(DatosCombate.RUNA, 0))
 	runa_lbl.visible = n > 0
-	runa_lbl.text = "🌑 Runa Oscura" + (" ×%d" % n if n > 1 else "")
+	runa_lbl.text = "🌑" + (" ×%d" % n if n > 1 else "")
 
 
 func _ir_combate() -> void:
@@ -832,18 +858,22 @@ func _ui_color(ui: Control) -> void:
 	color_panel = PanelContainer.new()
 	color_panel.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 14, Color(1, 1, 1, 0.08), 1))
 	color_panel.anchor_left = 1; color_panel.anchor_right = 1
-	color_panel.offset_left = -330; color_panel.offset_right = -36; color_panel.offset_top = 100
+	color_panel.offset_left = -400; color_panel.offset_right = -36; color_panel.offset_top = 110
 	ui.add_child(color_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	color_panel.add_child(v)
 	var cab := HBoxContainer.new()
 	v.add_child(cab)
-	var t := _lbl("🎨  Color", 19, Color.WHITE)
+	var t := _lbl("🎨", L, Color.WHITE)
+	t.tooltip_text = "Color de tu criatura"
+	t.mouse_filter = Control.MOUSE_FILTER_PASS
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cab.add_child(t)
 	var orig := Button.new()
-	orig.text = "Original"
+	orig.text = "↺"
+	orig.tooltip_text = "Color original"
+	orig.add_theme_font_size_override("font_size", L)
 	orig.focus_mode = Control.FOCUS_NONE
 	orig.pressed.connect(func(): _cambiar_color({}))
 	cab.add_child(orig)
@@ -853,7 +883,7 @@ func _ui_color(ui: Control) -> void:
 	v.add_child(rejilla)
 	for m in Colores.MUESTRAS:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(26, 26)
+		b.custom_minimum_size = Vector2(32, 32)
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = m[0]
 		var c := Color.from_hsv(m[1], 0.75, 0.95)
@@ -865,7 +895,7 @@ func _ui_color(ui: Control) -> void:
 			_desde_deslizadores())
 		rejilla.add_child(b)
 		_muestras.append([b, m[1]])
-	_sl_tono = _deslizador(v, "Tono", 0.0, 1.0, 0.5)
+	_sl_tono = _deslizador(v, "", 0.0, 1.0, 0.5, "Tono")
 	var arcoiris := Gradient.new()                     # la barra del tono pinta el arcoiris
 	arcoiris.offsets = PackedFloat32Array([0.0, 1.0 / 6.0, 2.0 / 6.0, 0.5, 4.0 / 6.0, 5.0 / 6.0, 1.0])
 	arcoiris.colors = PackedColorArray([Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED])
@@ -876,16 +906,17 @@ func _ui_color(ui: Control) -> void:
 	barra.texture = gt
 	barra.content_margin_top = 4; barra.content_margin_bottom = 4
 	_sl_tono.add_theme_stylebox_override("slider", barra)
-	_sl_sat = _deslizador(v, "Intensidad", 0.3, 1.6, 1.0)
-	_sl_luz = _deslizador(v, "Brillo", 0.6, 1.35, 1.0)
+	_sl_sat = _deslizador(v, "agua", 0.3, 1.6, 1.0, "Intensidad")
+	_sl_luz = _deslizador(v, "chispa", 0.6, 1.35, 1.0, "Brillo")
 
 
-func _deslizador(padre: Control, nombre: String, a: float, b: float, val: float) -> HSlider:
+func _deslizador(padre: Control, icono: String, a: float, b: float, val: float, ayuda: String) -> HSlider:
 	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.tooltip_text = ayuda
 	padre.add_child(h)
-	var l := _lbl(nombre, 15, Color(1, 1, 1, 0.7))
-	l.custom_minimum_size.x = 84
-	h.add_child(l)
+	if icono != "":                                     # un icono en vez de la palabra (el tono ya es el arcoiris)
+		h.add_child(Icono.crear(icono, Color(1, 1, 1, 0.7), 32.0))
 	var s := HSlider.new()
 	s.min_value = a; s.max_value = b; s.step = 0.005; s.value = val
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1041,62 +1072,75 @@ func _lbl(t: String, tam: int, col: Color) -> Label:
 
 
 ## Stats y ataques: lo mismo que usa el duelo (y los especiales comprados en la tienda)
+## Boton cuadrado con un simbolo grande (navegacion); lo que hace, en la ayuda del raton
+func _boton_icono(sim: String, c: Color, ayuda: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = sim
+	b.tooltip_text = ayuda
+	b.custom_minimum_size = Vector2(80, 80)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", L)
+	b.add_theme_color_override("font_color", c)
+	for est in ["normal", "pressed"]:
+		b.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 12, Color(1, 1, 1, 0.14), 1))
+	b.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 12, Color(ACCENT, 0.6), 2))
+	b.pressed.connect(cb)
+	return b
+
+
 func _ficha_combate(visible_: bool) -> void:
 	for c in ficha_caja.get_children():
 		c.queue_free()
-	ficha_caja.add_child(_lbl("FICHA DE COMBATE", 18, ACCENT))
-	if not visible_:
-		ficha_caja.add_child(_lbl("???  Captura o evoluciona a esta criatura para ver sus ataques.", 15, Color(1, 1, 1, 0.5)))
+	if not visible_:                              # aun no la tienes: un candado grande
+		var cand := Icono.crear("candado", Color(1, 1, 1, 0.4), 96.0)
+		cand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ficha_caja.add_child(cand)
+		ficha_caja.add_child(FiltroPsp.texto_ayuda("Captura o evoluciona a esta criatura para ver sus ataques.", 18))
 		return
-	var stats := GridContainer.new()
-	stats.columns = 2
-	stats.add_theme_constant_override("h_separation", 26)
-	stats.add_theme_constant_override("v_separation", 4)
 	var oscura: bool = sel == _fichas().size() - 1 and _oscura_a_la_vista()
 	var st: Dictionary = DatosCombate.stats_de(sel + 1, oscura)      # la ficha oscura, con su bonus
-	var filas := [
-		["♥  Vida", "%d" % int(st.vida), Color("#ff7a8a")],
-		["⚡  Energía", "%d máx.  ·  recarga %.1f/s" % [int(st.energia), float(st.regen)], Color("#7fe8ff")],
-		["✊  Fuerza", "daño ×%.1f" % float(st.fuerza), Color("#ffd24d")],
-		["◎  Esquiva perfecta", "cuesta %d  ·  ventana %.2f s" % [int(DatosCombate.COSTE_ESQUIVA), DatosCombate.VENTANA_PERFECTA], Color("#b58cff")],
-	]
-	for fila in filas:
-		stats.add_child(_lbl(fila[0], 15, fila[2]))
-		stats.add_child(_lbl(fila[1], 15, Color(1, 1, 1, 0.85)))
-	ficha_caja.add_child(stats)
-	var sep := HSeparator.new()
-	ficha_caja.add_child(sep)
-	ficha_caja.add_child(_lbl("ATAQUES", 16, ACCENT))
-	for atk in DatosCombate.ataques_de(_id(), sel + 1):
+	# STATS: icono, barra y numero grande (letra minima 52); que es cada una, en la ayuda (F1)
+	ficha_caja.add_child(BarraStat.crear("vida", "%d" % int(st.vida), BarraStat.parte("vida", st.vida), Color("#ff7a8a"), "Vida"))
+	ficha_caja.add_child(BarraStat.crear("energia", "%d" % int(st.energia), BarraStat.parte("energia", st.energia),
+		Color("#7fe8ff"), "Energía máxima (se recarga %s por segundo)" % String.num(float(st.regen), 1).replace(".", ",")))
+	ficha_caja.add_child(BarraStat.crear("fuerza", "×%s" % String.num(float(st.fuerza), 1).replace(".", ","),
+		BarraStat.parte("fuerza", st.fuerza), Color("#ffd24d"), "Fuerza: multiplica el daño de los ataques"))
+	ficha_caja.add_child(HSeparator.new())
+	for atk in DatosCombate.ataques_de(_id(), sel + 1):    # glifo · energia · DANO, todo grande
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
+		h.tooltip_text = "%s: %s" % [atk.nombre, atk.desc]
 		var g = Glifo.new()
 		g.tipo = atk.get("glifo", atk.tipo)
 		g.pips = atk.pips
-		g.tecla = OS.get_keycode_string(atk.tecla)
-		g.custom_minimum_size = Vector2(54, 54)
+		g.tecla = ""                              # la tecla (1-4), en el combate
+		g.custom_minimum_size = Vector2(64, 64)
 		h.add_child(g)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(_lbl(atk.nombre, 17, Color.WHITE))
-		var d := _lbl(atk.desc, 12, Color(1, 1, 1, 0.55))
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size.x = 230
-		v.add_child(d)
-		h.add_child(v)
-		var num := VBoxContainer.new()
-		num.add_theme_constant_override("separation", 0)
-		var dl := _lbl("%d daño" % roundi(float(atk.dano) * float(st.fuerza)), 17, Color("#ffd24d"))
+		h.add_child(Icono.crear("energia", Color("#7fe8ff"), 40.0))
+		var en := _lbl("%d" % int(DatosCombate.coste(atk)), 52, Color("#7fe8ff"))
+		en.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(en)
+		h.add_child(Icono.crear("dano", Color("#ffd24d"), 40.0))
+		var dl := _lbl("%d" % roundi(float(atk.dano) * float(st.fuerza)), 52, Color("#ffd24d"))
+		dl.add_theme_color_override("font_outline_color", Color(0.3, 0.2, 0, 0.9))
+		dl.add_theme_constant_override("outline_size", 8)
+		dl.custom_minimum_size.x = 90
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		num.add_child(dl)
-		var cl := _lbl("%s s · %d energía" % [String.num(DatosCombate.golpe_en(atk), 1).replace(".", ","), int(DatosCombate.coste(atk))], 14, Color("#7fe8ff"))
-		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		num.add_child(cl)
-		h.add_child(num)
+		h.add_child(dl)
 		ficha_caja.add_child(h)
-	for id in especiales:                         # los especiales de la tienda: una linea compacta
+		var a := FiltroPsp.texto_ayuda("%s · golpea en %s s" % [atk.nombre, String.num(DatosCombate.golpe_en(atk), 1).replace(".", ",")], 16)
+		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		ficha_caja.add_child(a)
+	for id in especiales:                         # los especiales de la tienda: su tecla, su icono y su dano
 		var e := DatosCombate.especial(id)
 		var col: Color = e.color
-		ficha_caja.add_child(_lbl("%s  ESPECIAL · %s  [%s]   %d-%d daño · uno por duelo" % [e.icono, e.nombre,
-			OS.get_keycode_string(e.tecla), int(e.dano_min), int(e.dano_max)], 14, col))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.tooltip_text = "%s (tecla %s) · uno por duelo" % [e.nombre, OS.get_keycode_string(e.tecla)]
+		h.add_child(Icono.crear("tecla", col, 56.0, OS.get_keycode_string(e.tecla)))
+		var nl := _lbl(String(e.icono), 52, col)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(nl)
+		h.add_child(Icono.crear("dano", col, 40.0))
+		h.add_child(_lbl("%d-%d" % [int(e.dano_min), int(e.dano_max)], 52, col))
+		ficha_caja.add_child(h)

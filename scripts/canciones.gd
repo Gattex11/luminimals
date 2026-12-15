@@ -67,15 +67,13 @@ func _ready() -> void:
 	cab.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.9))
 	cab.add_theme_constant_override("outline_size", 10)
 	add_child(cab)
-	var sub := _label("LA MÚSICA DE LUMINIMALS", 18, 700, GRIS)
-	sub.anchor_left = 0.08; sub.anchor_top = 0.05; sub.offset_top = 70
-	add_child(sub)
+
 
 	# lista de pistas
 	var lista := VBoxContainer.new()
-	lista.anchor_left = 0.08; lista.anchor_right = 0.08; lista.anchor_top = 0.18; lista.anchor_bottom = 0.75
-	lista.offset_right = 560
-	lista.add_theme_constant_override("separation", 8)
+	lista.anchor_left = 0.08; lista.anchor_right = 0.08; lista.anchor_top = 0.15; lista.anchor_bottom = 0.84
+	lista.offset_right = 700
+	lista.add_theme_constant_override("separation", 4)
 	add_child(lista)
 	for i in PISTAS.size():
 		var b := _fila(i)
@@ -83,12 +81,14 @@ func _ready() -> void:
 		filas.append(b)
 
 	# lo que suena: titulo grande y ecualizador a la derecha
-	titulo = _label("Elige una canción", 44, 900, TINTA)
+	titulo = _label("♪", 64, 900, TINTA)
 	titulo.anchor_left = 0.55; titulo.anchor_right = 0.94; titulo.anchor_top = 0.22
 	titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(titulo)
-	donde = _label("", 19, 700, GRIS)
-	donde.anchor_left = 0.55; donde.anchor_right = 0.94; donde.anchor_top = 0.22; donde.offset_top = 62
+	donde = _label("", 19, 700, GRIS)                     # donde suena: en la ayuda (F1)
+	donde.add_to_group("ayuda")
+	donde.visible = load("res://scripts/filtro_psp.gd").en_ayuda(self)
+	donde.anchor_left = 0.55; donde.anchor_right = 0.94; donde.anchor_top = 0.22; donde.offset_top = 150
 	donde.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(donde)
 	ecualizador = Control.new()
@@ -99,13 +99,13 @@ func _ready() -> void:
 
 	# reproductor
 	var abajo := HBoxContainer.new()
-	abajo.anchor_left = 0.08; abajo.anchor_right = 0.94; abajo.anchor_top = 0.8; abajo.anchor_bottom = 0.8
-	abajo.offset_bottom = 64
+	abajo.anchor_left = 0.55; abajo.anchor_right = 0.94; abajo.anchor_top = 0.8; abajo.anchor_bottom = 0.8
+	abajo.offset_bottom = 72
 	abajo.add_theme_constant_override("separation", 14)
 	add_child(abajo)
 	abajo.add_child(_boton_redondo("◀◀", func(): _tocar(posmod(maxi(actual, 0) - 1, PISTAS.size()))))
 	boton_play = _boton_redondo("▶", _play_pausa)
-	boton_play.custom_minimum_size = Vector2(86, 64)
+	boton_play.custom_minimum_size = Vector2(96, 72)
 	abajo.add_child(boton_play)
 	abajo.add_child(_boton_redondo("▶▶", func(): _tocar((actual + 1) % PISTAS.size())))
 	barra = HSlider.new()
@@ -122,16 +122,17 @@ func _ready() -> void:
 		if reproductor.stream:
 			reproductor.seek(barra.value))
 	abajo.add_child(barra)
-	tiempo = _label("0:00 / 0:00", 20, 800, TINTA)
+	tiempo = _label("0:00", 52, 800, TINTA)
 	tiempo.custom_minimum_size = Vector2(150, 0)
 	tiempo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tiempo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	abajo.add_child(tiempo)
 
-	var volver := _boton_redondo("VOLVER", _volver)
-	volver.custom_minimum_size = Vector2(190, 54)
+	var volver := _boton_redondo("←", _volver)
+	volver.tooltip_text = "Volver"
+	volver.custom_minimum_size = Vector2(110, 72)
 	volver.anchor_left = 0.94; volver.anchor_right = 0.94; volver.anchor_top = 0.05
-	volver.offset_left = -190
+	volver.offset_left = -110
 	add_child(volver)
 
 	reproductor = AudioStreamPlayer.new()
@@ -207,7 +208,7 @@ func _process(delta: float) -> void:
 		var pos := reproductor.get_playback_position()
 		if not _arrastrando:
 			barra.set_value_no_signal(pos)
-		tiempo.text = "%s / %s" % [_mmss(barra.value if _arrastrando else pos), _mmss(reproductor.stream.get_length())]
+		tiempo.text = _mmss(barra.value if _arrastrando else pos)            # la duracion, en la barra
 	# ecualizador: energia por banda (escala logaritmica de 40 Hz a 12 kHz), sube rapido y cae despacio
 	var i := AudioServer.get_bus_index(BUS)
 	if i >= 0:
@@ -294,11 +295,11 @@ func _caja(col: Color, radio: int, alto := 0) -> StyleBoxFlat:
 ## Una fila de la lista: numero, nombre y donde suena; inclinada como los botones del menu
 func _fila(i: int) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(560, 52)
+	b.custom_minimum_size = Vector2(700, 62)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.text = "  %02d   %s" % [i + 1, String(PISTAS[i][1]).to_upper()]
 	b.add_theme_font_override("font", _fuente(900))
-	b.add_theme_font_size_override("font_size", 21)
+	b.add_theme_font_size_override("font_size", 52)
 	b.tooltip_text = PISTAS[i][2]
 	b.pressed.connect(_tocar.bind(i))
 	_estilo_fila(b, false)
@@ -325,9 +326,9 @@ func _estilo_fila(b: Button, activa: bool) -> void:
 func _boton_redondo(texto: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.custom_minimum_size = Vector2(64, 64)
+	b.custom_minimum_size = Vector2(72, 72)
 	b.add_theme_font_override("font", _fuente(900))
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", 52)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)

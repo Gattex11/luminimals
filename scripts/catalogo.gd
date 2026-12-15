@@ -10,11 +10,16 @@ extends Control
 const Bestiario := preload("res://scripts/bestiario.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const UI := preload("res://scripts/consola_ui.gd")
+const Icono := preload("res://scripts/icono.gd")
+const BarraStat := preload("res://scripts/barra_stat.gd")
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
 const FondoHud := preload("res://scripts/fondo_hud.gd")
 const PROGRESO := "user://progreso.json"
 const COLUMNAS := 4
 const FILAS := 3
-const CELDA := Vector2(300, 200)
+const CELDA := Vector2(300, 180)
 const PAGINAS := ["LUMINIMALS", "OSCUROS"]
 ## Retratos que salen demasiado grandes en su casilla (los muy rechonchos llenan toda la altura): su escala
 const ESCALA_RETRATO := {"retratos/isopod_pup.png": 0.74}
@@ -67,11 +72,11 @@ func _ready() -> void:
 		[["Espacio", "Ampliar", _ampliar], ["Enter", "Ver Luminimal", _ver]])
 	UI.flecha(self, true, func(): _pasar(-1))
 	UI.flecha(self, false, func(): _pasar(1))
-	nombre_lbl = UI.etiqueta("", 30, Color.WHITE, 900, 8, UI.TINTA)
+	nombre_lbl = UI.etiqueta("", 52, Color.WHITE, 900, 10, UI.TINTA)
 	nombre_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	nombre_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nombre_lbl.offset_left = -400; nombre_lbl.offset_right = 400
-	nombre_lbl.offset_top = -120; nombre_lbl.offset_bottom = -74
+	nombre_lbl.offset_top = -164; nombre_lbl.offset_bottom = -96
 	add_child(nombre_lbl)
 	rejilla = Control.new()
 	rejilla.set_anchors_preset(Control.PRESET_CENTER)
@@ -134,7 +139,9 @@ func _montar() -> void:
 		for col in COLUMNAS:
 			fila_c.append(_celda(fila, col, Vector2(col * CELDA.x, fila * CELDA.y + 20) - total * 0.5))
 		celdas.append(fila_c)
-	pagina_lbl.text = "%s  ·  %d DE %d" % [PAGINAS[pagina], pagina + 1, PAGINAS.size()]
+	pagina_lbl.text = "●".repeat(pagina + 1) + "○".repeat(PAGINAS.size() - pagina - 1) if pagina == 0 \
+		else "○".repeat(pagina) + "●"                    # en que pagina estas, en puntos
+	pagina_lbl.tooltip_text = PAGINAS[pagina]
 	if _dato(sel.y, sel.x).is_empty():                 # en los Oscuros solo hay fila de abajo
 		sel = _primera()
 	_mover(Vector2i.ZERO)
@@ -187,12 +194,17 @@ func _celda(fila: int, col: int, pos: Vector2) -> Dictionary:
 			ret.offset_top = -24.0 + alto * (1.0 - k)
 		if not d.tiene:
 			ret.modulate = Color(0.12, 0.04, 0.25, 0.92)          # silueta: aun no la tienes
-		var marca := UI.etiqueta(["PUP", "COLT", "MAX"][fila] if pagina == 0 else "OSCURO", 17,
-			Color.WHITE if d.tiene else Color(1, 1, 1, 0.45), 900, 5, UI.TINTA)
-		marca.position = Vector2(b.size.x - 92, b.size.y - 30)
-		marca.size = Vector2(84, 24)
-		marca.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		b.add_child(marca)
+		if pagina == 0:                                   # su forma, en grande, en la esquina
+			var marca := UI.etiqueta(["PUP", "COLT", "MAX"][fila], 52,
+				Color.WHITE if d.tiene else Color(1, 1, 1, 0.45), 900, 8, UI.TINTA)
+			marca.position = Vector2(b.size.x - 170, b.size.y - 66)
+			marca.size = Vector2(160, 64)
+			marca.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.add_child(marca)
+		else:                                             # forma oscura: la luna
+			var luna := Icono.crear("sombra", Color("#b58cff") if d.tiene else Color(1, 1, 1, 0.45), 52.0)
+			luna.position = Vector2(b.size.x - 62, b.size.y - 62)
+			b.add_child(luna)
 	if d.is_empty() or not d.tiene:
 		var q := UI.etiqueta("?", 64, Color(1, 1, 1, 0.35 if d.is_empty() else 0.6), 900)
 		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -297,18 +309,39 @@ func _ampliar() -> void:
 	if not d.tiene:
 		ret.modulate = Color(0.12, 0.04, 0.25, 0.92)
 	p.add_child(ret)
-	var tit := UI.etiqueta(d.nombre if d.tiene else "???", 46, UI.AMARILLO, 900, 8, UI.TINTA)
+	var tit := UI.etiqueta(d.nombre if d.tiene else "???", 52, UI.AMARILLO, 900, 8, UI.TINTA)
 	tit.position = Vector2(580, 40)
 	p.add_child(tit)
-	var sub := UI.etiqueta("%s  ·  Tipo %s" % [d.fase, d.tipo if d.tiene else "???"], 24, UI.CLARO, 700)
-	sub.position = Vector2(582, 108)
-	p.add_child(sub)
-	var txt := UI.etiqueta(d.texto if d.tiene else "Aún no lo tienes. Sigue explorando el mapa del mundo para encontrarlo.",
-		22, Color.WHITE, 500)
-	txt.position = Vector2(582, 160)
+	# todo grafico: puntos de fase, icono de tipo y barras de stats; la descripcion, en el modo ayuda (F1)
+	var info := VBoxContainer.new()
+	info.position = Vector2(582, 112)
+	info.custom_minimum_size = Vector2(500, 0)
+	info.add_theme_constant_override("separation", 12)
+	p.add_child(info)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 14)
+	info.add_child(fila)
+	var forma := int(d.ficha) + 1
+	var pips := UI.etiqueta("●".repeat(forma) + "○".repeat(3 - forma) if not d.oscuro else "●●●", 52, UI.AMARILLO, 900)
+	pips.tooltip_text = String(d.fase)
+	fila.add_child(pips)
+	if d.tiene:
+		for t in String(d.tipo).split("·"):
+			var tt := t.strip_edges()
+			var ic := Icono.crear(TIPO_ICONO.get(tt, "chispa"), TIPO_COLOR.get(tt, Color.WHITE), 52.0)
+			ic.tooltip_text = tt
+			ic.mouse_filter = Control.MOUSE_FILTER_PASS
+			fila.add_child(ic)
+		var st: Dictionary = DatosCombate.stats_de(forma, bool(d.oscuro))
+		info.add_child(BarraStat.crear("vida", "%d" % int(st.vida), BarraStat.parte("vida", st.vida), Color("#ff7a8a"), "Vida"))
+		info.add_child(BarraStat.crear("energia", "%d" % int(st.energia), BarraStat.parte("energia", st.energia),
+			Color("#7fe8ff"), "Energía"))
+		info.add_child(BarraStat.crear("fuerza", "×%s" % String.num(float(st.fuerza), 1).replace(".", ","),
+			BarraStat.parte("fuerza", st.fuerza), Color("#ffd24d"), "Fuerza"))
+	var txt := FiltroPsp.texto_ayuda(d.texto if d.tiene else "Aún no lo tienes. Sigue explorando el mapa del mundo para encontrarlo.", 18)
+	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	txt.custom_minimum_size = Vector2(500, 0)
-	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	p.add_child(txt)
+	info.add_child(txt)
 	if d.tiene:
 		var ver := UI.atajo("Enter", "Ver Luminimal", _ver)
 		ver.position = Vector2(582, 500)

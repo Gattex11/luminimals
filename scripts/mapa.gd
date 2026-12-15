@@ -19,6 +19,8 @@ const CIAN := Color("#7fe8ff")
 const PANEL_BG := Color(0.2, 0.08, 0.42, 0.94)
 const UI := preload("res://scripts/consola_ui.gd")
 const FondoHud := preload("res://scripts/fondo_hud.gd")
+const Icono := preload("res://scripts/icono.gd")
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 
 ## req: clave del progreso que hace falta ("" = libre, "pronto" = aun no existe)
 ## hecho: clave del progreso que lo marca como completado
@@ -158,7 +160,7 @@ func _ready() -> void:
 		if _forzar_bienvenida or not bool(progreso.get("bienvenida_mapa", false)):
 			_mostrar_bienvenida()
 		else:
-			_avisar("La Dra. Soler te espera en el laboratorio de Barcelona")
+			_avisar("🧪 ➜ Barcelona")                       # la Dra. Soler te espera en el laboratorio
 	if _auto_ir:
 		get_tree().create_timer(2.5).timeout.connect(_viajar)
 
@@ -379,8 +381,9 @@ func _destinos() -> void:
 		if est == "pronto":
 			et.text = "???"
 		et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		et.font_size = 30
-		et.outline_size = 10
+		et.font_size = 52
+		et.outline_size = 14
+		et.visible = false                              # solo se ve el nombre del destino elegido
 		et.fixed_size = true
 		et.pixel_size = 0.0007
 		et.render_priority = 10
@@ -476,55 +479,69 @@ func _ui() -> void:
 	capa.add_child(ui)
 	UI.cabecera(ui, "mapa", _ir)
 	# leyenda
-	var rt := RichTextLabel.new()
-	rt.bbcode_enabled = true
-	rt.fit_content = true
-	rt.scroll_active = false
-	rt.custom_minimum_size = Vector2(520, 24)
-	rt.position = Vector2(38, 96)
-	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rt.add_theme_font_size_override("normal_font_size", 15)
-	rt.text = "[color=#%s]◆ Historia[/color]      [color=#%s]◆ Caza[/color]      [color=#%s]◆ Combate[/color]      [color=#%s]✓ Completado[/color]" % [
-		ORO.to_html(false), CIAN.to_html(false), ROJO.to_html(false), VERDE.to_html(false)]
-	ui.add_child(rt)
+	var leyenda := HBoxContainer.new()                    # que es cada color de pin: historia, caza, combate, hecho
+	leyenda.position = Vector2(38, 112)
+	leyenda.add_theme_constant_override("separation", 22)
+	ui.add_child(leyenda)
+	for e in [["historia", ORO, "Misión de la historia"], ["caza", CIAN, "Zona de caza"], ["duelo", ROJO, "Combate"],
+			["ok", VERDE, "Hecho"]]:
+		var col_l := VBoxContainer.new()
+		col_l.tooltip_text = e[2]
+		col_l.mouse_filter = Control.MOUSE_FILTER_PASS
+		leyenda.add_child(col_l)
+		var ic := Icono.crear(e[0], e[1], 52.0)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col_l.add_child(ic)
+		col_l.add_child(FiltroPsp.texto_ayuda(e[2], 16, e[1]))
 	var ch := _lbl(ui, 24, UI.AMARILLO)
 	ch.add_theme_color_override("font_outline_color", UI.TINTA)
 	ch.add_theme_constant_override("outline_size", 8)
-	ch.text = "✦ %d chispas" % int(progreso.get("chispas", 0))
+	ch.add_theme_font_size_override("font_size", 52)
+	ch.text = "✦ %d" % int(progreso.get("chispas", 0))
 	ch.anchor_left = 1; ch.anchor_right = 1
-	ch.offset_left = -300; ch.offset_right = -36; ch.offset_top = 92
+	ch.offset_left = -330; ch.offset_right = -36; ch.offset_top = 108
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UI.pie(ui, [["B", "Base", _ir_base], ["T", "Tienda", _ir_tienda]], [["Enter", "Entrar", _viajar]], "")
 	UI.flecha(ui, true, func(): _cambiar(-1))
 	UI.flecha(ui, false, func(): _cambiar(1))
-	var pista := _lbl(ui, 15, Color(1, 1, 1, 0.45))
-	pista.text = "Arrastra para girar el planeta  ·  Rueda para acercar  ·  Clic en una estrella  ·  ← → cambiar de destino"
+	var pista := FiltroPsp.texto_ayuda("Arrastra para girar el planeta  ·  rueda: acercar  ·  ← →: otro destino", 18)
+	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pista.anchor_top = 1; pista.anchor_bottom = 1
-	pista.offset_left = 36; pista.offset_top = -96
+	pista.offset_left = 130; pista.offset_top = -140
+	ui.add_child(pista)
+	var b_ayuda := FiltroPsp.boton_ayuda(self)            # ? : que es cada cosa (F1)
+	b_ayuda.anchor_top = 1; b_ayuda.anchor_bottom = 1
+	b_ayuda.offset_left = 36; b_ayuda.offset_right = 108; b_ayuda.offset_top = -176; b_ayuda.offset_bottom = -104
+	ui.add_child(b_ayuda)
 	# ficha del destino (derecha)
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _estilo(PANEL_BG, 16, Color(UI.AMARILLO, 0.7), 3))
 	panel.anchor_left = 1; panel.anchor_right = 1; panel.anchor_top = 1; panel.anchor_bottom = 1
-	panel.offset_left = -620; panel.offset_right = -130; panel.offset_top = -380; panel.offset_bottom = -100
+	panel.offset_left = -640; panel.offset_right = -130; panel.offset_top = -380; panel.offset_bottom = -110
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	panel.add_child(v)
-	p_tag = _lbl(v, 15, ORO)
-	p_nombre = _lbl(v, 32)
+	# todo con iconos: tipo de destino, nombre grande, estado y premio en una linea de iconos; el texto de la
+	# historia queda en la ayuda al pasar el raton
+	p_tag = _lbl(v, 52, ORO)
+	p_nombre = _lbl(v, 52)
+	p_nombre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p_nombre.custom_minimum_size.x = 470
 	p_texto = _lbl(v, 17, Color(1, 1, 1, 0.8))
-	p_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	p_texto.custom_minimum_size.x = 450
-	p_estado = _lbl(v, 16, Color(1, 1, 1, 0.6))
+	p_texto.visible = false
+	p_estado = _lbl(v, 52, Color(1, 1, 1, 0.85))
 	p_boton = Button.new()
-	p_boton.custom_minimum_size = Vector2(0, 54)
-	p_boton.add_theme_font_size_override("font_size", 22)
+	p_boton.custom_minimum_size = Vector2(0, 80)
+	p_boton.add_theme_font_size_override("font_size", 52)
 	p_boton.focus_mode = Control.FOCUS_NONE
 	p_boton.pressed.connect(_viajar)
 	v.add_child(p_boton)
 	# aviso grande (destino nuevo / primera vez)
-	aviso = _lbl(ui, 26, Color("#ffe2a8"))
+	aviso = _lbl(ui, 52, Color("#ffe2a8"))
+	aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	aviso.custom_minimum_size.x = 900
 	aviso.anchor_left = 0.4; aviso.anchor_right = 0.4; aviso.anchor_top = 0.8; aviso.anchor_bottom = 0.8
 	aviso.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -542,14 +559,14 @@ func _ui() -> void:
 ## Base (el bestiario) y tienda: solo cuando ya tienes una criatura
 func _ir_base() -> void:
 	if not bool(progreso.get("capturado", false)):
-		_avisar("Primero captura tu Lightdrog en el laboratorio de Barcelona")
+		_avisar("🔒  ➜  🧪 Barcelona")             # primero captura tu Lightdrog en el laboratorio
 		return
 	_ir("res://bestiario.tscn")
 
 
 func _ir_tienda() -> void:
 	if not bool(progreso.get("capturado", false)):
-		_avisar("Primero captura tu Lightdrog en el laboratorio de Barcelona")
+		_avisar("🔒  ➜  🧪 Barcelona")             # primero captura tu Lightdrog en el laboratorio
 		return
 	Engine.set_meta("volver_a", "res://mapa.tscn")
 	_ir("res://tienda.tscn")
@@ -582,10 +599,15 @@ func _mostrar_bienvenida() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	caja.add_child(v)
-	var tag := _lbl(v, 16, ORO)
-	tag.text = "MENSAJE DE IRENE"
-	var tit := _lbl(v, 40, CIAN)
-	tit.text = "Mapa de operaciones"
+	var tit := _lbl(v, 64, CIAN)
+	tit.text = "MAPA"
+	tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fila := HBoxContainer.new()                     # los tres tipos de destino, en grande
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 60)
+	v.add_child(fila)
+	for e in [["historia", ORO], ["caza", CIAN], ["duelo", ROJO]]:
+		fila.add_child(Icono.crear(e[0], e[1], 96.0))
 	var txt := RichTextLabel.new()
 	txt.bbcode_enabled = true
 	txt.fit_content = true
@@ -594,6 +616,8 @@ func _mostrar_bienvenida() -> void:
 	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	txt.add_theme_font_size_override("normal_font_size", 19)
 	txt.add_theme_font_size_override("bold_font_size", 19)
+	txt.add_to_group("ayuda")                           # el mensaje de Irene, en la ayuda (F1)
+	txt.visible = FiltroPsp.en_ayuda(self)
 	txt.text = ("Este es nuestro [b]mapa de operaciones[/b]. Desde aquí seguimos las señales de los Luminimals por todo el planeta y decidimos a dónde ir.\n\n"
 		+ "[color=#%s]◆ Dorado:[/color] misiones de la historia. Así avanzamos.\n" % ORO.to_html(false)
 		+ "[color=#%s]◆ Cian:[/color] cazas de otras criaturas.\n" % CIAN.to_html(false)
@@ -601,15 +625,15 @@ func _mostrar_bienvenida() -> void:
 		+ "Arrastra para girar el planeta, usa la rueda para acercarte y pulsa un destino para ver su ficha y viajar. "
 		+ "En la [b]Base[/b] te esperan tus criaturas y en la [b]Tienda[/b] puedes gastar las chispas en ataques especiales.")
 	v.add_child(txt)
-	var meta := _lbl(v, 28, Color("#ffe27a"))
-	meta.text = "¡Ve al laboratorio de Barcelona y caza tu primer Luminimal!"
+	var meta := _lbl(v, 52, Color("#ffe27a"))
+	meta.text = "🧪 ➜ Barcelona"
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta.custom_minimum_size.x = 740
 	var btn := Button.new()
 	btn.text = "¡Vamos!"
-	btn.custom_minimum_size = Vector2(0, 56)
-	btn.add_theme_font_size_override("font_size", 24)
+	btn.custom_minimum_size = Vector2(0, 80)
+	btn.add_theme_font_size_override("font_size", 52)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(_cerrar_bienvenida)
 	v.add_child(btn)
@@ -629,7 +653,7 @@ func _cerrar_bienvenida() -> void:
 	tw.tween_callback(capa.queue_free)
 	progreso["bienvenida_mapa"] = true
 	_guardar()
-	_avisar("La Dra. Soler te espera en el laboratorio de Barcelona")
+	_avisar("🧪 ➜ Barcelona")                           # la Dra. Soler te espera en el laboratorio
 
 
 ## Presenta el siguiente destino recien desbloqueado: la camara va hacia el, aparece y la caja lo explica.
@@ -651,12 +675,12 @@ func _revelar_siguiente() -> void:
 	_seleccionar(i)
 	panel.visible = false                               # la caja ya cuenta lo mismo que la ficha
 	var col: Color = pins[i].col
-	var que: String = {"historia": "Nueva misión de la historia", "caza": "Nueva zona de caza"}.get(l.tipo, "Nuevo lugar de combate")
-	_cn_tag.text = "¡NUEVO DESTINO!  ·  %s  ·  %d/%d" % [que, _revelando + 1, _nuevos.size()]
+	var que: String = {"historia": "📖", "caza": "🎯"}.get(l.tipo, "⚔")
+	_cn_tag.text = "¡NUEVO!  %s   %d/%d" % [que, _revelando + 1, _nuevos.size()]
 	_cn_tag.add_theme_color_override("font_color", col)
 	_cn_nombre.text = l.nombre
 	_cn_texto.text = l.texto
-	_cn_boton.text = "Siguiente  ➤" if _revelando < _nuevos.size() - 1 else "¡Entendido!"
+	_cn_boton.text = "➤" if _revelando < _nuevos.size() - 1 else "✓"
 	_caja_nuevo.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.95), 16, Color(col, 0.7), 2))
 	_caja_nuevo.visible = true
 	_caja_nuevo.modulate.a = 0.0
@@ -670,21 +694,24 @@ func _crear_caja_nuevo() -> void:
 	add_child(capa)
 	_caja_nuevo = PanelContainer.new()
 	_caja_nuevo.anchor_top = 1; _caja_nuevo.anchor_bottom = 1
-	_caja_nuevo.offset_left = 36; _caja_nuevo.offset_right = 636
-	_caja_nuevo.offset_top = -64; _caja_nuevo.offset_bottom = -64
+	_caja_nuevo.offset_left = 36; _caja_nuevo.offset_right = 736
+	_caja_nuevo.offset_top = -110; _caja_nuevo.offset_bottom = -110
 	_caja_nuevo.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	capa.add_child(_caja_nuevo)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	_caja_nuevo.add_child(v)
-	_cn_tag = _lbl(v, 15, ORO)
-	_cn_nombre = _lbl(v, 32)
-	_cn_texto = _lbl(v, 17, Color(1, 1, 1, 0.85))
-	_cn_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_cn_texto.custom_minimum_size.x = 560
+	_cn_tag = _lbl(v, 52, ORO)
+	_cn_nombre = _lbl(v, 52)
+	_cn_nombre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cn_nombre.custom_minimum_size.x = 660
+	_cn_texto = FiltroPsp.texto_ayuda("", 18)                # la historia del lugar, en la ayuda (F1)
+	_cn_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cn_texto.custom_minimum_size.x = 660
+	v.add_child(_cn_texto)
 	_cn_boton = Button.new()
-	_cn_boton.custom_minimum_size = Vector2(0, 50)
-	_cn_boton.add_theme_font_size_override("font_size", 21)
+	_cn_boton.custom_minimum_size = Vector2(0, 80)
+	_cn_boton.add_theme_font_size_override("font_size", 52)
 	_cn_boton.focus_mode = Control.FOCUS_NONE
 	_cn_boton.pressed.connect(_revelar_siguiente)
 	v.add_child(_cn_boton)
@@ -728,10 +755,13 @@ func _seleccionar(i: int) -> void:
 		var et: Label3D = q.etiqueta
 		var elegido: bool = q == p
 		et.modulate = UI.VERDE if elegido else (Color(1, 1, 1, 0.95) if q.estado != "pronto" else Color(1, 1, 1, 0.45))
-		et.font_size = 36 if elegido else 28
+		et.font_size = 60
+		et.visible = elegido
 		et.outline_modulate = Color(UI.TINTA, 0.95)
 	var col: Color = p.col
-	p_tag.text = {"historia": "HISTORIA  ·  ", "caza": "CAZA  ·  "}.get(l.tipo, "COMBATE") + (l.cap if l.tipo != "combate" else "")
+	var n_cap := String(l.cap).get_slice("·", 0).replace("Capítulo", "").strip_edges() if l.tipo == "historia" else ""
+	p_tag.text = {"historia": "📖 " + n_cap, "caza": "🎯"}.get(l.tipo, "⚔")
+	panel.tooltip_text = "%s\n\n%s" % [l.cap, l.texto]
 	p_tag.add_theme_color_override("font_color", col if p.estado != "hecho" else VERDE)
 	p_nombre.text = l.nombre if p.estado != "pronto" else "???"
 	p_texto.text = l.texto
@@ -744,29 +774,29 @@ func _seleccionar(i: int) -> void:
 	p_boton.disabled = false
 	match p.estado:
 		"pronto":
-			p_estado.text = "Próximamente"
-			p_boton.text = "Aún no hay señal aquí"
+			p_estado.text = "📡 ✗"
+			p_boton.text = "🔒"
 			p_boton.disabled = true
 		"bloqueado":
-			p_estado.text = "Bloqueado: primero supera el Capítulo 2 en el Arrecife de Belice" if l.req == "skylance" 				else "Bloqueado: primero captura tu Lightdrog en el laboratorio de Barcelona"
-			p_boton.text = "Bloqueado"
+			p_estado.text = "🔒  ➜  📖 2" if l.req == "skylance" else "🔒  ➜  📖 1"   # antes, ese capitulo
+			p_boton.text = "🔒"
 			p_boton.disabled = true
 		"hecho":
-			p_estado.text = "✓ Completado  ·  puedes volver cuando quieras"
-			p_boton.text = "↻  Volver a jugarlo"
+			p_estado.text = "✓"
+			p_boton.text = "↻"
 		_:
-			p_estado.text = "Recompensa: chispas" if l.tipo == "combate" else "¡Nueva criatura a la vista!"
-			p_boton.text = "⚔  Combatir" if l.tipo == "combate" else "➤  Viajar"
+			p_estado.text = "🎁 ✦" if l.tipo == "combate" else "🎁 🐾 ?"
+			p_boton.text = "⚔" if l.tipo == "combate" else "➤"
 	if l.id == "patio" and p.estado == "libre":
-		p_estado.text = "Empieza aquí tu aventura"
+		p_estado.text = "★  ➤"
 	if l.get("torneo", false) and p.estado in ["libre", "hecho"]:
 		if DatosCombate.max_disponibles(progreso).is_empty():
-			p_estado.text = "Para inscribirte necesitas al menos un Luminimal en forma Max"
-			p_boton.text = "Inscripción cerrada"
+			p_estado.text = "🔒  MAX ✗"                     # hace falta al menos un Luminimal en forma Max
+			p_boton.text = "🔒"
 			p_boton.disabled = true
 		else:
-			p_estado.text = "3 rondas: antes de cada una eliges luchador y especial  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
-			p_boton.text = "⚔  Entrar al torneo"
+			p_estado.text = "🏆  ⚔×3   🎁 ✦ %d" % int(DatosCombate.TORNEO.premio)
+			p_boton.text = "🏆 ⚔"
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
 
@@ -846,10 +876,10 @@ func _process(delta: float) -> void:
 		var fa := fmod(_t * 0.7 + i * 0.3, 1.0)
 		aro.scale = Vector3(1.0 + fa * 1.6, 0.25, 1.0 + fa * 1.6)
 		aro.transparency = fa
-		# etiquetas: solo las de la cara visible
+		# etiqueta: solo la del destino elegido (a 52 se pisarian todas), y si esta en la cara visible
 		var et: Label3D = p.etiqueta
 		var hacia: Vector3 = (cam.global_position - p.nodo.global_position).normalized()
-		et.visible = p.dir.dot(hacia) > 0.15
+		et.visible = i == sel and p.dir.dot(hacia) > 0.15
 	if not _capturas.is_empty() and _t >= _capturas[0]:
 		var dir := ProjectSettings.globalize_path("res://").path_join("capturas")
 		DirAccess.make_dir_recursive_absolute(dir)
