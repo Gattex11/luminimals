@@ -82,7 +82,9 @@ var nombre_lbl: Label
 var fase_lbl: Label
 var texto_lbl: Label
 var combatir: Button
-var oscuro_btn: Button          # en la ficha Max: usar la RUNA OSCURA (volverse oscuro para siempre)
+var oscuro_btn: Button          # en la ficha Max: usar la RUNA OSCURA (volverse oscuro para siempre); si ya es oscuro,
+                                # alterna entre ver su forma oscura y la normal
+var _vista_normal := false      # la ficha Max de un oscuro se esta viendo en su forma NORMAL (solo para verla: se combate con la oscura)
 var runa_lbl: Label             # arriba, bajo las chispas: tienes una Runa Oscura
 var _dialogo: Control = null    # confirmacion de la runa abierta
 var _ceremonia := false         # la transformacion en marcha
@@ -122,6 +124,8 @@ func _ready() -> void:
 			get_tree().create_timer(tr_ + 1.5).timeout.connect(_usar_runa)
 		if a.begins_with("--linea="):                      # pruebas: abre la pestaña 0 Lightdrog / 1 Skylance / 2 Isopod
 			linea = clampi(int(a.get_slice("=", 1)), 0, LINEAS.size() - 1)
+		if a == "--ver_normal":                            # pruebas: el Max de un oscuro, en su forma normal
+			_vista_normal = true
 		if a.begins_with("--ficha="):                      # pruebas: abre esa forma (0 Pup / 1 Colt / 2 Max)
 			_sel_ini = int(a.get_slice("=", 1))
 	var d = {}
@@ -145,6 +149,7 @@ func _ready() -> void:
 		Engine.remove_meta("ver_ficha")
 		linea = clampi(int(vf[0]), 0, LINEAS.size() - 1)
 		_sel_ini = int(vf[1])
+		_vista_normal = vf.size() > 2 and not bool(vf[2])   # del catalogo normal: su Max, en su forma normal
 	if Engine.has_meta("volver_a"):
 		Engine.remove_meta("volver_a")             # desde aqui, combate y tienda vuelven al bestiario
 	if Engine.has_meta("elegir_luchador"):
@@ -167,10 +172,11 @@ func _fichas() -> Array:
 	return LINEAS[linea].fichas
 
 
-## La ficha i de la pestaña abierta; la del Max, en su FORMA OSCURA si la has activado
+## La ficha i de la pestaña abierta; la del Max, en su FORMA OSCURA si la has activado (salvo que estes viendo
+## su forma normal: _vista_normal)
 func _ficha(i: int) -> Dictionary:
 	var f: Dictionary = _fichas()[i]
-	if i == _fichas().size() - 1 and DatosCombate.es_oscuro(_id(), _prog):
+	if i == _fichas().size() - 1 and _oscura_a_la_vista():
 		var o: Dictionary = DatosCombate.OSCUROS[_id()]
 		f = f.duplicate()
 		f.glb = o.glb
@@ -180,6 +186,11 @@ func _ficha(i: int) -> Dictionary:
 		if FileAccess.file_exists(base_dir.path_join(o.retrato)):
 			f.retrato = o.retrato
 	return f
+
+
+## El Max de la pestaña es oscuro y se esta viendo su forma oscura
+func _oscura_a_la_vista() -> bool:
+	return DatosCombate.es_oscuro(_id(), _prog) and not _vista_normal
 
 
 func _desbloqueada(i: int) -> bool:
@@ -443,7 +454,7 @@ func _ui() -> void:
 	oscuro_btn.add_theme_color_override("font_color", Color("#cfc4ff"))
 	oscuro_btn.add_theme_stylebox_override("disabled", _estilo(Color(0.07, 0.06, 0.1, 0.8), 10, Color(1, 1, 1, 0.12), 1))
 	oscuro_btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
-	oscuro_btn.pressed.connect(_pedir_runa)
+	oscuro_btn.pressed.connect(_boton_oscuro)
 	oscuro_btn.visible = false
 	iv.add_child(oscuro_btn)                     # su propia fila, encima de Combatir
 	iv.move_child(oscuro_btn, botones.get_index())
@@ -549,6 +560,7 @@ func _cambiar_linea(k: int) -> void:
 	if k == linea:
 		return
 	linea = k
+	_vista_normal = false                               # cada pestaña empieza enseñando la forma que tiene
 	_cartas()
 	_elegir(formas[_id()] - 1)
 
@@ -579,16 +591,31 @@ func _elegir(i: int) -> void:
 		else datos.forma[formas[_id()] - 1])
 	# en la ficha de tu Max (aun no oscuro): usar la runa, o la pista de donde se consigue
 	var runa := DatosCombate.tiene_runa(_prog)
-	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1 \
-		and not DatosCombate.es_oscuro(_id(), _prog)
-	oscuro_btn.disabled = not runa
-	oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el torneo del Coliseo de Roma"
+	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1
+	if DatosCombate.es_oscuro(_id(), _prog):            # ya es oscuro: ver su otra forma
+		oscuro_btn.disabled = false
+		oscuro_btn.text = "🌑  Ver su forma oscura" if _vista_normal else "☀  Ver su forma normal"
+	else:
+		oscuro_btn.disabled = not runa
+		oscuro_btn.text = "🌑  Usar la Runa Oscura" if runa else "🔒  Runa Oscura: gana el torneo del Coliseo de Roma"
 	if not tiene[_id()]:
 		combatir.text = "◎  Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
 	color_panel.visible = desbloq and f.glb != ""
 	_sync_color()
+
+
+## Boton de la ficha Max: usar la runa o, si ya es oscuro, alternar entre su forma oscura y la normal
+func _boton_oscuro() -> void:
+	if _ceremonia or _dialogo:
+		return
+	if not DatosCombate.es_oscuro(_id(), _prog):
+		_pedir_runa()
+		return
+	_vista_normal = not _vista_normal
+	_cartas()
+	_elegir(sel)
 
 
 ## Usar la RUNA OSCURA: primero se pide confirmacion (es para siempre)
@@ -676,6 +703,7 @@ func _usar_runa() -> void:
 	oscuro_btn.visible = false
 	_poner_runa_lbl()
 	_ceremonia = true
+	_vista_normal = false
 	var caja := _caja_criatura() if bicho else AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 1.5, 1))
 	var runa = RunaOscura.new()
 	add_child(runa)
@@ -986,7 +1014,7 @@ func _ficha_combate(visible_: bool) -> void:
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 26)
 	stats.add_theme_constant_override("v_separation", 4)
-	var oscura: bool = sel == _fichas().size() - 1 and DatosCombate.es_oscuro(_id(), _prog)
+	var oscura: bool = sel == _fichas().size() - 1 and _oscura_a_la_vista()
 	var st: Dictionary = DatosCombate.stats_de(sel + 1, oscura)      # la ficha oscura, con su bonus
 	var filas := [
 		["♥  Vida", "%d" % int(st.vida), Color("#ff7a8a")],

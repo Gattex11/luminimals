@@ -317,7 +317,7 @@ func _ver() -> void:
 	var d := _dato(sel.y, sel.x)
 	if d.is_empty() or not d.tiene:
 		return
-	Engine.set_meta("ver_ficha", [int(d.linea), int(d.ficha)])
+	Engine.set_meta("ver_ficha", [int(d.linea), int(d.ficha), bool(d.oscuro)])   # la normal se ve en normal
 	_ir("res://bestiario.tscn")
 
 
