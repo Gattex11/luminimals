@@ -9,7 +9,7 @@ extends RefCounted
 ##   rapido      0,7 s      45        20     0,44  pega como el de distancia pero casi sin preparacion; cuesta lo mismo que el fuerte
 ##   basico      1,5 s      12         8     0,67  el mas barato
 ##   distancia   1,8 s      28        20     0,71  lento, rinde mucho
-##   fuerte      2,0 s      45        34     0,76  se ve venir de lejos (por eso el mejor rendimiento), devastador
+##   fuerte      2,0 s      45        50     1,11  se ve venir de lejos (por eso el mejor rendimiento), devastador
 ## EQUILIBRIO: lo RAPIDO se paga (peor dano por energia: cuesta esquivarlo); lo LENTO se premia (mejor
 ## dano por energia: se ve venir y se puede esquivar o bloquear).
 const TIPOS := {
@@ -43,7 +43,7 @@ const ATAQUES := [
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Salto relámpago", "golpe": "electrico", "desc": "Salta encima del rival entre rayos. Pega como el segundo ataque, pero casi sin preparación.",
 	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Sobrecarga", "golpe": "electrico", "desc": "Se carga hasta reventar en una tormenta. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
 ]
 
 ## Lightdrog MAX (y su forma oscura): en vez del Pisoton, la maza de pinchos de la punta de la cola.
@@ -62,7 +62,7 @@ const ATAQUES_SKY := [
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Tajo de aletas", "golpe": "cuchilla", "desc": "Abre las alas como cuchillas y pasa rozando al rival, girando en tonel. Pega como el segundo ataque, pero casi sin preparación.",
 	 "anim": "ataque_cuchillas", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Maremoto", "golpe": "acuatico", "desc": "Gira sobre sí mismo hasta levantar una ola enorme. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
 ]
 
 ## El Isopod: mismas teclas y numeros, pero sus ataques son de isopodo marino (ventosa, rodar en bola, chorro)
@@ -74,7 +74,7 @@ const ATAQUES_ISO := [
 	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Ventosa", "golpe": "cortante", "desc": "Se lanza con la boca de ventosa por delante. Pega como el segundo ataque, pero casi sin preparación.",
 	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
 	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Bola sísmica", "golpe": "tierra", "desc": "Salta hecho una bola acorazada y cae con todo su peso. Devastador, pero agota.",
-	 "anim": "ataque_sobrecarga", "dano": 34.0, "cd": 0.0, "pips": 4},
+	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
 ]
 
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).

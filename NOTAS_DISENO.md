@@ -147,7 +147,7 @@ Cada ataque lleva un **tipo de golpe** (`"golpe"` en `datos_combate.gd`, lista e
   | rápido | 0,7 s | 45 | 20 |
   | básico | 1,5 s | 12 | 8 |
   | distancia | 1,8 s | 28 | 20 |
-  | fuerte | 2,0 s | 45 | 34 |
+  | fuerte | 2,0 s | 45 | 50 |
   La ficha del Bestiario enseña «1,5 s · 12 energía» junto a cada ataque.
   - **Ningún ataque tarda más de 2 s** en golpear: el fuerte bajó de 2,2 a 2,0 s.
   - **El rápido cuesta lo mismo que el fuerte (45)**: pegar casi sin preparación es tan caro como el ataque devastador. Pega **20**, lo mismo que el de distancia: su ventaja es la velocidad (golpea a 0,7 s en vez de 1,8 s y cuesta esquivarlo), y su precio la energía (0,44 de daño por energía frente a 0,71). Con 22 de coste se podía spammear.
