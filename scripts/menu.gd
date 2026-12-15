@@ -11,6 +11,7 @@ var _ocupado := false
 
 
 func _ready() -> void:
+	_filtro = FiltroPsp.instalar(self)                    # filtro PSP: se queda en la raiz para todo el juego
 	if Engine.has_meta("musica_combate"):
 		Engine.remove_meta("musica_combate")      # el tema de un lugar del mapa no se cuela en otros duelos
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -65,6 +66,12 @@ func _ready() -> void:
 	caja.add_child(_btn_nueva)
 	caja.add_child(_boton("Laboratorio de criaturas", func(): _ir("res://main.tscn"), false))
 	caja.add_child(_boton("Canciones", func(): _ir("res://canciones.tscn"), false))
+	var psp := _boton("", func(): pass, false)                # filtro PSP (todo el juego), tambien con F9
+	psp.pressed.connect(func():
+		_filtro.poner(not FiltroPsp.encendido(self))
+		_texto_psp.call_deferred(psp))
+	caja.add_child(psp)
+	_texto_psp.call_deferred(psp)
 	caja.add_child(_boton("Salir", func(): get_tree().quit(), false))
 
 	fundido = ColorRect.new()
@@ -77,8 +84,19 @@ func _ready() -> void:
 		for t in [1.5, 3.5]:
 			get_tree().create_timer(t).timeout.connect(func():
 				get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://capturas/menu_%d.png" % int(t))))
+	for a in OS.get_cmdline_user_args():                     # pruebas: --ir=res://x.tscn (pasando por el menu: con filtro PSP)
+		if a.begins_with("--ir="):
+			get_tree().change_scene_to_file.call_deferred(a.get_slice("=", 1))
 	if OS.get_cmdline_user_args().has("--nueva"):           # pruebas: empieza partida directamente
 		_nueva(false)
+
+
+const FiltroPsp := preload("res://scripts/filtro_psp.gd")
+var _filtro: Node
+
+
+func _texto_psp(b: Button) -> void:
+	b.text = "FILTRO PSP: %s" % ("SÍ" if FiltroPsp.encendido(self) else "NO")
 
 
 const MORADO := Color("#7a3cf0")
