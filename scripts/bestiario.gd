@@ -47,6 +47,7 @@ const FICHAS_SKY := [
 const FICHAS_ISO := [
 	{"id": "iso_pup", "nombre": "Isopod Pup", "fase": "Fase 1", "glb": "criaturas/propias/isopod_pup.glb",
 	 "retrato": "retratos/isopod_pup.png", "retrato_escala": 0.8, "tipo": "Agua",
+	 "escala": 1.9,                                   # en el bestiario, solo un poco menor que el Colt (2,24); en la caza sigue a 0,85
 	 "texto": "Un isópodo marino que vive bajo las piedras de las pozas de marea. Si se asusta se enrosca en una bola acorazada y no hay quien lo abra; con paciencia, sale a curiosear con sus antenas."},
 	{"id": "iso_colt", "nombre": "Isopod Colt", "fase": "Fase 2", "glb": "criaturas/propias/isopod_colt.glb",
 	 "retrato": "retratos/isopod_colt.png", "retrato_escala": 0.8, "tipo": "Agua",
@@ -293,6 +294,9 @@ func _poner_criatura(i: int) -> void:
 	soporte.add_child(bicho)
 	bicho.gain_db = -12.0
 	bicho.cargar(base_dir.path_join(f.glb))
+	if f.has("escala"):                               # tamano propio en el bestiario (si no, el "_escala" del .rayos.json)
+		bicho.escala = float(f.escala)
+		bicho.cuerpo.scale = Vector3.ONE * bicho.escala
 	# empieza DE CARA a la camara (el modelo mira a +Z); el jugador luego lo gira arrastrando
 	var a_cam := cam.global_position - soporte.global_position
 	bicho.rotation.y = atan2(a_cam.x, a_cam.z)
