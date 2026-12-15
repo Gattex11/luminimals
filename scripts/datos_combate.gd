@@ -199,23 +199,23 @@ static func max_disponibles(progreso: Dictionary) -> Array:
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
 ## Cada ronda tiene su musica (musica/): el tema principal (Jungle Battle, el del menu), Tactical Pulse y, en la final, la de combate.
 const TORNEO := {"id": "torneo1", "nombre": "Coliseo de Roma", "premio": 150, "rivales": [
-	{"luchador": "isopod", "vida": 300.0, "musica": "jungla.mp3"},
-	{"luchador": "skylance", "vida": 330.0, "musica": "tactical_pulse.mp3"},
-	{"luchador": "lightdrog", "vida": 350.0, "musica": "combate.mp3"},
+	{"luchador": "isopod", "vida": 480.0, "musica": "jungla.mp3"},
+	{"luchador": "skylance", "vida": 520.0, "musica": "tactical_pulse.mp3"},
+	{"luchador": "lightdrog", "vida": 560.0, "musica": "combate.mp3"},
 ]}
 
 const VIDA_BASE := 100.0
 ## STATS POR FORMA (1 Pup, 2 Colt, 3 Max). "fuerza" multiplica el dano de los ataques (y del especial).
-## ENERGIA: la barra llena da para 4 fuertes seguidos (4 x 45 = 180), pero recarga MUY despacio (un fuerte
-## cada ~25-30 s, la barra entera ~100 s): si la gastas te quedas seco de verdad y hay que pensar cada accion.
-## GOLPES QUE DUELEN: para que el duelo no se alargue, la vida es ~3,5 fuertes de su misma forma
-## (fuerte = 50 x fuerza: Pup 50, Colt 70, Max 90): con 3 aguanta, el 4o le tumba. Los rivales del torneo, igual.
+## ENERGIA: la barra llena da para 3 fuertes seguidos (3 x 45 = 135) y te quedas seco; recarga MUY despacio
+## (un fuerte cada ~25-30 s, la barra entera ~80 s): hay que pensar cada accion.
+## VIDA: ~5,5 fuertes de su misma forma (fuerte = 50 x fuerza: Pup 50, Colt 70, Max 90): hacen falta 6.
+## La rafaga de la barra llena (3 fuertes) le deja a la mitad; el resto hay que ganarlo recargando.
 ## La vida crece mas que la fuerza y la energia: un duelo entre Max dura unas 2 veces lo que uno entre Pups,
 ## y un Max contra un Pup lo arrasa (pega casi el doble y aguanta cinco veces mas).
 const FORMAS := [
-	{"vida": 175.0, "fuerza": 1.0, "energia": 180.0, "regen": 1.5},
-	{"vida": 245.0, "fuerza": 1.4, "energia": 190.0, "regen": 1.65},
-	{"vida": 315.0, "fuerza": 1.8, "energia": 200.0, "regen": 1.8},
+	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 1.5},
+	{"vida": 390.0, "fuerza": 1.4, "energia": 140.0, "regen": 1.65},
+	{"vida": 500.0, "fuerza": 1.8, "energia": 145.0, "regen": 1.8},
 ]
 
 
