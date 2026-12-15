@@ -13,9 +13,9 @@ const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 ## ESCENARIO 3D: las dos criaturas EN MOVIMIENTO (su idle; de vez en cuando su idle action), grandes, cara a cara.
 ## Cada una se escala para caber en una caja de LARGO x ALTO (m) centrada en su peana.
-const LARGO := 2.35
-const ALTO := 1.95
-const SEPARA := 1.3             # distancia del centro a cada peana
+const LARGO := 2.55
+const ALTO := 2.0
+const SEPARA := 1.45            # distancia del centro a cada peana
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#5ad1a0")
 const AZUL := Color("#4fb3ff")
@@ -238,9 +238,10 @@ void fragment() {
 	# ---- TU (izquierda) · VS · RIVAL (derecha): las criaturas en 3D en el centro, las fichas a los lados
 	_escenario()
 	_yo_ficha = VBoxContainer.new()
-	_yo_ficha.position = Vector2(32, 120)
-	_yo_ficha.custom_minimum_size = Vector2(300, 0)
-	add_child(_yo_ficha)
+	_yo_ficha.custom_minimum_size = Vector2(270, 0)
+	var pf := _panel_ficha()
+	pf.position = Vector2(24, 112)
+	pf.add_child(_yo_ficha)
 
 	var vs := Label.new()
 	vs.text = "VS"
@@ -260,9 +261,12 @@ void fragment() {
 	tw.tween_property(vs, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
 	var r_ficha := VBoxContainer.new()
-	r_ficha.anchor_left = 1; r_ficha.anchor_right = 1
-	r_ficha.offset_left = -332; r_ficha.offset_right = -32; r_ficha.offset_top = 120
-	add_child(r_ficha)
+	r_ficha.custom_minimum_size = Vector2(270, 0)
+	var pr := _panel_ficha()
+	pr.anchor_left = 1; pr.anchor_right = 1
+	pr.offset_left = -24 - 270 - 28; pr.offset_right = -24; pr.offset_top = 112
+	pr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pr.add_child(r_ficha)
 	_rival_bicho = _bicho("rival_" + rv.luchador, DatosCombate.LUCHADORES[rv.luchador].glb[-1], {}, _peana_rival)
 	var st_r: Dictionary = DatosCombate.stats(3).duplicate()
 	st_r.vida = float(rv.vida)
@@ -272,14 +276,14 @@ void fragment() {
 	# ---- abajo a la izquierda: tus Luminimals
 	var abajo := HBoxContainer.new()
 	abajo.anchor_top = 1; abajo.anchor_bottom = 1; abajo.anchor_right = 1
-	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -338; abajo.offset_bottom = -100
+	abajo.offset_left = 40; abajo.offset_right = -40; abajo.offset_top = -290; abajo.offset_bottom = -104
 	abajo.add_theme_constant_override("separation", 28)
 	add_child(abajo)
 	var col_l := VBoxContainer.new()
 	col_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_l.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_l)
-	_lbl(col_l, "ELIGE TU LUMINIMAL", 18, AZUL)
+	_titulo(_lbl(col_l, "ELIGE TU LUMINIMAL", 18, AZUL))
 	var fila := HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 40)          # sitio para los chevrones del selector
 	col_l.add_child(fila)
@@ -291,7 +295,7 @@ void fragment() {
 	col_r.custom_minimum_size = Vector2(560, 0)
 	col_r.add_theme_constant_override("separation", 26)
 	abajo.add_child(col_r)
-	_lbl(col_r, "ATAQUE ESPECIAL  ·  uno por duelo", 18, ORO)
+	_titulo(_lbl(col_r, "ATAQUE ESPECIAL  ·  uno por duelo", 18, ORO))
 	if especiales.is_empty():
 		var nada := _lbl(col_r, "Aún no tienes ninguno. Cómpralos en la tienda con las chispas que sueltan los rivales.", 16, Color(1, 1, 1, 0.6))
 		nada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -315,7 +319,7 @@ void fragment() {
 	abandonar.text = "←  Abandonar el torneo"
 	abandonar.add_theme_font_size_override("font_size", 18)
 	abandonar.anchor_top = 1; abandonar.anchor_bottom = 1
-	abandonar.offset_left = 40; abandonar.offset_top = -78; abandonar.offset_right = 320; abandonar.offset_bottom = -26
+	abandonar.offset_left = 40; abandonar.offset_top = -50; abandonar.offset_right = 320; abandonar.offset_bottom = -8
 	abandonar.focus_mode = Control.FOCUS_NONE
 	abandonar.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 10))
 	abandonar.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ROJO, 1, 10))
@@ -325,7 +329,7 @@ void fragment() {
 	_luchar.text = "⚔  ¡A luchar!"
 	_luchar.add_theme_font_size_override("font_size", 26)
 	_luchar.anchor_left = 1; _luchar.anchor_right = 1; _luchar.anchor_top = 1; _luchar.anchor_bottom = 1
-	_luchar.offset_left = -360; _luchar.offset_top = -84; _luchar.offset_right = -40; _luchar.offset_bottom = -22
+	_luchar.offset_left = -360; _luchar.offset_top = -56; _luchar.offset_right = -40; _luchar.offset_bottom = -6
 	_luchar.focus_mode = Control.FOCUS_NONE
 	_luchar.add_theme_stylebox_override("normal", _estilo(Color(ORO, 0.25), 12, ORO, 2, 10))
 	_luchar.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.45), 12, ORO, 2, 10))
@@ -334,7 +338,7 @@ void fragment() {
 	# ---- musica de combate: ◀ nombre ▶ (suena ya aqui)
 	var mus := HBoxContainer.new()
 	mus.anchor_left = 0.5; mus.anchor_right = 0.5; mus.anchor_top = 1; mus.anchor_bottom = 1
-	mus.offset_left = -280; mus.offset_right = 280; mus.offset_top = -86; mus.offset_bottom = -46
+	mus.offset_left = -280; mus.offset_right = 280; mus.offset_top = -66; mus.offset_bottom = -28
 	mus.alignment = BoxContainer.ALIGNMENT_CENTER
 	mus.add_theme_constant_override("separation", 10)
 	add_child(mus)
@@ -355,7 +359,7 @@ void fragment() {
 	_musica_lbl.text = "🎵  " + String(MUSICAS[musica_sel][1])
 	var ayuda := _lbl(self, "Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar", 14, Color(1, 1, 1, 0.4))
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
-	ayuda.offset_left = -300; ayuda.offset_right = 300; ayuda.offset_top = -38
+	ayuda.offset_left = -300; ayuda.offset_right = 300; ayuda.offset_top = -24
 	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -364,33 +368,49 @@ func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, sub:
 		ataques: Array, oscuro: bool) -> void:
 	for c in v.get_children():
 		c.queue_free()
-	v.add_theme_constant_override("separation", 4)
-	_lbl(v, etiqueta, 16, col)
-	_lbl(v, nombre, 32, Color("#b9a8ff") if oscuro else Color(1, 1, 1))
-	_lbl(v, sub, 16, ACCENT)
+	v.add_theme_constant_override("separation", 2)
+	_lbl(v, etiqueta, 14, col)
+	_lbl(v, nombre, 26, Color("#b9a8ff") if oscuro else Color(1, 1, 1))
+	_lbl(v, sub, 14, ACCENT)
 	var sep := HSeparator.new()
-	sep.add_theme_constant_override("separation", 10)
+	sep.add_theme_constant_override("separation", 8)
 	v.add_child(sep)
-	_lbl(v, "♥  Vida  %d" % int(st.vida), 18, Color("#ff7a8a"))
-	_lbl(v, "⚡  Energía  %d  ·  recarga %.1f/s" % [int(st.energia), float(st.regen)], 18, Color("#7ad7ff"))
-	_lbl(v, "✊  Fuerza  daño ×%.1f" % float(st.fuerza), 18, Color("#ffd27a"))
+	_lbl(v, "♥  Vida  %d" % int(st.vida), 15, Color("#ff7a8a"))
+	_lbl(v, "⚡  Energía  %d  ·  %.1f/s" % [int(st.energia), float(st.regen)], 15, Color("#7ad7ff"))
+	_lbl(v, "✊  Daño  ×%.1f" % float(st.fuerza), 15, Color("#ffd27a"))
 	var sep2 := HSeparator.new()
-	sep2.add_theme_constant_override("separation", 10)
+	sep2.add_theme_constant_override("separation", 8)
 	v.add_child(sep2)
-	for a in ataques:
+	for a in ataques:                                     # una linea por ataque: nombre · dano · energia
 		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
 		v.add_child(h)
-		var n := _lbl(h, String(a.nombre), 17)
+		var n := _lbl(h, String(a.nombre), 15)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_lbl(h, "%d daño" % roundi(float(a.dano) * float(st.fuerza)), 17, ORO)
-		_lbl(v, "    %s  ·  %d energía" % [TIPOS_NOMBRE.get(a.tipo, a.tipo), int(DatosCombate.coste(a))], 13, Color(1, 1, 1, 0.45))
+		_lbl(h, "%d" % roundi(float(a.dano) * float(st.fuerza)), 15, ORO)
+		_lbl(h, "%d⚡" % int(DatosCombate.coste(a)), 13, Color(0.6, 0.85, 1, 0.7))
+
+
+## Titulo legible encima de las criaturas y las peanas: con contorno oscuro
+func _titulo(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.95))
+	l.add_theme_constant_override("outline_size", 8)
+
+
+## Panel translucido para las fichas (van encima de las criaturas)
+func _panel_ficha() -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _estilo(Color(0.02, 0.04, 0.08, 0.62), 14, Color(1, 1, 1, 0.08), 1, 14))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pc)
+	return pc
 
 
 func _carta(id: String) -> Button:
 	var fase := DatosCombate.fase_de(id, progreso)
 	var osc := DatosCombate.es_oscuro(id, progreso)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(170, 180)
+	b.custom_minimum_size = Vector2(150, 160)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
 	b.pressed.connect(_elegir.bind(id))
@@ -401,7 +421,7 @@ func _carta(id: String) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(0, 106)
+	tr.custom_minimum_size = Vector2(0, 92)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_retrato(tr, id, fase, osc, true)
@@ -420,7 +440,7 @@ func _carta(id: String) -> Button:
 func _carta_especial(id: String) -> Button:
 	var e: Dictionary = DatosCombate.especial(id) if id != "" else {}
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(170, 180)
+	b.custom_minimum_size = Vector2(150, 160)
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
 	b.pressed.connect(_elegir_especial.bind(id))
@@ -457,7 +477,7 @@ func _pintar_yo() -> void:
 		var b: Button = _cartas[id]
 		var si: bool = id == elegido
 		b.button_pressed = si
-		b.add_theme_stylebox_override("normal", _estilo(Color(AZUL, 0.22) if si else Color(0.05, 0.07, 0.11, 0.9), 12,
+		b.add_theme_stylebox_override("normal", _estilo(Color(0.07, 0.15, 0.26, 0.97) if si else Color(0.04, 0.06, 0.1, 0.95), 12,
 			AZUL if si else Color(1, 1, 1, 0.15), 3 if si else 1, 0))
 		b.add_theme_stylebox_override("hover", _estilo(Color(AZUL, 0.3), 12, AZUL, 2, 0))
 		b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("normal"))
@@ -469,7 +489,7 @@ func _pintar_especiales() -> void:
 		var b: Button = _cartas_esp[id]
 		var si: bool = id == especial_sel
 		b.button_pressed = si
-		b.add_theme_stylebox_override("normal", _estilo(Color(ORO, 0.2) if si else Color(0.05, 0.07, 0.11, 0.9), 12,
+		b.add_theme_stylebox_override("normal", _estilo(Color(0.24, 0.18, 0.06, 0.97) if si else Color(0.04, 0.06, 0.1, 0.95), 12,
 			ORO if si else Color(1, 1, 1, 0.15), 3 if si else 1, 0))
 		b.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.28), 12, ORO, 2, 0))
 		b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("normal"))
@@ -565,9 +585,9 @@ func _salir(escena: String) -> void:
 func _escenario() -> void:
 	var cont := SubViewportContainer.new()
 	cont.stretch = true
-	cont.position = Vector2(320, 92)
-	cont.size = Vector2(960, 500)
+	cont.set_anchors_preset(Control.PRESET_FULL_RECT)       # a pantalla completa: las criaturas lo ocupan casi todo
 	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cont.z_index = -1                                    # detras de los textos y las cartas (el fondo va a -2)
 	add_child(cont)
 	_vista = SubViewport.new()
 	_vista.transparent_bg = true
@@ -606,9 +626,9 @@ func _escenario() -> void:
 		_mundo.add_child(l)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.25, 4.9)
+	cam.position = Vector3(0, 0.7, 5.6)
 	_mundo.add_child(cam)
-	cam.look_at(Vector3(0, 0.88, 0))
+	cam.look_at(Vector3(0, 0.46, 0))                     # las peanas quedan justo encima de las cartas
 	_peana_yo = _peana(-SEPARA, AZUL, 62.0)
 	_peana_rival = _peana(SEPARA, ROJO, -62.0)
 
@@ -786,7 +806,7 @@ func _mover_a(sel: ColorRect, cartas: Dictionary, clave: String, animar: bool) -
 		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(c, "scale", Vector2.ONE * (1.06 if si else 0.94), 0.25 if animar else 0.01)
 		tw.tween_property(c, "modulate", Color(1, 1, 1) if si else Color(0.6, 0.64, 0.74), 0.25 if animar else 0.01)
-	var ri := carta.size.x * 1.06 * 0.5 + 11.0            # el hexagono, detras de la carta (ya crecida), asoma por los lados
+	var ri := carta.size.x * 1.06 * 0.5 + 7.0             # el hexagono, detras de la carta (ya crecida), asoma por los lados
 	var lado := 2.0 * (ri / 0.866 + 26.0)
 	(sel.material as ShaderMaterial).set_shader_parameter("r", ri)
 	(sel.material as ShaderMaterial).set_shader_parameter("tam", Vector2(lado, lado))
