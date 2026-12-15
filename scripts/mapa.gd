@@ -76,10 +76,6 @@ var _cn_tag: Label
 var _cn_nombre: Label
 var _cn_texto: Label
 var _cn_boton: Button
-var _inscripcion: CanvasLayer            # ventana para inscribir tu equipo de 3 Max al torneo
-var _ins_opciones: Array = []            # OptionButton por ronda
-var _ins_error: Label
-var _ins_boton: Button
 
 # UI
 var panel: PanelContainer
@@ -112,8 +108,6 @@ func _ready() -> void:
 			progreso = d
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")              # un torneo a medias no sigue fuera del coliseo
-	if Engine.has_meta("torneo_equipo"):
-		Engine.remove_meta("torneo_equipo")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	add_child(load("res://scripts/musica_menu.gd").crear("mapa.mp3", -12.0))
 	_cielo()
@@ -563,7 +557,7 @@ func _ir_tienda() -> void:
 
 ## Flechas laterales / ← →: el destino de al lado
 func _cambiar(k: int) -> void:
-	if _saliendo or _bienvenida != null or _inscripcion != null or _revelando >= 0:
+	if _saliendo or _bienvenida != null or _revelando >= 0:
 		return
 	_seleccionar(posmod(sel + k, pins.size()))
 
@@ -696,111 +690,16 @@ func _crear_caja_nuevo() -> void:
 	v.add_child(_cn_boton)
 
 
-## INSCRIPCION AL TORNEO: eliges que Luminimal Max tuyo pelea cada ronda (sin repetir).
-func _abrir_inscripcion() -> void:
-	var maxes: Array = DatosCombate.max_disponibles(progreso)
-	var rivales: Array = DatosCombate.TORNEO.rivales
-	if maxes.size() < rivales.size() or _inscripcion != null:
+## TORNEO: antes de cada ronda, la pantalla TU VS RIVAL (torneo_vs.tscn) para elegir luchador y especial
+func _ir_al_torneo() -> void:
+	if DatosCombate.max_disponibles(progreso).is_empty():
 		return
-	_inscripcion = CanvasLayer.new()
-	_inscripcion.layer = 6
-	add_child(_inscripcion)
-	var velo := ColorRect.new()
-	velo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.color = Color(0, 0, 0, 0.6)
-	velo.mouse_filter = Control.MOUSE_FILTER_STOP
-	_inscripcion.add_child(velo)
-	var centro := CenterContainer.new()
-	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
-	velo.add_child(centro)
-	var caja := PanelContainer.new()
-	caja.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.97), 18, Color(ORO, 0.7), 2))
-	caja.custom_minimum_size = Vector2(720, 0)
-	centro.add_child(caja)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	caja.add_child(v)
-	var tag := _lbl(v, 16, ORO)
-	tag.text = "INSCRIPCIÓN  ·  " + String(DatosCombate.TORNEO.nombre).to_upper()
-	var tit := _lbl(v, 34, Color(1, 1, 1))
-	tit.text = "Elige tu equipo de 3 Luminimals Max"
-	var expl := _lbl(v, 17, Color(1, 1, 1, 0.75))
-	expl.text = "Cada ronda la pelea un Luminimal distinto. Si pierdes una ronda quedas eliminado y el torneo vuelve a empezar desde la primera."
-	expl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	expl.custom_minimum_size.x = 680
-	_ins_opciones.clear()
-	for r in rivales.size():
-		var fila := HBoxContainer.new()
-		fila.add_theme_constant_override("separation", 16)
-		v.add_child(fila)
-		var info := _lbl(fila, 19)
-		info.text = "Ronda %d  ·  rival: %s" % [r + 1, DatosCombate.LUCHADORES[rivales[r].luchador].nombre[-1]]
-		info.custom_minimum_size.x = 380
-		var op := OptionButton.new()
-		op.custom_minimum_size = Vector2(280, 44)
-		op.add_theme_font_size_override("font_size", 19)
-		op.focus_mode = Control.FOCUS_NONE
-		for id in maxes:
-			op.add_item(DatosCombate.LUCHADORES[id].nombre[-1])
-		op.select(r % maxes.size())                     # al principio, cada uno en una ronda
-		op.item_selected.connect(func(_k): _validar_inscripcion())
-		fila.add_child(op)
-		_ins_opciones.append(op)
-	_ins_error = _lbl(v, 16, ROJO)
-	var botones := HBoxContainer.new()
-	botones.add_theme_constant_override("separation", 14)
-	v.add_child(botones)
-	var cancelar := Button.new()
-	cancelar.text = "Cancelar"
-	cancelar.custom_minimum_size = Vector2(200, 52)
-	cancelar.add_theme_font_size_override("font_size", 20)
-	cancelar.focus_mode = Control.FOCUS_NONE
-	cancelar.pressed.connect(_cerrar_inscripcion)
-	botones.add_child(cancelar)
-	_ins_boton = Button.new()
-	_ins_boton.text = "⚔  ¡Inscribirse!"
-	_ins_boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ins_boton.custom_minimum_size = Vector2(0, 52)
-	_ins_boton.add_theme_font_size_override("font_size", 22)
-	_ins_boton.focus_mode = Control.FOCUS_NONE
-	_ins_boton.add_theme_stylebox_override("normal", _estilo(Color(ORO, 0.22), 10, ORO, 2))
-	_ins_boton.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.42), 10, ORO, 2))
-	_ins_boton.add_theme_stylebox_override("disabled", _estilo(Color(1, 1, 1, 0.05), 10, Color(1, 1, 1, 0.15), 2))
-	_ins_boton.pressed.connect(_inscribirse.bind(maxes))
-	botones.add_child(_ins_boton)
-	_validar_inscripcion()
-
-
-## El mismo Luminimal no puede pelear dos rondas
-func _validar_inscripcion() -> void:
-	var usados := {}
-	var repetido := false
-	for op in _ins_opciones:
-		var k: int = op.selected
-		repetido = repetido or usados.has(k)
-		usados[k] = true
-	_ins_error.text = "Un mismo Luminimal no puede luchar en dos rondas" if repetido else ""
-	_ins_boton.disabled = repetido
-
-
-func _inscribirse(maxes: Array) -> void:
-	if _ins_boton.disabled:
-		return
-	var equipo := []
-	for op in _ins_opciones:
-		equipo.append(maxes[op.selected])
-	Engine.set_meta("torneo_equipo", equipo)
-	Engine.set_meta("torneo", 0)                         # el combate empieza por la primera ronda
-	Engine.set_meta("luchador", equipo[0])
+	for k in ["luchador", "torneo_especial"]:          # cada torneo empieza con la eleccion por defecto
+		if Engine.has_meta(k):
+			Engine.remove_meta(k)
+	Engine.set_meta("torneo", 0)                         # empieza por la primera ronda
 	Engine.set_meta("volver_a", "res://mapa.tscn")
-	_cerrar_inscripcion()
-	_ir_al_destino(pins[sel], "res://combate.tscn")
-
-
-func _cerrar_inscripcion() -> void:
-	if _inscripcion != null:
-		_inscripcion.queue_free()
-		_inscripcion = null
+	_ir_al_destino(pins[sel], "res://torneo_vs.tscn")
 
 
 func _avisar(t: String) -> void:
@@ -861,15 +760,13 @@ func _seleccionar(i: int) -> void:
 	if l.id == "patio" and p.estado == "libre":
 		p_estado.text = "Empieza aquí tu aventura"
 	if l.get("torneo", false) and p.estado in ["libre", "hecho"]:
-		var n := DatosCombate.max_disponibles(progreso).size()
-		var falta := DatosCombate.TORNEO.rivales.size()
-		if n < falta:
-			p_estado.text = "Para inscribirte necesitas %d Luminimals en forma Max (tienes %d)" % [falta, n]
+		if DatosCombate.max_disponibles(progreso).is_empty():
+			p_estado.text = "Para inscribirte necesitas al menos un Luminimal en forma Max"
 			p_boton.text = "Inscripción cerrada"
 			p_boton.disabled = true
 		else:
-			p_estado.text = "3 rondas, un Max tuyo en cada una  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
-			p_boton.text = "⚔  Inscribirse al torneo"
+			p_estado.text = "3 rondas: antes de cada una eliges luchador y especial  ·  premio: %d chispas" % int(DatosCombate.TORNEO.premio)
+			p_boton.text = "⚔  Entrar al torneo"
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
 
@@ -882,7 +779,7 @@ func _viajar() -> void:
 		return
 	var l: Dictionary = p.lugar
 	if l.get("torneo", false):
-		_abrir_inscripcion()                                     # el torneo se pelea con un equipo de 3 Max
+		_ir_al_torneo()                                          # antes de cada ronda: pantalla TU VS RIVAL
 		return
 	if l.tipo == "combate":
 		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
@@ -984,10 +881,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
 				_cerrar_bienvenida()
-		return
-	if _inscripcion != null:                            # inscripcion abierta: Escape la cierra
-		if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
-			_cerrar_inscripcion()
 		return
 	if _revelando >= 0:                                 # presentando destinos nuevos: Enter o espacio pasan al siguiente
 		if event is InputEventKey and event.pressed and not event.echo:

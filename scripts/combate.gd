@@ -6,8 +6,9 @@ extends Node3D
 ##   T            TERREMOTO (ataque especial comprado en la tienda, uno por duelo): mueve el raton arriba y
 ##                abajo para sacudir la arena; el rival espera a que acabes
 ##   R            revancha      ·   Esc   salir
-## TORNEO (Engine meta "torneo" = ronda 0..2, lo pone el mapa; pruebas: --torneo=N): el rival es una forma Max
-## (DatosCombate.TORNEO), al ganar se pasa a la siguiente ronda y al ganar la ultima se completa el capitulo.
+## TORNEO (Engine meta "torneo" = ronda 0..2; pruebas: --torneo=N): el rival es una forma Max (DatosCombate.TORNEO).
+## Antes de cada ronda, la pantalla TU VS RIVAL (torneo_vs.tscn) elige tu luchador ("luchador") y el especial que
+## llevas ("torneo_especial", "" = ninguno). Al ganar se vuelve a ella con la siguiente; ganar la ultima completa el capitulo.
 
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
@@ -140,10 +141,6 @@ func _ready() -> void:
 		elif a.begins_with("--torneo="):                 # pruebas: --torneo=0 (ronda)
 			ronda = int(a.get_slice("=", 1))
 	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
-	if ronda >= 0 and Engine.has_meta("torneo_equipo"):    # torneo: cada ronda la pelea el Max que inscribiste para ella
-		var eq: Array = Engine.get_meta("torneo_equipo")
-		if ronda < eq.size():
-			luchador = String(eq[ronda])
 	if not DatosCombate.LUCHADORES.has(luchador):
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
@@ -197,6 +194,9 @@ func _ready() -> void:
 	var mios := DatosCombate.especiales_de(_progreso)
 	if OS.get_cmdline_user_args().has("--terremoto"):       # pruebas: como si ya lo hubieras comprado
 		mios = ["terremoto"]
+	if ronda >= 0 and Engine.has_meta("torneo_especial") and not OS.get_cmdline_user_args().has("--terremoto"):
+		var e := String(Engine.get_meta("torneo_especial"))   # torneo: el que elegiste en la pantalla VS ("" = ninguno)
+		mios = [e] if mios.has(e) else []
 	if not mios.is_empty():
 		especial = DatosCombate.especial(mios[0])
 	_ui()
@@ -1618,10 +1618,7 @@ func _torneo_resultado(gano: bool) -> void:
 		cab.text = "¡RONDA %d SUPERADA!" % (ronda + 1)
 		cab.add_theme_color_override("font_color", ACCENT)
 		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
-		subcartel.text = "Siguiente rival: %s" % sig.nombre[-1]
-		var eq: Array = Engine.get_meta("torneo_equipo", [])
-		if ronda + 1 < eq.size():
-			subcartel.text += "  ·  lucha tu %s" % DatosCombate.LUCHADORES[String(eq[ronda + 1])].nombre[-1]
+		subcartel.text = "Siguiente rival: %s  ·  elige con quién luchas" % sig.nombre[-1]
 		_guardar_progreso()
 		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
 	else:
@@ -1716,7 +1713,7 @@ func _siguiente_ronda() -> void:
 	if prueba:
 		tw.tween_callback(func(): get_tree().quit())
 	else:
-		tw.tween_callback(func(): get_tree().change_scene_to_file("res://combate.tscn"))
+		tw.tween_callback(func(): get_tree().change_scene_to_file("res://torneo_vs.tscn"))   # a elegir para la siguiente
 
 
 ## A donde se vuelve: al mapa si se vino desde el (Engine meta "volver_a"), si no al bestiario
@@ -1735,8 +1732,8 @@ func _volver_base() -> void:
 	_guardar_progreso()
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")                    # salir (o acabar) deja el torneo
-	if Engine.has_meta("torneo_equipo"):
-		Engine.remove_meta("torneo_equipo")
+	if Engine.has_meta("torneo_especial"):
+		Engine.remove_meta("torneo_especial")
 	var negro := ColorRect.new()
 	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
 	negro.color = Color(0, 0, 0, 0)
