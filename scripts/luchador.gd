@@ -15,7 +15,7 @@ var vida_max := 100.0
 var vida := 100.0
 var energia_max := 100.0
 var energia := 100.0                   # se empieza el combate con la energia al maximo
-const REGEN_BASE := 1.5                 # energia por segundo: LENTA, la energia es un recurso que hay que vigilar
+const REGEN_BASE := 3.5                 # energia por segundo: LENTA, la energia es un recurso que hay que vigilar
 const COSTE_ESQUIVA := 6.0              # la esquiva perfecta cuesta POCO (no debe atrapar en un bucle de esquivar sin atacar), pero sin energia no se puede
 const GUARDIA_DRENA := 4.0              # energia por segundo mientras se mantiene el escudo
 const COSTE_ESCUDO := 8.0               # energia al SUBIR el escudo: con los 2 s minimos, cubrirse cuesta >= 16 (mas que una esquiva perfecta, 6)

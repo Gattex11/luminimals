@@ -206,16 +206,16 @@ const TORNEO := {"id": "torneo1", "nombre": "Coliseo de Roma", "premio": 150, "r
 
 const VIDA_BASE := 100.0
 ## STATS POR FORMA (1 Pup, 2 Colt, 3 Max). "fuerza" multiplica el dano de los ataques (y del especial).
-## ENERGIA: la barra llena da para 3 fuertes seguidos (3 x 45 = 135) y te quedas seco; recarga MUY despacio
-## (un fuerte cada ~25-30 s, la barra entera ~80 s): hay que pensar cada accion.
+## ENERGIA: la barra llena da para 3 fuertes seguidos (3 x 45 = 135) y te quedas seco; recarga a 3,5-4,5/s
+## (un fuerte cada ~10-13 s, la barra entera ~32-39 s).
 ## VIDA: ~5,5 fuertes de su misma forma (fuerte = 50 x fuerza: Pup 50, Colt 70, Max 90): hacen falta 6.
 ## La rafaga de la barra llena (3 fuertes) le deja a la mitad; el resto hay que ganarlo recargando.
 ## La vida crece mas que la fuerza y la energia: un duelo entre Max dura unas 2 veces lo que uno entre Pups,
 ## y un Max contra un Pup lo arrasa (pega casi el doble y aguanta cinco veces mas).
 const FORMAS := [
-	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 1.5},
-	{"vida": 390.0, "fuerza": 1.4, "energia": 140.0, "regen": 1.65},
-	{"vida": 500.0, "fuerza": 1.8, "energia": 145.0, "regen": 1.8},
+	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 3.5},
+	{"vida": 390.0, "fuerza": 1.4, "energia": 140.0, "regen": 4.0},
+	{"vida": 500.0, "fuerza": 1.8, "energia": 145.0, "regen": 4.5},
 ]
 
 
@@ -224,8 +224,8 @@ static func stats(forma: int) -> Dictionary:
 
 
 ## BONUS OSCURO: una criatura que uso la Runa Oscura es mas fuerte que su Max normal
-##   vida x1,2 · fuerza x1,2 · +10 de energia maxima · +0,2/s de recarga
-const BONUS_OSCURO := {"vida": 1.2, "fuerza": 1.2, "energia": 10.0, "regen": 0.2}
+##   vida x1,2 · fuerza x1,2 · +10 de energia maxima · +0,5/s de recarga
+const BONUS_OSCURO := {"vida": 1.2, "fuerza": 1.2, "energia": 10.0, "regen": 0.5}
 
 
 ## Stats de una forma, con el bonus si es la forma oscura

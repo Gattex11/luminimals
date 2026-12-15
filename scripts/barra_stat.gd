@@ -9,7 +9,7 @@ const SEGMENTOS := 12
 const LETRA := 52
 
 ## Lo que vale la mejor criatura del juego en cada stat (la forma oscura, con su bonus): la barra llena
-const TOPE := {"vida": 650.0, "energia": 160.0, "regen": 2.0, "fuerza": 2.16}
+const TOPE := {"vida": 650.0, "energia": 160.0, "regen": 5.0, "fuerza": 2.16}
 
 var col := Color.WHITE
 var frac := 0.0
