@@ -50,7 +50,7 @@ const ATAQUES := [
 ## Mismo tipo (basico: mismo coste e instante del golpe), pega algo mas: es su ataque de firma.
 const MAZAZO := {"tecla": KEY_1, "tipo": "basico", "nombre": "Mazazo de cola", "golpe": "aplastante",
 	"desc": "Se da media vuelta, alza la maza de pinchos de la cola como un escorpión y la estrella encima del rival. El más barato.",
-	"anim": "ataque_mazazo", "dano": 10.0, "cd": 0.0, "pips": 1, "glifo": "maza"}
+	"anim": "ataque_mazazo", "dano": 8.0, "cd": 0.0, "pips": 1, "glifo": "maza"}   # el mismo dano que el ataque 1 de los demas
 
 ## El Skylance usa las mismas animaciones (en version voladora) y los mismos numeros: solo cambian
 ## los nombres y las descripciones, con ataques de agua en lugar de electricidad.

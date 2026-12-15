@@ -58,6 +58,7 @@ var musica_sel := 0             # indice en MUSICAS
 var _musica: AudioStreamPlayer
 var _musica_lbl: Label
 var _yo_ficha: VBoxContainer
+var _paneles_ficha: Array = []    # las fichas de TU y RIVAL: ocultas al entrar (se ven las criaturas); boton 📊
 var _cartas: Dictionary = {}    # id -> Button
 var _cartas_esp: Dictionary = {}
 var _luchar: Button
@@ -249,6 +250,8 @@ void fragment() {
 	var pf := _panel_ficha()
 	pf.position = Vector2(24, 96)
 	pf.add_child(_yo_ficha)
+	pf.visible = false
+	_paneles_ficha.append(pf)
 
 	var vs := Label.new()
 	vs.text = "VS"
@@ -274,6 +277,8 @@ void fragment() {
 	pr.offset_left = -24 - 340 - 28; pr.offset_right = -24; pr.offset_top = 96
 	pr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	pr.add_child(r_ficha)
+	pr.visible = false
+	_paneles_ficha.append(pr)
 	_rival_bicho = _bicho("rival_" + rv.luchador, DatosCombate.LUCHADORES[rv.luchador].glb[-1], {}, _peana_rival)
 	var st_r: Dictionary = DatosCombate.stats(3).duplicate()
 	st_r.vida = float(rv.vida)
@@ -376,10 +381,28 @@ void fragment() {
 	b_ayuda.anchor_top = 1; b_ayuda.anchor_bottom = 1
 	b_ayuda.offset_left = 180; b_ayuda.offset_right = 252; b_ayuda.offset_top = -92; b_ayuda.offset_bottom = -20
 	add_child(b_ayuda)
+	var b_ficha := Button.new()                           # 📊 : abre/cierra las fichas de los dos para compararlas
+	b_ficha.text = "📊"
+	b_ficha.tooltip_text = "Stats y ataques (Tab)"
+	b_ficha.focus_mode = Control.FOCUS_NONE
+	b_ficha.add_theme_font_size_override("font_size", L)
+	b_ficha.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 4))
+	b_ficha.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1, 4))
+	b_ficha.anchor_top = 1; b_ficha.anchor_bottom = 1
+	b_ficha.offset_left = 264; b_ficha.offset_right = 344; b_ficha.offset_top = -96; b_ficha.offset_bottom = -16
+	b_ficha.pressed.connect(_alternar_fichas)
+	add_child(b_ficha)
 	var ayuda := FiltroPsp.texto_ayuda("Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar  ·  ◀ ▶: música", 16)
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
 	ayuda.offset_left = -400; ayuda.offset_right = 400; ayuda.offset_top = -120; ayuda.offset_bottom = -98
 	add_child(ayuda)
+
+
+## Fichas de TU y RIVAL: se abren y cierran juntas (boton 📊 o Tab)
+func _alternar_fichas() -> void:
+	var ver: bool = not _paneles_ficha[0].visible
+	for p in _paneles_ficha:
+		p.visible = ver
 
 
 ## Musica elegida: la nota y su numero (el nombre, en la ayuda del raton)
@@ -581,6 +604,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_a_luchar()
 		elif ev.keycode == KEY_ESCAPE:
 			_abandonar()
+		elif ev.keycode == KEY_TAB:
+			_alternar_fichas()
 
 
 func _a_luchar() -> void:
