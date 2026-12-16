@@ -210,14 +210,14 @@ const VIDA_BASE := 100.0
 ## STATS POR FORMA (1 Pup, 2 Colt, 3 Max). "fuerza" multiplica el dano de los ataques (y del especial).
 ## ENERGIA: la barra llena da para 3 fuertes seguidos (3 x 45 = 135) y te quedas seco; recarga a 3,5-4,5/s
 ## (un fuerte cada ~10-13 s, la barra entera ~32-39 s).
-## VIDA: ~5,5 fuertes de su misma forma (fuerte = 50 x fuerza: Pup 50, Colt 70, Max 90): hacen falta 6.
-## La rafaga de la barra llena (3 fuertes) le deja a la mitad; el resto hay que ganarlo recargando.
-## Vida y fuerza crecen al mismo ritmo: entre dos de la misma forma siempre hacen falta 6 fuertes; un Max
-## tumba a un Pup en 4 y el Pup necesita 10 para tumbar al Max.
+## VIDA Y FUERZA EXPONENCIALES: cada forma multiplica las dos por CRECE (x1,5). Como suben a la vez, entre dos de
+## la MISMA forma siempre hacen falta 6 fuertes (vida / (50 x fuerza) = 5,6), sea Pup contra Pup o Max contra Max;
+## entre formas distintas la diferencia se dispara: un Max tumba a un Pup en 3 y el Pup necesita 13 para el Max.
+const CRECE := 1.5
 const FORMAS := [
-	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 3.5},
-	{"vida": 390.0, "fuerza": 1.4, "energia": 140.0, "regen": 4.0},
-	{"vida": 500.0, "fuerza": 1.8, "energia": 145.0, "regen": 4.5},
+	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 3.5},     # Pup
+	{"vida": 420.0, "fuerza": 1.5, "energia": 140.0, "regen": 4.0},     # Colt: x1,5
+	{"vida": 630.0, "fuerza": 2.25, "energia": 145.0, "regen": 4.5},    # Max:  x1,5 x1,5
 ]
 
 
