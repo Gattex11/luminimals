@@ -165,7 +165,6 @@ func _ready() -> void:
 		path = base_dir.path_join(datos_rival.glb[-1])
 		rival.nombre = datos_rival.nombre[-1]
 		rival.poner_forma(DatosCombate.stats(3))
-		rival.vida_max = rv.vida
 		ataques_rival = DatosCombate.ataques_de(rv.luchador, 3)
 	rival.position = Vector3(0, 0, 1.75)
 	rival.rotation_degrees.y = 180.0

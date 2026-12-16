@@ -198,11 +198,12 @@ static func max_disponibles(progreso: Dictionary) -> Array:
 ## (cualquiera, se puede repetir) y que ataque especial llevas. Tres rivales en su FORMA MAX, uno detras de otro:
 ## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
+## COMBATE ESTANDAR: los rivales son Max normales (FORMAS[2]: misma vida, fuerza y energia que el tuyo), sin retoques.
 ## Cada ronda tiene su musica (musica/): el tema principal (Jungle Battle, el del menu), Tactical Pulse y, en la final, la de combate.
 const TORNEO := {"id": "torneo1", "nombre": "Coliseo de Roma", "premio": 150, "rivales": [
-	{"luchador": "isopod", "vida": 480.0, "musica": "jungla.mp3"},
-	{"luchador": "skylance", "vida": 520.0, "musica": "tactical_pulse.mp3"},
-	{"luchador": "lightdrog", "vida": 560.0, "musica": "combate.mp3"},
+	{"luchador": "isopod", "musica": "jungla.mp3"},
+	{"luchador": "skylance", "musica": "tactical_pulse.mp3"},
+	{"luchador": "lightdrog", "musica": "combate.mp3"},
 ]}
 
 const VIDA_BASE := 100.0
@@ -211,8 +212,8 @@ const VIDA_BASE := 100.0
 ## (un fuerte cada ~10-13 s, la barra entera ~32-39 s).
 ## VIDA: ~5,5 fuertes de su misma forma (fuerte = 50 x fuerza: Pup 50, Colt 70, Max 90): hacen falta 6.
 ## La rafaga de la barra llena (3 fuertes) le deja a la mitad; el resto hay que ganarlo recargando.
-## La vida crece mas que la fuerza y la energia: un duelo entre Max dura unas 2 veces lo que uno entre Pups,
-## y un Max contra un Pup lo arrasa (pega casi el doble y aguanta cinco veces mas).
+## Vida y fuerza crecen al mismo ritmo: entre dos de la misma forma siempre hacen falta 6 fuertes; un Max
+## tumba a un Pup en 4 y el Pup necesita 10 para tumbar al Max.
 const FORMAS := [
 	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 3.5},
 	{"vida": 390.0, "fuerza": 1.4, "energia": 140.0, "regen": 4.0},

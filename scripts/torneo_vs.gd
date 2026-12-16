@@ -223,7 +223,7 @@ void fragment() {
 
 	var t: Dictionary = DatosCombate.TORNEO
 	var duelo := ronda < 0                      # duelo suelto: el Lightdrog salvaje (un Pup), como en combate.gd
-	var rv: Dictionary = {"luchador": "lightdrog", "vida": DatosCombate.vida(1)} if duelo else t.rivales[ronda]
+	var rv: Dictionary = {"luchador": "lightdrog"} if duelo else t.rivales[ronda]
 	# ---- cabecera: torneo, ronda y el camino de rivales
 	var cab := VBoxContainer.new()
 	cab.anchor_left = 0.5; cab.anchor_right = 0.5
@@ -286,8 +286,7 @@ void fragment() {
 	var fase_r := 1 if duelo else 3
 	var glbs: Array = DatosCombate.LUCHADORES[rv.luchador].glb
 	_rival_bicho = _bicho("rival_%s_%d" % [rv.luchador, fase_r], glbs[fase_r - 1], {}, _peana_rival)
-	var st_r: Dictionary = DatosCombate.stats(fase_r).duplicate()
-	st_r.vida = float(rv.vida)
+	var st_r: Dictionary = DatosCombate.stats(fase_r)          # combate estandar: los stats normales de su forma
 	_ficha(r_ficha, "RIVAL", ROJO, "Lightdrog salvaje" if duelo else DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
 		fase_r, _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, fase_r), false)
 
