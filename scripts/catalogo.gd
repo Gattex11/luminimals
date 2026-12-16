@@ -43,6 +43,7 @@ var _capturas: Array = []
 var _imgs: Dictionary = {}        # ruta -> ImageTexture (cache)
 var _giro: Node3D                 # ficha ampliada: la criatura en 3D gira sola; arrastrando con el raton, a mano
 var _arrastrando := false
+var _musica: AudioStreamPlayer     # la de captura, al cerrar su ficha, vuelve a ser la del catalogo
 
 
 func _ready() -> void:
@@ -81,7 +82,8 @@ func _ready() -> void:
 		Engine.remove_meta("musica_pos_captura_completa")   # siempre desde el principio
 	theme = Theme.new()
 	theme.default_font = UI.fuente(800)
-	add_child(load("res://scripts/musica_menu.gd").crear(pista, -8.0 if pista != "bestiario.mp3" else -10.0))
+	_musica = load("res://scripts/musica_menu.gd").crear(pista, -8.0 if pista != "bestiario.mp3" else -10.0)
+	add_child(_musica)
 	var fondo := FondoHud.new()
 	fondo.centro = Vector2(0.5, 0.52)
 	add_child(fondo)
@@ -393,6 +395,13 @@ func _cerrar_ampliada() -> void:
 		ampliada = null
 		_giro = null
 		_arrastrando = false
+		if _musica and _musica.clave == "musica_pos_captura_completa":   # sales de "¡LUMINIMAL CAPTURADO!": musica normal
+			var vieja := _musica
+			_musica = load("res://scripts/musica_menu.gd").crear("bestiario.mp3", -10.0)
+			add_child(_musica)
+			var tw := create_tween()
+			tw.tween_property(vieja, "volume_db", -40.0, 0.8)
+			tw.tween_callback(vieja.queue_free)
 
 
 ## La criatura de la ficha ampliada EN 3D: su modelo con su idle (y de vez en cuando su idle action), girando
@@ -443,9 +452,9 @@ func _vista_3d(d: Dictionary) -> Control:
 	mundo.add_child(contra)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.7, 4.9)
+	var desde := Vector3(0, 1.7, 4.9)                 # (look_at no vale aqui: aun no esta en la escena)
+	cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.85, 0) - desde), desde)
 	mundo.add_child(cam)
-	cam.look_at(Vector3(0, 0.62, 0))
 	var aro := MeshInstance3D.new()                   # peana: aro de luz amarillo
 	var tor := TorusMesh.new()
 	tor.inner_radius = 1.12; tor.outer_radius = 1.2
@@ -476,18 +485,39 @@ func _vista_3d(d: Dictionary) -> Control:
 		if is_instance_valid(bb_) and bb_.ap.has_animation("idle_action") and bb_.ap.current_animation == "idle":
 			bb_.reproducir("idle_action", 1.0, 0.3))
 	b.add_child(t)
-	# cabe en una caja de 2,6 x 1,9 m centrada en el aro (como en la pantalla VS)
+	b.visible = false
+	_encajar.call_deferred(b)                         # cuando ya esta en la escena (antes no hay transformadas globales)
+	return cont
+
+
+## La criatura cabe en una caja de 2,6 x 1,65 m centrada en el aro. Se mide con los HUESOS ya en su pose de idle
+## (la caja de la malla con piel no lleva la escala del esqueleto y sale mucho mas pequena que lo que se ve)
+func _encajar(b: Node3D) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	await get_tree().process_frame                    # un fotograma: el idle ya ha movido el esqueleto
+	if not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	var inv := b.global_transform.affine_inverse()
 	var caja := AABB()
 	var primera := true
-	for mi in b.model.find_children("*", "MeshInstance3D", true, false):
-		var c: AABB = b.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-		caja = c if primera else caja.merge(c)
-		primera = false
-	var k := minf(2.6 / maxf(maxf(caja.size.z, caja.size.x), 0.01), 1.9 / maxf(caja.size.y, 0.01))
+	if b.skel and b.skel.get_bone_count() > 0:
+		for i in b.skel.get_bone_count():
+			var q: Vector3 = inv * (b.skel.global_transform * b.skel.get_bone_global_pose(i).origin)
+			caja = AABB(q, Vector3.ZERO) if primera else caja.expand(q)
+			primera = false
+		caja = caja.grow(caja.size.length() * 0.08)   # los huesos van por dentro: algo de margen por la piel
+		caja.position.y = maxf(caja.position.y, 0.0)  # pero las patas pisan el suelo
+	else:
+		for mi in b.model.find_children("*", "MeshInstance3D", true, false):
+			var c: AABB = inv * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			caja = c if primera else caja.merge(c)
+			primera = false
+	var k := minf(2.6 / maxf(maxf(caja.size.z, caja.size.x), 0.01), 1.65 / maxf(caja.size.y, 0.01))
 	b.scale = Vector3.ONE * k
 	var cc := caja.get_center()
 	b.position = Vector3(-cc.x * k, -caja.position.y * k, -cc.z * k)
-	return cont
+	b.visible = true
 
 
 ## Abre esa criatura en el bestiario (3D, ataques, combatir)
