@@ -4,6 +4,7 @@ extends Control
 ## barra de progreso que se puede arrastrar y un ecualizador que baila con la cancion. Al acabar una, empieza
 ## la siguiente. ESC o "Volver" vuelve al menu.
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const Menu := preload("res://scripts/menu.gd")
 const MORADO := Color("#7a3cf0")
 const NARANJA := Color("#ff8a1a")
@@ -81,7 +82,7 @@ func _ready() -> void:
 		filas.append(b)
 
 	# lo que suena: titulo grande y ecualizador a la derecha
-	titulo = _label("♪", 64, 900, TINTA)
+	titulo = _label(Ic.NOTA, 64, 900, TINTA)
 	titulo.anchor_left = 0.55; titulo.anchor_right = 0.94; titulo.anchor_top = 0.22
 	titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(titulo)
@@ -103,11 +104,11 @@ func _ready() -> void:
 	abajo.offset_bottom = 72
 	abajo.add_theme_constant_override("separation", 14)
 	add_child(abajo)
-	abajo.add_child(_boton_redondo("◀◀", func(): _tocar(posmod(maxi(actual, 0) - 1, PISTAS.size()))))
-	boton_play = _boton_redondo("▶", _play_pausa)
+	abajo.add_child(_boton_redondo(Ic.ATRAS, func(): _tocar(posmod(maxi(actual, 0) - 1, PISTAS.size()))))
+	boton_play = _boton_redondo(Ic.PLAY, _play_pausa)
 	boton_play.custom_minimum_size = Vector2(96, 72)
 	abajo.add_child(boton_play)
-	abajo.add_child(_boton_redondo("▶▶", func(): _tocar((actual + 1) % PISTAS.size())))
+	abajo.add_child(_boton_redondo(Ic.ADELANTE, func(): _tocar((actual + 1) % PISTAS.size())))
 	barra = HSlider.new()
 	barra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -128,7 +129,7 @@ func _ready() -> void:
 	tiempo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	abajo.add_child(tiempo)
 
-	var volver := _boton_redondo("←", _volver)
+	var volver := _boton_redondo(Ic.IZQUIERDA, _volver)
 	volver.tooltip_text = "Volver"
 	volver.custom_minimum_size = Vector2(110, 72)
 	volver.anchor_left = 0.94; volver.anchor_right = 0.94; volver.anchor_top = 0.05
@@ -190,7 +191,7 @@ func _tocar(i: int) -> void:
 	barra.max_value = st.get_length()
 	titulo.text = PISTAS[i][1]
 	donde.text = "Suena en: " + PISTAS[i][2]
-	boton_play.text = "❚❚"
+	boton_play.text = Ic.PAUSA
 	for k in filas.size():
 		_estilo_fila(filas[k], k == i)
 
@@ -200,7 +201,7 @@ func _play_pausa() -> void:
 		_tocar(0)
 		return
 	reproductor.stream_paused = not reproductor.stream_paused
-	boton_play.text = "▶" if reproductor.stream_paused else "❚❚"
+	boton_play.text = Ic.PLAY if reproductor.stream_paused else Ic.PAUSA
 
 
 func _process(delta: float) -> void:

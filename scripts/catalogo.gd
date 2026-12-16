@@ -8,6 +8,7 @@ extends Control
 ## Pruebas: --captura=t1,t2 (capturas/cat_XX.png) --pagina=1 (abre los Oscuros) --ampliar --nuevo=isopod
 ## Tras CAPTURAR un Luminimal nuevo (Engine meta "cat_nuevo" = id) se abre su ficha ampliada con musica/captura_completa.mp3
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const Bestiario := preload("res://scripts/bestiario.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const UI := preload("res://scripts/consola_ui.gd")
@@ -169,8 +170,8 @@ func _montar() -> void:
 		for col in COLUMNAS:
 			fila_c.append(_celda(fila, col, Vector2(col * CELDA.x, fila * CELDA.y + 20) - total * 0.5))
 		celdas.append(fila_c)
-	pagina_lbl.text = "●".repeat(pagina + 1) + "○".repeat(PAGINAS.size() - pagina - 1) if pagina == 0 \
-		else "○".repeat(pagina) + "●"                    # en que pagina estas, en puntos
+	pagina_lbl.text = Ic.PUNTO.repeat(pagina + 1) + Ic.PUNTO_VACIO.repeat(PAGINAS.size() - pagina - 1) if pagina == 0 \
+		else Ic.PUNTO_VACIO.repeat(pagina) + Ic.PUNTO                    # en que pagina estas, en puntos
 	pagina_lbl.tooltip_text = PAGINAS[pagina]
 	if _dato(sel.y, sel.x).is_empty():                 # en los Oscuros solo hay fila de abajo
 		sel = _primera()
@@ -352,7 +353,7 @@ func _ampliar() -> void:
 	fila.add_theme_constant_override("separation", 14)
 	info.add_child(fila)
 	var forma := int(d.ficha) + 1
-	var pips := UI.etiqueta("●".repeat(forma) + "○".repeat(3 - forma) if not d.oscuro else "●●●", 52, UI.AMARILLO, 900)
+	var pips := UI.etiqueta(Ic.PUNTO.repeat(forma) + Ic.PUNTO_VACIO.repeat(3 - forma) if not d.oscuro else (Ic.PUNTO + Ic.PUNTO + Ic.PUNTO), 52, UI.AMARILLO, 900)
 	pips.tooltip_text = String(d.fase)
 	fila.add_child(pips)
 	if d.tiene:

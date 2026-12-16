@@ -11,6 +11,7 @@ extends Node3D
 ## Al capturarlo se guarda en el progreso ("skylance": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/agua_XX.png) --desde=aros (empieza en el recorrido)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
@@ -140,7 +141,7 @@ class Hud extends Control:
 			"cuenta": "PERSECUCIÓN", "aros": "PERSECUCIÓN", "captura": "CAPTURA", "capturado": "CAPTURADO",
 			"huida": "SIN SEÑAL"}.get(fase, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 52, COL)   # el modo del visor, a 52
 		# profundimetro (derecha)
-		var txt := ("↓%d m" % int(round(-prof))) if prof < 0.0 else ("↑%d m" % int(round(prof)))
+		var txt := ((Ic.ABAJO + "%d m") % int(round(-prof))) if prof < 0.0 else ((Ic.ARRIBA + "%d m") % int(round(prof)))
 		draw_string(f, Vector2(sz.x - m - 14 - f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x, m + 60), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 52,
 			COL if prof < 0.0 else Color(1.0, 0.85, 0.5, 0.9))
 		match fase:
@@ -173,7 +174,7 @@ class Hud extends Control:
 						var lat := 0.5 + 0.5 * sin(t * 8.0)
 						draw_arc(aro_pantalla, aro_r + 6 + 4 * lat, 0, TAU, 48, Color(ORO_UI, 0.5), 2)
 				# contador de aros
-				var tx := "◯ %d / %d" % [aciertos, total]
+				var tx := (Ic.ARO + " %d / %d") % [aciertos, total]
 				var w := f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x
 				var tp := Vector2(c.x - w * 0.5, m + 56)
 				draw_string_outline(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.7))
@@ -1094,7 +1095,7 @@ func _leer(f: String, despues: Callable) -> void:
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
 	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
-	tarjeta_btn.text = "✓"
+	tarjeta_btn.text = Ic.OK
 	FiltroPsp.ayuda_auto(self, true)            # el tutorial se lee sin el filtro PSP
 	tarjeta_btn.grab_focus()
 	if _auto:

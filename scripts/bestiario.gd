@@ -4,6 +4,7 @@ extends Node3D
 ## Desde aqui se va al combate: el boton Combatir lleva a la criatura de la pestaña abierta (Engine meta
 ## "luchador"). Al venir del mapa a pelear (meta "elegir_luchador" = escena de vuelta) el titulo pide elegir.
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
@@ -60,9 +61,9 @@ const FICHAS_ISO := [
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).
 ##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
 const LINEAS := [
-	{"id": "lightdrog", "tab": "⚡  Lightdrog", "fichas": FICHAS, "col": Color("#5ad1a0"), "lugar": "", "giro": 0.0},
-	{"id": "skylance", "tab": "≈  Skylance", "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
-	{"id": "isopod", "tab": "◉  Isopod", "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
+	{"id": "lightdrog", "tab": (Ic.RAYO + "  Lightdrog"), "fichas": FICHAS, "col": Color("#5ad1a0"), "lugar": "", "giro": 0.0},
+	{"id": "skylance", "tab": (Ic.OLAS + "  Skylance"), "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
+	{"id": "isopod", "tab": (Ic.CONCHA + "  Isopod"), "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
 ]
 
 var base_dir := ""
@@ -348,10 +349,10 @@ func _ui() -> void:
 	titulo.position = Vector2(36, 12)
 	ui.add_child(titulo)
 	if _eligiendo == "":                                # salir del visor de la familia al catalogo general
-		var volver := _boton_icono("←", Color(1, 1, 1, 0.85), "Volver al catálogo (Esc)", _volver_catalogo)
+		var volver := _boton_icono(Ic.IZQUIERDA, Color(1, 1, 1, 0.85), "Volver al catálogo (Esc)", _volver_catalogo)
 		volver.position = Vector2(340, 12)
 		ui.add_child(volver)
-	var ch := _lbl("✦ %d" % chispas, L, Color("#ffe27a"))
+	var ch := _lbl((Ic.CHISPA + " %d") % chispas, L, Color("#ffe27a"))
 	ch.tooltip_text = "Chispas"
 	ch.mouse_filter = Control.MOUSE_FILTER_PASS
 	ch.anchor_left = 1; ch.anchor_right = 1
@@ -366,7 +367,7 @@ func _ui() -> void:
 	runa_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(runa_lbl)
 	_poner_runa_lbl()
-	var pista := FiltroPsp.texto_ayuda("Arrastra con el ratón (o ← →) para girar  ·  Clic sobre la criatura para verla en acción  ·  Q / E: otra familia", 18)
+	var pista := FiltroPsp.texto_ayuda(("Arrastra con el ratón (o " + Ic.IZQUIERDA + " " + Ic.DERECHA + ") para girar  ·  Clic sobre la criatura para verla en acción  ·  Q / E: otra familia"), 18)
 	pista.anchor_top = 1; pista.anchor_bottom = 1; pista.anchor_right = 0.6
 	pista.offset_left = 300; pista.offset_top = -70
 	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -377,22 +378,22 @@ func _ui() -> void:
 	ayuda.add_theme_font_size_override("font_size", L)
 	ui.add_child(ayuda)
 	# desplegables: stats/ataques y color (empiezan cerrados para que se vea bien la criatura)
-	var b_ficha := _boton_icono("📊", Color("#ffd24d"), "Stats y ataques", func():
+	var b_ficha := _boton_icono(Ic.STATS, Color("#ffd24d"), "Stats y ataques", func():
 		_ver_ficha = not _ver_ficha
 		ficha_panel.visible = _ver_ficha)
 	b_ficha.anchor_top = 1; b_ficha.anchor_bottom = 1
 	b_ficha.offset_left = 112; b_ficha.offset_right = 192; b_ficha.offset_top = -116; b_ficha.offset_bottom = -36
 	ui.add_child(b_ficha)
-	var b_color := _boton_icono("🎨", Color.WHITE, "Color de tu criatura", func():
+	var b_color := _boton_icono(Ic.PALETA, Color.WHITE, "Color de tu criatura", func():
 		_ver_color = not _ver_color
 		color_panel.visible = _color_ok and _ver_color)
 	b_color.anchor_top = 1; b_color.anchor_bottom = 1
 	b_color.offset_left = 204; b_color.offset_right = 284; b_color.offset_top = -116; b_color.offset_bottom = -36
 	ui.add_child(b_color)
-	var nav := [["☰", Color(1, 1, 1, 0.85), "Menú de inicio", func(): get_tree().change_scene_to_file("res://menu.tscn")],
-		["✦", Color("#ffe27a"), "Tienda: gasta tus chispas en ataques especiales", func(): get_tree().change_scene_to_file("res://tienda.tscn")],
-		["◉", Color("#7fe8ff"), "Mapa del mundo", func(): get_tree().change_scene_to_file("res://mapa.tscn")],
-		["▦", Color("#ffe23a"), "Catálogo: todas tus criaturas", _volver_catalogo]]
+	var nav := [[Ic.MENU, Color(1, 1, 1, 0.85), "Menú de inicio", func(): get_tree().change_scene_to_file("res://menu.tscn")],
+		[Ic.CHISPA, Color("#ffe27a"), "Tienda: gasta tus chispas en ataques especiales", func(): get_tree().change_scene_to_file("res://tienda.tscn")],
+		[Ic.GLOBO, Color("#7fe8ff"), "Mapa del mundo", func(): get_tree().change_scene_to_file("res://mapa.tscn")],
+		[Ic.CATALOGO, Color("#ffe23a"), "Catálogo: todas tus criaturas", _volver_catalogo]]
 	for k in nav.size():
 		var b := _boton_icono(nav[k][0], nav[k][1], nav[k][2], nav[k][3])
 		b.anchor_left = 1; b.anchor_right = 1
@@ -418,7 +419,7 @@ func _ui() -> void:
 	ui.add_child(tabs)
 	for paso in [-1, 1]:
 		var fl := Button.new()
-		fl.text = "◀" if paso < 0 else "▶"
+		fl.text = Ic.ATRAS_TRI if paso < 0 else Ic.PLAY
 		fl.custom_minimum_size = Vector2(64, 72)
 		fl.focus_mode = Control.FOCUS_NONE
 		fl.add_theme_font_size_override("font_size", L)
@@ -464,7 +465,7 @@ func _ui() -> void:
 	botones.add_theme_constant_override("separation", 10)
 	iv.add_child(botones)
 	combatir = Button.new()
-	combatir.text = "⚔"
+	combatir.text = Ic.DUELO
 	combatir.custom_minimum_size = Vector2(530, 80)
 	combatir.add_theme_font_size_override("font_size", L)
 	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
@@ -607,7 +608,7 @@ func _elegir(i: int) -> void:
 		for est in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(est, sb)
 	nombre_lbl.text = f.nombre if desbloq else "???"
-	fase_lbl.text = "●".repeat(i + 1) + "○".repeat(_fichas().size() - 1 - i)
+	fase_lbl.text = Ic.PUNTO.repeat(i + 1) + Ic.PUNTO_VACIO.repeat(_fichas().size() - 1 - i)
 	fase_lbl.tooltip_text = String(f.fase)
 	fase_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	for c in fase_fila.get_children():
@@ -629,7 +630,7 @@ func _elegir(i: int) -> void:
 	# se combate con la forma actual de la criatura de la pestaña (cuando ya la tengas; el Lightdrog, si
 	# aun no lo tienes, te lleva a cazarlo)
 	combatir.visible = tiene[_id()] or _id() == "lightdrog"
-	combatir.text = "⚔"
+	combatir.text = Ic.DUELO
 	combatir.tooltip_text = "Combatir con %s" % (DatosCombate.nombre_de(_id(), _prog) if DatosCombate.es_oscuro(_id(), _prog)
 		else datos.forma[formas[_id()] - 1])
 	# en la ficha de tu Max (aun no oscuro): usar la runa, o la pista de donde se consigue
@@ -637,14 +638,14 @@ func _elegir(i: int) -> void:
 	oscuro_btn.visible = DatosCombate.puede_oscuro(_id(), _prog) and i == formas[_id()] - 1
 	if DatosCombate.es_oscuro(_id(), _prog):            # ya es oscuro: ver su otra forma
 		oscuro_btn.disabled = false
-		oscuro_btn.text = "🌑" if _vista_normal else "☀"
+		oscuro_btn.text = Ic.RUNA if _vista_normal else Ic.SOL
 		oscuro_btn.tooltip_text = "Ver su forma oscura" if _vista_normal else "Ver su forma normal"
 	else:
 		oscuro_btn.disabled = not runa
-		oscuro_btn.text = "🌑 ✓" if runa else "🌑 🔒"
+		oscuro_btn.text = (Ic.RUNA + " " + Ic.OK) if runa else (Ic.RUNA + " " + Ic.CANDADO)
 		oscuro_btn.tooltip_text = "Usar la Runa Oscura" if runa else "Runa Oscura: gana el torneo del Coliseo de Roma"
 	if not tiene[_id()]:
-		combatir.text = "◎"
+		combatir.text = Ic.DIANA
 		combatir.tooltip_text = "Cazar un Lightdrog"
 	_poner_criatura(i)
 	_ficha_combate(desbloq and f.glb != "")
@@ -712,7 +713,7 @@ func _pedir_runa() -> void:
 	h.add_theme_constant_override("separation", 14)
 	v.add_child(h)
 	var si := Button.new()
-	si.text = "🌑 ✓"
+	si.text = (Ic.RUNA + " " + Ic.OK)
 	si.tooltip_text = "Transformar"
 	si.custom_minimum_size = Vector2(200, 80)
 	si.add_theme_font_size_override("font_size", L)
@@ -721,7 +722,7 @@ func _pedir_runa() -> void:
 	si.pressed.connect(_usar_runa)
 	h.add_child(si)
 	var no := Button.new()
-	no.text = "✗"
+	no.text = Ic.NO
 	no.tooltip_text = "Cancelar"
 	no.custom_minimum_size = Vector2(150, 80)
 	no.add_theme_font_size_override("font_size", L)
@@ -799,7 +800,7 @@ func _usar_runa() -> void:
 func _poner_runa_lbl() -> void:
 	var n := int(_prog.get(DatosCombate.RUNA, 0))
 	runa_lbl.visible = n > 0
-	runa_lbl.text = "🌑" + (" ×%d" % n if n > 1 else "")
+	runa_lbl.text = Ic.RUNA + (" ×%d" % n if n > 1 else "")
 
 
 func _ir_combate() -> void:
@@ -862,13 +863,13 @@ func _ui_color(ui: Control) -> void:
 	color_panel.add_child(v)
 	var cab := HBoxContainer.new()
 	v.add_child(cab)
-	var t := _lbl("🎨", L, Color.WHITE)
+	var t := _lbl(Ic.PALETA, L, Color.WHITE)
 	t.tooltip_text = "Color de tu criatura"
 	t.mouse_filter = Control.MOUSE_FILTER_PASS
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cab.add_child(t)
 	var orig := Button.new()
-	orig.text = "↺"
+	orig.text = Ic.REPETIR
 	orig.tooltip_text = "Color original"
 	orig.add_theme_font_size_override("font_size", L)
 	orig.focus_mode = Control.FOCUS_NONE

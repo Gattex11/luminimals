@@ -4,6 +4,7 @@ extends Control
 ## Subtitulos junto al video (intro/intro.subs.json): [{"t0": s, "t1": s, "txt": "..."}].
 ## Pruebas: --captura=1,5,... guarda capturas en capturas/intro_XX.png
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const VIDEO_DEFECTO := "res://intro/intro.ogv"   # o el que pida quien la abre (Engine meta "intro_video")
 const SIGUIENTE_DEFECTO := "res://bestiario.tscn"   # o la escena que pida el menu (Engine meta "tras_intro")
 
@@ -54,7 +55,7 @@ func _ready() -> void:
 	sub.add_theme_constant_override("outline_size", 10)
 	add_child(sub)
 	saltar = Label.new()
-	saltar.text = "▶▶"                                  # pulsa cualquier tecla para saltar
+	saltar.text = Ic.ADELANTE                                  # pulsa cualquier tecla para saltar
 	saltar.anchor_left = 1; saltar.anchor_right = 1
 	saltar.offset_left = -420; saltar.offset_right = -30; saltar.offset_top = 24
 	saltar.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

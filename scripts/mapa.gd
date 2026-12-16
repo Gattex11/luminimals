@@ -8,6 +8,7 @@ extends Node3D
 ## destino para ver su ficha y «Viajar».
 ## Pruebas: --captura=t1,t2 (capturas/mapa_XX.png) --elegir=<id> (abre esa ficha) --ir (y viaja) --bienvenida (tarjeta de Irene)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const PROGRESO := "user://progreso.json"
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const R := 5.0                           # radio del planeta
@@ -160,7 +161,7 @@ func _ready() -> void:
 		if _forzar_bienvenida or not bool(progreso.get("bienvenida_mapa", false)):
 			_mostrar_bienvenida()
 		else:
-			_avisar("🧪 ➜ Barcelona")                       # la Dra. Soler te espera en el laboratorio
+			_avisar((Ic.MATRAZ + " " + Ic.SIGUIENTE + " Barcelona"))                       # la Dra. Soler te espera en el laboratorio
 	if _auto_ir:
 		get_tree().create_timer(2.5).timeout.connect(_viajar)
 
@@ -377,7 +378,7 @@ func _destinos() -> void:
 		aro.material_override = _mat(VERDE if est == "hecho" else col, 1.6)
 		nodo.add_child(aro)
 		var et := Label3D.new()
-		et.text = l.nombre + ("  ✓" if est == "hecho" else "")
+		et.text = l.nombre + (("  " + Ic.OK) if est == "hecho" else "")
 		if est == "pronto":
 			et.text = "???"
 		et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -497,14 +498,14 @@ func _ui() -> void:
 	ch.add_theme_color_override("font_outline_color", UI.TINTA)
 	ch.add_theme_constant_override("outline_size", 8)
 	ch.add_theme_font_size_override("font_size", 52)
-	ch.text = "✦ %d" % int(progreso.get("chispas", 0))
+	ch.text = (Ic.CHISPA + " %d") % int(progreso.get("chispas", 0))
 	ch.anchor_left = 1; ch.anchor_right = 1
 	ch.offset_left = -330; ch.offset_right = -36; ch.offset_top = 108
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UI.pie(ui, [["B", "Base", _ir_base], ["T", "Tienda", _ir_tienda]], [["Enter", "Entrar", _viajar]], "")
 	UI.flecha(ui, true, func(): _cambiar(-1))
 	UI.flecha(ui, false, func(): _cambiar(1))
-	var pista := FiltroPsp.texto_ayuda("Arrastra para girar el planeta  ·  rueda: acercar  ·  ← →: otro destino", 18)
+	var pista := FiltroPsp.texto_ayuda(("Arrastra para girar el planeta  ·  rueda: acercar  ·  " + Ic.IZQUIERDA + " " + Ic.DERECHA + ": otro destino"), 18)
 	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pista.anchor_top = 1; pista.anchor_bottom = 1
 	pista.offset_left = 130; pista.offset_top = -140
@@ -559,14 +560,14 @@ func _ui() -> void:
 ## Base (el bestiario) y tienda: solo cuando ya tienes una criatura
 func _ir_base() -> void:
 	if not bool(progreso.get("capturado", false)):
-		_avisar("🔒  ➜  🧪 Barcelona")             # primero captura tu Lightdrog en el laboratorio
+		_avisar((Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.MATRAZ + " Barcelona"))             # primero captura tu Lightdrog en el laboratorio
 		return
 	_ir("res://bestiario.tscn")
 
 
 func _ir_tienda() -> void:
 	if not bool(progreso.get("capturado", false)):
-		_avisar("🔒  ➜  🧪 Barcelona")             # primero captura tu Lightdrog en el laboratorio
+		_avisar((Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.MATRAZ + " Barcelona"))             # primero captura tu Lightdrog en el laboratorio
 		return
 	Engine.set_meta("volver_a", "res://mapa.tscn")
 	_ir("res://tienda.tscn")
@@ -619,14 +620,14 @@ func _mostrar_bienvenida() -> void:
 	txt.add_to_group("ayuda")                           # el mensaje de Irene, en la ayuda (F1)
 	txt.visible = FiltroPsp.en_ayuda(self)
 	txt.text = ("Este es nuestro [b]mapa de operaciones[/b]. Desde aquí seguimos las señales de los Luminimals por todo el planeta y decidimos a dónde ir.\n\n"
-		+ "[color=#%s]◆ Dorado:[/color] misiones de la historia. Así avanzamos.\n" % ORO.to_html(false)
-		+ "[color=#%s]◆ Cian:[/color] cazas de otras criaturas.\n" % CIAN.to_html(false)
-		+ "[color=#%s]◆ Naranja:[/color] combates para ganar chispas.\n\n" % NARANJA.to_html(false)
+		+ ("[color=#%s]" + Ic.ROMBO + " Dorado:[/color] misiones de la historia. Así avanzamos.\n") % ORO.to_html(false)
+		+ ("[color=#%s]" + Ic.ROMBO + " Cian:[/color] cazas de otras criaturas.\n") % CIAN.to_html(false)
+		+ ("[color=#%s]" + Ic.ROMBO + " Naranja:[/color] combates para ganar chispas.\n\n") % NARANJA.to_html(false)
 		+ "Arrastra para girar el planeta, usa la rueda para acercarte y pulsa un destino para ver su ficha y viajar. "
 		+ "En la [b]Base[/b] te esperan tus criaturas y en la [b]Tienda[/b] puedes gastar las chispas en ataques especiales.")
 	v.add_child(txt)
 	var meta := _lbl(v, 52, Color("#ffe27a"))
-	meta.text = "🧪 ➜ Barcelona"
+	meta.text = (Ic.MATRAZ + " " + Ic.SIGUIENTE + " Barcelona")
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta.custom_minimum_size.x = 740
@@ -653,7 +654,7 @@ func _cerrar_bienvenida() -> void:
 	tw.tween_callback(capa.queue_free)
 	progreso["bienvenida_mapa"] = true
 	_guardar()
-	_avisar("🧪 ➜ Barcelona")                           # la Dra. Soler te espera en el laboratorio
+	_avisar((Ic.MATRAZ + " " + Ic.SIGUIENTE + " Barcelona"))                           # la Dra. Soler te espera en el laboratorio
 
 
 ## Presenta el siguiente destino recien desbloqueado: la camara va hacia el, aparece y la caja lo explica.
@@ -675,12 +676,12 @@ func _revelar_siguiente() -> void:
 	_seleccionar(i)
 	panel.visible = false                               # la caja ya cuenta lo mismo que la ficha
 	var col: Color = pins[i].col
-	var que: String = {"historia": "📖", "caza": "🎯"}.get(l.tipo, "⚔")
+	var que: String = {"historia": Ic.LIBRO, "caza": Ic.DIANA}.get(l.tipo, Ic.DUELO)
 	_cn_tag.text = "¡NUEVO!  %s   %d/%d" % [que, _revelando + 1, _nuevos.size()]
 	_cn_tag.add_theme_color_override("font_color", col)
 	_cn_nombre.text = l.nombre
 	_cn_texto.text = l.texto
-	_cn_boton.text = "➤" if _revelando < _nuevos.size() - 1 else "✓"
+	_cn_boton.text = Ic.SIGUIENTE if _revelando < _nuevos.size() - 1 else Ic.OK
 	_caja_nuevo.add_theme_stylebox_override("panel", _estilo(Color(0.04, 0.06, 0.1, 0.95), 16, Color(col, 0.7), 2))
 	_caja_nuevo.visible = true
 	_caja_nuevo.modulate.a = 0.0
@@ -760,7 +761,7 @@ func _seleccionar(i: int) -> void:
 		et.outline_modulate = Color(UI.TINTA, 0.95)
 	var col: Color = p.col
 	var n_cap := String(l.cap).get_slice("·", 0).replace("Capítulo", "").strip_edges() if l.tipo == "historia" else ""
-	p_tag.text = {"historia": "📖 " + n_cap, "caza": "🎯"}.get(l.tipo, "⚔")
+	p_tag.text = {"historia": (Ic.LIBRO + " ") + n_cap, "caza": Ic.DIANA}.get(l.tipo, Ic.DUELO)
 	panel.tooltip_text = "%s\n\n%s" % [l.cap, l.texto]
 	p_tag.add_theme_color_override("font_color", col if p.estado != "hecho" else VERDE)
 	p_nombre.text = l.nombre if p.estado != "pronto" else "???"
@@ -774,29 +775,29 @@ func _seleccionar(i: int) -> void:
 	p_boton.disabled = false
 	match p.estado:
 		"pronto":
-			p_estado.text = "📡 ✗"
-			p_boton.text = "🔒"
+			p_estado.text = (Ic.SENAL + " " + Ic.NO)
+			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		"bloqueado":
-			p_estado.text = "🔒  ➜  📖 2" if l.req == "skylance" else "🔒  ➜  📖 1"   # antes, ese capitulo
-			p_boton.text = "🔒"
+			p_estado.text = (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 2") if l.req == "skylance" else (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 1")   # antes, ese capitulo
+			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		"hecho":
-			p_estado.text = "✓"
-			p_boton.text = "↻"
+			p_estado.text = Ic.OK
+			p_boton.text = Ic.REPETIR
 		_:
-			p_estado.text = "🎁 ✦" if l.tipo == "combate" else "🎁 🐾 ?"
-			p_boton.text = "⚔" if l.tipo == "combate" else "➤"
+			p_estado.text = (Ic.REGALO + " " + Ic.CHISPA) if l.tipo == "combate" else (Ic.REGALO + " " + Ic.HUELLA + " ?")
+			p_boton.text = Ic.DUELO if l.tipo == "combate" else Ic.SIGUIENTE
 	if l.id == "patio" and p.estado == "libre":
-		p_estado.text = "★  ➤"
+		p_estado.text = (Ic.ESTRELLA + "  " + Ic.SIGUIENTE)
 	if l.get("torneo", false) and p.estado in ["libre", "hecho"]:
 		if DatosCombate.max_disponibles(progreso).is_empty():
-			p_estado.text = "🔒  MAX ✗"                     # hace falta al menos un Luminimal en forma Max
-			p_boton.text = "🔒"
+			p_estado.text = (Ic.CANDADO + "  MAX " + Ic.NO)                     # hace falta al menos un Luminimal en forma Max
+			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		else:
-			p_estado.text = "🏆  ⚔×3   🎁 ✦ %d" % int(DatosCombate.TORNEO.premio)
-			p_boton.text = "🏆 ⚔"
+			p_estado.text = (Ic.COPA + "  " + Ic.DUELO + "×3   " + Ic.REGALO + " " + Ic.CHISPA + " %d") % int(DatosCombate.TORNEO.premio)
+			p_boton.text = (Ic.COPA + " " + Ic.DUELO)
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
 

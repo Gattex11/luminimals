@@ -7,10 +7,11 @@ extends RefCounted
 ## Todo dibujado con StyleBox (sin imagenes). Letra minima 52 (se lee con el filtro PSP): las vecinas son iconos
 ## y los atajos, una tecla y un icono (lo que hacen, en la ayuda del raton).
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const L := 52
 const Icono := preload("res://scripts/icono.gd")
 ## Teclas largas, en corto
-const TECLA_CORTA := {"Espacio": "␣", "Enter": "↵"}
+const TECLA_CORTA := {"Espacio": Ic.ESPACIO, "Enter": Ic.INTRO}
 ## Que icono lleva cada atajo de la barra de abajo
 const ATAJO_ICONO := {"Ir a cazar": "caza", "Ampliar": "lupa", "Ver Luminimal": "ojo", "Base": "casa",
 	"Tienda": "chispa", "Entrar": "ok"}
@@ -72,7 +73,7 @@ static func _barra(abajo: bool) -> Panel:
 ## Chevron rojo con la tecla (Q o E) dentro, en una esquina de la cabecera
 static func _chevron(izq: bool, tecla: String, cb: Callable) -> Button:
 	var b := Button.new()
-	b.text = ("‹ " + tecla) if izq else (tecla + " ›")
+	b.text = ((Ic.CHEVRON_IZQ + " ") + tecla) if izq else (tecla + (" " + Ic.CHEVRON_DER))
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", fuente(900))
 	b.add_theme_font_size_override("font_size", L)
@@ -195,7 +196,7 @@ static func pie(padre: Control, izq: Array, der: Array, medio := "") -> Label:
 ## Triangulo amarillo a un lado de la pantalla (clicable)
 static func flecha(padre: Control, izq: bool, cb: Callable) -> Button:
 	var b := Button.new()
-	b.text = "◀" if izq else "▶"
+	b.text = Ic.ATRAS_TRI if izq else Ic.PLAY
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 54)
 	b.add_theme_color_override("font_color", AMARILLO)

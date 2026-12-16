@@ -10,6 +10,7 @@ extends Node3D
 ## Antes de cada ronda, la pantalla TU VS RIVAL (torneo_vs.tscn) elige tu luchador ("luchador") y el especial que
 ## llevas ("torneo_especial", "" = ninguno). Al ganar se vuelve a ella con la siguiente; ganar la ultima completa el capitulo.
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const Glifo := preload("res://scripts/glifo.gd")
@@ -490,7 +491,7 @@ func _ui() -> void:
 	ui.add_child(boton_escudo)
 	glifo_escudo = Glifo.new()
 	glifo_escudo.tipo = "escudo"
-	glifo_escudo.tecla = "␣"
+	glifo_escudo.tecla = Ic.ESPACIO
 	glifo_escudo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	boton_escudo.add_child(glifo_escudo)
 
@@ -550,7 +551,7 @@ void fragment() {
 	et.add_theme_constant_override("outline_size", 14)
 	_esp_panel.add_child(et)
 	var ei := Label.new()
-	ei.text = "↕  🖱  ↕"                         # mueve el raton arriba y abajo, rapido
+	ei.text = (Ic.ARRIBA_ABAJO + "  " + Ic.RATON + "  " + Ic.ARRIBA_ABAJO)                         # mueve el raton arriba y abajo, rapido
 	ei.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ei.add_theme_font_size_override("font_size", 64)
 	ei.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -636,7 +637,7 @@ func _actualizar_ui() -> void:
 		b.disabled = not g.activo
 	if _esp_boton:
 		_esp_boton.disabled = not _especial_listo()
-		_esp_boton.text = "%s %s" % [especial.icono, "✓" if _esp_usado else OS.get_keycode_string(especial.tecla)]
+		_esp_boton.text = "%s %s" % [especial.icono, Ic.OK if _esp_usado else OS.get_keycode_string(especial.tecla)]
 	# aviso de esquiva perfecta: anillo que se cierra sobre el boton de escudo + bordes de pantalla
 	var falta: float = rival.tiempo_hasta_golpe() if estado == "lucha" else INF
 	var aviso := 0.0 if falta == INF else clampf(1.0 - falta / 1.2, 0.0, 1.0)
@@ -686,7 +687,7 @@ func _empezar() -> void:
 	_esp_usado = false
 	_esp_panel.visible = false
 	if ronda >= 0:
-		subcartel.text = "⚔  %d / %d" % [ronda + 1, DatosCombate.TORNEO.rivales.size()]   # la ronda del torneo
+		subcartel.text = (Ic.DUELO + "  %d / %d") % [ronda + 1, DatosCombate.TORNEO.rivales.size()]   # la ronda del torneo
 
 
 func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
@@ -799,7 +800,7 @@ func _celebrar(ganador_l) -> void:
 	cartel.scale = Vector2(0.6, 0.6)
 	cartel.pivot_offset = cartel.size * 0.5
 	create_tween().tween_property(cartel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	subcartel.text = "➜ MAPA" if String(Engine.get_meta("volver_a", "")) == "res://mapa.tscn" else "➜ BESTIARIO"
+	subcartel.text = (Ic.SIGUIENTE + " MAPA") if String(Engine.get_meta("volver_a", "")) == "res://mapa.tscn" else (Ic.SIGUIENTE + " BESTIARIO")
 
 
 func _jugador_ataca(i: int) -> void:
@@ -1649,14 +1650,14 @@ func _torneo_resultado(gano: bool) -> void:
 	if not gano:
 		cab.text = "ELIMINADO"
 		cab.add_theme_color_override("font_color", ROJO)
-		subcartel.text = "↺  ⚔ 1 / %d" % t.rivales.size()          # vuelta a empezar desde la primera ronda
+		subcartel.text = (Ic.REPETIR + "  " + Ic.DUELO + " 1 / %d") % t.rivales.size()          # vuelta a empezar desde la primera ronda
 		_guardar_progreso()
 		get_tree().create_timer(6.0).timeout.connect(_volver_base)
 	elif not ultima:
 		cab.text = "¡RONDA %d SUPERADA!" % (ronda + 1)
 		cab.add_theme_color_override("font_color", ACCENT)
 		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
-		subcartel.text = "➜  %s" % sig.nombre[-1]                  # el siguiente rival
+		subcartel.text = (Ic.SIGUIENTE + "  %s") % sig.nombre[-1]                  # el siguiente rival
 		_guardar_progreso()
 		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
 	else:
@@ -1665,7 +1666,7 @@ func _torneo_resultado(gano: bool) -> void:
 		var espera := 9.0
 		if bool(_progreso.get(t.id, false)):
 			# cada victoria da otra Runa Oscura (de momento sin limite: para ir oscureciendo a todos tus Max)
-			subcartel.text = "🌑 +1"                                  # premio: otra Runa Oscura
+			subcartel.text = (Ic.RUNA + " +1")                                  # premio: otra Runa Oscura
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
 			espera = 12.0
@@ -1675,7 +1676,7 @@ func _torneo_resultado(gano: bool) -> void:
 			for i in 25:                                 # el premio vuela al contador en 25 chispas
 				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
 					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
-			subcartel.text = "✦ +%d    🌑 +1" % int(t.premio)          # premio: chispas y una Runa Oscura
+			subcartel.text = (Ic.CHISPA + " +%d    " + Ic.RUNA + " +1") % int(t.premio)          # premio: chispas y una Runa Oscura
 			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a uno de tus Max (Lightdrog, Skylance o Isopod)
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			_progreso[DatosCombate.RUNA_DADA] = true
@@ -1716,7 +1717,7 @@ func _mostrar_runa() -> void:
 	t.add_theme_color_override("font_color", Color("#b9a8ff"))
 	v.add_child(t)
 	var d := Label.new()
-	d.text = "MAX ➜ 🌑"                          # usala en el bestiario con uno de tus Max: se vuelve oscuro
+	d.text = ("MAX " + Ic.SIGUIENTE + " " + Ic.RUNA)                          # usala en el bestiario con uno de tus Max: se vuelve oscuro
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 390
@@ -1803,7 +1804,7 @@ func _leer_ajustes() -> void:
 func _poner_aviso(si: bool, guardar := true) -> void:
 	aviso_esquiva = si
 	if boton_aviso:
-		boton_aviso.text = "◎ " + ("✓" if si else "✗")         # aviso de esquiva perfecta (V)
+		boton_aviso.text = (Ic.DIANA + " ") + (Ic.OK if si else Ic.NO)         # aviso de esquiva perfecta (V)
 		boton_aviso.add_theme_color_override("font_color", Color("#7fe8ff") if si else Color(1, 1, 1, 0.55))
 	if guardar:
 		var d := {}

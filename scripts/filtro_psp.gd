@@ -7,6 +7,7 @@ extends CanvasLayer
 ## textos que explican cada icono (grupo "ayuda", ver texto_ayuda) se ven y el filtro se quita mientras. Se recuerda en
 ## user://ajustes.json ("filtro_psp"). Pruebas: --psp lo fuerza encendido, --ayuda abre la ayuda.
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const AJUSTES := "user://ajustes.json"
 const NOMBRE := "FiltroPSP"
 
@@ -194,7 +195,7 @@ func poner(si: bool) -> void:
 	var f := FileAccess.open(AJUSTES, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
-	_aviso.text = "PSP %s" % ("✓" if si else "✗")            # F9
+	_aviso.text = "PSP %s" % (Ic.OK if si else Ic.NO)            # F9
 	_t_aviso = 1.8
 	_aplicar()
 

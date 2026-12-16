@@ -2,6 +2,7 @@ extends Control
 ## MENU DE INICIO (fondo blanco con panal de hexagonos a los lados, logo oficial quieto con destello, musica Jungle Battle): "Iniciar juego" (partida nueva: video de la doctora -> caza del primer Lightdrog ->
 ## bestiario), "Continuar" (si ya tienes un Lightdrog capturado) y el Laboratorio de criaturas.
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const PROGRESO := "user://progreso.json"
 
 var fundido: ColorRect
@@ -95,7 +96,7 @@ var _filtro: Node
 
 
 func _texto_psp(b: Button) -> void:
-	b.text = "PSP  %s" % ("✓" if FiltroPsp.encendido(self) else "✗")
+	b.text = "PSP  %s" % (Ic.OK if FiltroPsp.encendido(self) else Ic.NO)
 	b.tooltip_text = "Filtro de pantalla de PSP (F9)"
 
 
@@ -235,7 +236,7 @@ func _continuar() -> void:
 func _nueva(habia: bool) -> void:
 	if habia and not _confirmar:
 		_confirmar = true
-		_btn_nueva.text = "¿SEGURO?  🗑"                  # se borra todo: pulsa otra vez para confirmar
+		_btn_nueva.text = ("¿SEGURO?  " + Ic.PAPELERA)                  # se borra todo: pulsa otra vez para confirmar
 		_btn_nueva.tooltip_text = "Se borra todo tu progreso. Pulsa otra vez para confirmar."
 		return
 	var f := FileAccess.open(PROGRESO, FileAccess.WRITE)

@@ -5,6 +5,7 @@ extends Control
 ##   datos_combate.gd (ESPECIALES) y el duelo (combate.gd) los pone en su boton especial.
 ## Musica: musica/tienda.mp3
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Icono := preload("res://scripts/icono.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
@@ -84,7 +85,7 @@ void fragment() {
 	aviso.add_theme_font_size_override("font_size", 52)
 	add_child(aviso)
 	var volver := Button.new()
-	volver.text = "←"
+	volver.text = Ic.IZQUIERDA
 	volver.tooltip_text = "Volver (Esc)"
 	volver.add_theme_font_size_override("font_size", 52)
 	volver.anchor_top = 1; volver.anchor_bottom = 1
@@ -155,7 +156,7 @@ func _comprado(id: String) -> bool:
 
 # --------------------------------------------------------------------- UI ----
 func _pintar() -> void:
-	chispas_lbl.text = "✦ %d" % chispas
+	chispas_lbl.text = (Ic.CHISPA + " %d") % chispas
 	for c in rejilla.get_children():
 		c.queue_free()
 	for it in DatosCombate.ESPECIALES:
@@ -191,7 +192,7 @@ func _carta(it: Dictionary, estado: String, precio: int, comprado: bool, cb: Cal
 	chapas.add_theme_constant_override("v_separation", 10)
 	v.add_child(chapas)
 	chapas.add_child(_baldosa("dano", ORO, "%d-%d" % [int(it.dano_min), int(it.dano_max)], "Daño"))
-	chapas.add_child(_baldosa("raton", Color(1, 1, 1, 0.9), "↕", "Sacude el ratón arriba y abajo: más rápido, más daño"))
+	chapas.add_child(_baldosa("raton", Color(1, 1, 1, 0.9), Ic.ARRIBA_ABAJO, "Sacude el ratón arriba y abajo: más rápido, más daño"))
 	chapas.add_child(_baldosa("tecla", Color("#7fe8ff"), "", "Tecla para lanzarlo en el duelo", OS.get_keycode_string(it.tecla)))
 	chapas.add_child(_baldosa("duelo", Color("#ff8a8a"), "×1", "Uno por duelo"))
 	var esp := Control.new()
@@ -201,15 +202,15 @@ func _carta(it: Dictionary, estado: String, precio: int, comprado: bool, cb: Cal
 	b.custom_minimum_size = Vector2(0, 76)
 	b.add_theme_font_size_override("font_size", 52)
 	if comprado:
-		b.text = "✓"
+		b.text = Ic.OK
 		b.disabled = true
 		b.add_theme_color_override("font_disabled_color", ACCENT)
 	elif chispas < precio:
-		b.text = "✦ %d" % precio
+		b.text = (Ic.CHISPA + " %d") % precio
 		b.tooltip_text = "Te faltan %d chispas" % (precio - chispas)
 		b.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	else:
-		b.text = "✦ %d" % precio
+		b.text = (Ic.CHISPA + " %d") % precio
 		b.add_theme_color_override("font_color", ORO)
 	b.add_theme_stylebox_override("normal", _estilo(Color(col, 0.14), 10, Color(col, 0.6), 1))
 	b.add_theme_stylebox_override("hover", _estilo(Color(col, 0.28), 10, col, 2))
@@ -264,7 +265,7 @@ func _pagar(precio: int) -> bool:
 	if chispas < precio:
 		sfx_no.pitch_scale = 0.6
 		sfx_no.play()
-		_decir("✦ ✗", Color(1, 0.55, 0.45))
+		_decir((Ic.CHISPA + " " + Ic.NO), Color(1, 0.55, 0.45))
 		return false
 	chispas -= precio
 	sfx_compra.play()
@@ -278,7 +279,7 @@ func _comprar(it: Dictionary) -> void:
 	e.append(it.id)
 	progreso["especiales"] = e
 	_guardar()
-	_decir("%s ✓   ⌨ %s" % [it.icono, OS.get_keycode_string(it.tecla)], it.color)
+	_decir(("%s " + Ic.OK + "   " + Ic.TECLADO + " %s") % [it.icono, OS.get_keycode_string(it.tecla)], it.color)
 	_pintar()
 
 

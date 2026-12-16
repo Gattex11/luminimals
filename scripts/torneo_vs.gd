@@ -10,6 +10,7 @@ extends Control
 ##   Pruebas: --torneo=N (ronda), --elegir=id, --sin_especial, --captura=t1,t2 (capturas/torneo_vs_<t>.png),
 ##   --rueda=t1,t2 (siguiente Luminimal a esos segundos), --luchar=T (pulsa "¡A luchar!" a los T s; entonces las capturas las hace el combate)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const BarraStat := preload("res://scripts/barra_stat.gd")
@@ -236,12 +237,12 @@ void fragment() {
 	camino.tooltip_text = "Combate" if duelo else "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()]
 	camino.mouse_filter = Control.MOUSE_FILTER_PASS
 	cab.add_child(camino)
-	_lbl(camino, "🏆" if ronda == t.rivales.size() - 1 else "⚔", L, ORO)
+	_lbl(camino, Ic.COPA if ronda == t.rivales.size() - 1 else Ic.DUELO, L, ORO)
 	for i in (0 if duelo else t.rivales.size()):
 		if i < ronda:
 			camino.add_child(Icono.crear("ok", ACCENT, 52.0))
 		else:
-			_lbl(camino, "●" if i == ronda else "○", L, ROJO if i == ronda else Color(1, 1, 1, 0.35))
+			_lbl(camino, Ic.PUNTO if i == ronda else Ic.PUNTO_VACIO, L, ROJO if i == ronda else Color(1, 1, 1, 0.35))
 	var tag := FiltroPsp.texto_ayuda("Combate · Lightdrog salvaje" if duelo \
 		else "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()], 18, ORO)
 	cab.add_child(tag)
@@ -320,7 +321,7 @@ void fragment() {
 		nada.mouse_filter = Control.MOUSE_FILTER_PASS
 		col_r.add_child(nada)
 		nada.add_child(Icono.crear("candado", Color(1, 1, 1, 0.5), 72.0))
-		_lbl(nada, "➜ ✦", L, ORO)
+		_lbl(nada, (Ic.SIGUIENTE + " " + Ic.CHISPA), L, ORO)
 		col_r.add_child(FiltroPsp.texto_ayuda("Aún no tienes ninguno. Cómpralos en la tienda con las chispas que sueltan los rivales.", 16))
 	else:
 		var fe := HBoxContainer.new()
@@ -338,7 +339,7 @@ void fragment() {
 
 	# ---- botones
 	var abandonar := Button.new()
-	abandonar.text = "←"
+	abandonar.text = Ic.IZQUIERDA
 	abandonar.tooltip_text = "Abandonar el torneo (Esc)"
 	abandonar.add_theme_font_size_override("font_size", L)
 	abandonar.anchor_top = 1; abandonar.anchor_bottom = 1
@@ -349,7 +350,7 @@ void fragment() {
 	abandonar.pressed.connect(_abandonar)
 	add_child(abandonar)
 	_luchar = Button.new()
-	_luchar.text = "⚔  ¡A LUCHAR!"
+	_luchar.text = (Ic.DUELO + "  ¡A LUCHAR!")
 	_luchar.tooltip_text = "Intro"
 	_luchar.add_theme_font_size_override("font_size", L)
 	_luchar.anchor_left = 1; _luchar.anchor_right = 1; _luchar.anchor_top = 1; _luchar.anchor_bottom = 1
@@ -368,7 +369,7 @@ void fragment() {
 	add_child(mus)
 	for paso in [-1, 1]:
 		var fl := Button.new()
-		fl.text = "◀" if paso < 0 else "▶"
+		fl.text = Ic.ATRAS_TRI if paso < 0 else Ic.PLAY
 		fl.custom_minimum_size = Vector2(72, 80)
 		fl.focus_mode = Control.FOCUS_NONE
 		fl.add_theme_font_size_override("font_size", L)
@@ -387,7 +388,7 @@ void fragment() {
 	b_ayuda.offset_left = 180; b_ayuda.offset_right = 252; b_ayuda.offset_top = -92; b_ayuda.offset_bottom = -20
 	add_child(b_ayuda)
 	var b_ficha := Button.new()                           # 📊 : abre/cierra las fichas de los dos para compararlas
-	b_ficha.text = "📊"
+	b_ficha.text = Ic.STATS
 	b_ficha.tooltip_text = "Stats y ataques (Tab)"
 	b_ficha.focus_mode = Control.FOCUS_NONE
 	b_ficha.add_theme_font_size_override("font_size", L)
@@ -397,7 +398,7 @@ void fragment() {
 	b_ficha.offset_left = 264; b_ficha.offset_right = 344; b_ficha.offset_top = -96; b_ficha.offset_bottom = -16
 	b_ficha.pressed.connect(_alternar_fichas)
 	add_child(b_ficha)
-	var ayuda := FiltroPsp.texto_ayuda("Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar  ·  ◀ ▶: música", 16)
+	var ayuda := FiltroPsp.texto_ayuda(("Rueda del ratón o clic: elegir Luminimal  ·  Intro: luchar  ·  Esc: abandonar  ·  " + Ic.ATRAS_TRI + " " + Ic.PLAY + ": música"), 16)
 	ayuda.anchor_left = 0.5; ayuda.anchor_right = 0.5; ayuda.anchor_top = 1; ayuda.anchor_bottom = 1
 	ayuda.offset_left = -400; ayuda.offset_right = 400; ayuda.offset_top = -120; ayuda.offset_bottom = -98
 	add_child(ayuda)
@@ -412,7 +413,7 @@ func _alternar_fichas() -> void:
 
 ## Musica elegida: la nota y su numero (el nombre, en la ayuda del raton)
 func _poner_musica_lbl() -> void:
-	_musica_lbl.text = "🎵%d" % (musica_sel + 1)
+	_musica_lbl.text = (Ic.NOTA + "%d") % (musica_sel + 1)
 	_musica_lbl.tooltip_text = String(MUSICAS[musica_sel][1])
 
 
@@ -430,7 +431,7 @@ func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, fase
 	v.add_child(cab)
 	var et := _lbl(cab, etiqueta, L, col)
 	et.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lbl(cab, "●".repeat(fase), L, Color("#b9a8ff") if oscuro else Color(1, 1, 1, 0.9))
+	_lbl(cab, Ic.PUNTO.repeat(fase), L, Color("#b9a8ff") if oscuro else Color(1, 1, 1, 0.9))
 	for t in tipo.split("·"):
 		var tt := t.strip_edges()
 		cab.add_child(Icono.crear(TIPO_ICONO.get(tt, "chispa"), TIPO_COLOR.get(tt, Color.WHITE), 52.0))
@@ -450,7 +451,7 @@ func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, fase
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.tooltip_text = "%s · ⚡%d" % [a.nombre, int(DatosCombate.coste(a))]
+		h.tooltip_text = ("%s · " + Ic.RAYO + "%d") % [a.nombre, int(DatosCombate.coste(a))]
 		h.mouse_filter = Control.MOUSE_FILTER_PASS
 		rej.add_child(h)
 		h.add_child(Icono.crear("dano", ORO, 40.0))
@@ -494,7 +495,7 @@ func _carta(id: String) -> Button:
 	_retrato(tr, id, fase, osc, true)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tr)
-	var s := _lbl(v, "●".repeat(fase), L, Color("#b9a8ff") if osc else Color(1, 1, 1, 0.85))   # su fase, en puntos
+	var s := _lbl(v, Ic.PUNTO.repeat(fase), L, Color("#b9a8ff") if osc else Color(1, 1, 1, 0.85))   # su fase, en puntos
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cartas[id] = b
 	return b
@@ -515,7 +516,7 @@ func _carta_especial(id: String) -> Button:
 	v.add_theme_constant_override("separation", 4)
 	b.add_child(v)
 	var col: Color = e.color if id != "" else Color(1, 1, 1, 0.5)
-	var ic := _lbl(v, String(e.icono) if id != "" else "✗", 72, col)
+	var ic := _lbl(v, String(e.icono) if id != "" else Ic.NO, 72, col)
 	ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id != "":                                      # su dano, en grande; nombre, tecla y que hace, en la ayuda
 		var d := _lbl(v, "%d-%d" % [int(e.dano_min), int(e.dano_max)], L, ORO)

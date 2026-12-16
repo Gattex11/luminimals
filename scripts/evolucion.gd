@@ -5,6 +5,7 @@ extends Node3D
 ## Al terminar se guarda la nueva forma en user://progreso.json ("fase" o "fase_sky") y se vuelve al bestiario.
 ## Pruebas: --luchador=skylance  --captura=t1,t2 (capturas/evo_XX.png)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const Luchador := preload("res://scripts/luchador.gd")
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 var luchador := "lightdrog"
@@ -409,14 +410,14 @@ func _process(delta: float) -> void:
 				_t_colt = _t
 				bicho.reproducir("idle_action", 1.0, 0.2)
 				_mostrar(titulo, "¡%s HA EVOLUCIONADO!" % datos.nombre[0].to_upper())
-				_mostrar(subtitulo, "%s  ➜  %s" % [String(datos.forma[fase_ini - 1]).get_slice(" ", 1), String(datos.forma[fase_ini]).get_slice(" ", 1)], 1.4)
+				_mostrar(subtitulo, ("%s  " + Ic.SIGUIENTE + "  %s") % [String(datos.forma[fase_ini - 1]).get_slice(" ", 1), String(datos.forma[fase_ini]).get_slice(" ", 1)], 1.4)
 				_guardar_evolucion()
 				if _musica:
 					create_tween().tween_property(_musica, "volume_db", -8.0, 2.0)
 		"colt":
 			if _t - _t_colt > 5.2 and aviso.modulate.a == 0.0:
 				bicho.reproducir("idle", 1.0, 0.3)
-				_mostrar(aviso, "▶")                     # pulsa cualquier tecla para continuar
+				_mostrar(aviso, Ic.PLAY)                     # pulsa cualquier tecla para continuar
 	# camara: de lado, acompanandole; al evolucionar se acerca y gira un poco
 	var cam_evo: Dictionary = datos.get("camara_evo", {})
 	var foco: Vector3 = bicho.position + Vector3(0, float(cam_evo.get("alto", 0.45)), 0)

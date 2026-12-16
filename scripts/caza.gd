@@ -10,6 +10,7 @@ extends Node3D
 ## Al capturarlo se guarda en el progreso ("capturado": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2,... (capturas/caza_XX.png)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
@@ -456,7 +457,7 @@ func _leer(f: String, despues: Callable) -> void:
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
 	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
-	tarjeta_btn.text = "✓"
+	tarjeta_btn.text = Ic.OK
 	FiltroPsp.ayuda_auto(self, true)            # el tutorial se lee sin el filtro PSP
 	tarjeta_btn.grab_focus()
 	if _auto:

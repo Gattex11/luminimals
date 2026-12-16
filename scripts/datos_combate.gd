@@ -12,6 +12,7 @@ extends RefCounted
 ##   fuerte      2,0 s      45        50     1,11  se ve venir de lejos (por eso el mejor rendimiento), devastador
 ## EQUILIBRIO: lo RAPIDO se paga (peor dano por energia: cuesta esquivarlo); lo LENTO se premia (mejor
 ## dano por energia: se ve venir y se puede esquivar o bloquear).
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const TIPOS := {
 	"rapido": {"golpe_en": 0.7, "coste": 45.0, "vel_tras": 1.45},     # tan caro como el fuerte
 	"basico": {"golpe_en": 1.5, "coste": 12.0, "vel_tras": 1.2},
@@ -259,7 +260,7 @@ const VENTANA_PERFECTA := 0.3     # s antes del golpe en que un toque de escudo 
 ##   Terremoto: hay que mover el raton ARRIBA y ABAJO; cada sacudida (cambio de sentido tras un recorrido
 ##   de al menos 'recorrido' px) suma fuerza. Con 'sacudidas' sacudidas el dano es el maximo.
 const ESPECIALES := [
-	{"id": "terremoto", "nombre": "Terremoto", "icono": "≋", "color": Color("#ffb347"), "tecla": KEY_T,
+	{"id": "terremoto", "nombre": "Terremoto", "icono": Ic.TERREMOTO, "color": Color("#ffb347"), "tecla": KEY_T,
 	 "desc": "Hace temblar toda la arena. Mueve el ratón ARRIBA y ABAJO lo más rápido que puedas: cuanto más sacudas, más daño. El rival tiene que esperar a que acabes. Uno por duelo.",
 	 "precio": 120, "duracion": 3.5, "dano_min": 8.0, "dano_max": 40.0, "sacudidas": 18, "recorrido": 45.0},
 ]

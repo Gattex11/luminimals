@@ -11,6 +11,7 @@ extends Node3D
 ## Al capturarlo se guarda en el progreso ("isopod": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/poza_XX.png)
 
+const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
@@ -142,7 +143,7 @@ class Hud extends Control:
 					draw_rect(Rect2(Vector2(bx + i * 16, by - h), Vector2(11, h)), cc if on else Color(COL, 0.15))
 				# la marea sube (arriba a la derecha)
 				var col_m := ROJO_UI if marea > 0.8 else CIAN_UI
-				_barra(f, Vector2(sz.x - m - 260, m + 62), 250, "≈", marea, col_m)          # la marea
+				_barra(f, Vector2(sz.x - m - 260, m + 62), 250, Ic.OLAS, marea, col_m)          # la marea
 				if piedra.x > -900:
 					var lat := 0.5 + 0.5 * sin(t * 7.0)
 					draw_arc(piedra, piedra_r + 6 + 3 * lat, 0, TAU, 48, Color(LILA_UI, 0.8), 3)
@@ -162,7 +163,7 @@ class Hud extends Control:
 				var bw := 420.0
 				var bp := Vector2(c.x - bw * 0.5, sz.y - m - 60)
 				if fase == "calma":
-					_barra(f, bp, bw, "◎", calma, LILA_UI)          # calma: deja el ratón quieto
+					_barra(f, bp, bw, Ic.DIANA, calma, LILA_UI)          # calma: deja el ratón quieto
 				else:
 					_barra(f, bp, bw, "!", escape, ROJO_UI if escape > 0.7 else Color(1.0, 0.8, 0.4))
 				# medidor de pulso: lo deprisa que mueves el raton
@@ -696,7 +697,7 @@ func _leer(f: String, despues: Callable) -> void:
 	create_tween().tween_property(tarjeta, "modulate:a", 1.0, 0.35)
 	ayuda_panel.visible = false
 	tarjeta_btn.disabled = false               # se puede saltar al momento (clic, Enter o Espacio)
-	tarjeta_btn.text = "✓"
+	tarjeta_btn.text = Ic.OK
 	FiltroPsp.ayuda_auto(self, true)            # el tutorial se lee sin el filtro PSP
 	tarjeta_btn.grab_focus()
 	if _auto:
