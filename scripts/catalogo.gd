@@ -14,6 +14,7 @@ const DatosCombate := preload("res://scripts/datos_combate.gd")
 const UI := preload("res://scripts/consola_ui.gd")
 const Icono := preload("res://scripts/icono.gd")
 const BarraStat := preload("res://scripts/barra_stat.gd")
+const Luchador := preload("res://scripts/luchador.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
 const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
@@ -40,6 +41,8 @@ var _saliendo := false
 var _t := 0.0
 var _capturas: Array = []
 var _imgs: Dictionary = {}        # ruta -> ImageTexture (cache)
+var _giro: Node3D                 # ficha ampliada: la criatura en 3D gira sola; arrastrando con el raton, a mano
+var _arrastrando := false
 
 
 func _ready() -> void:
@@ -332,14 +335,16 @@ func _ampliar() -> void:
 	sb.shadow_size = 24
 	p.add_theme_stylebox_override("panel", sb)
 	ampliada.add_child(p)
-	var ret := TextureRect.new()
-	ret.position = Vector2(30, 30); ret.size = Vector2(520, 520)
-	ret.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ret.texture = _textura(d.retrato)
-	if not d.tiene:
+	if d.tiene:
+		p.add_child(_vista_3d(d))                     # las que tienes, en 3D con su animacion
+	else:
+		var ret := TextureRect.new()                  # las que no: su silueta
+		ret.position = Vector2(30, 30); ret.size = Vector2(520, 520)
+		ret.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ret.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ret.texture = _textura(d.retrato)
 		ret.modulate = Color(0.12, 0.04, 0.25, 0.92)
-	p.add_child(ret)
+		p.add_child(ret)
 	var tit := UI.etiqueta(d.nombre if d.tiene else "???", 52, UI.AMARILLO, 900, 8, UI.TINTA)
 	tit.position = Vector2(580, 40)
 	p.add_child(tit)
@@ -386,6 +391,103 @@ func _cerrar_ampliada() -> void:
 	if ampliada:
 		ampliada.queue_free()
 		ampliada = null
+		_giro = null
+		_arrastrando = false
+
+
+## La criatura de la ficha ampliada EN 3D: su modelo con su idle (y de vez en cuando su idle action), girando
+## despacio sobre un aro de luz; se puede girar arrastrando con el raton
+func _vista_3d(d: Dictionary) -> Control:
+	var id: String = Bestiario.LINEAS[int(d.linea)].id
+	var glb: String = DatosCombate.OSCUROS[id].glb if d.oscuro else Bestiario.LINEAS[int(d.linea)].fichas[int(d.ficha)].glb
+	var cont := SubViewportContainer.new()
+	cont.stretch = true
+	cont.position = Vector2(20, 20); cont.size = Vector2(540, 540)
+	cont.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			_arrastrando = e.pressed
+		elif e is InputEventMouseMotion and _arrastrando and _giro:
+			_giro.rotation.y += e.relative.x * 0.01)
+	var vista := SubViewport.new()
+	vista.transparent_bg = true
+	vista.own_world_3d = true
+	vista.msaa_3d = Viewport.MSAA_4X
+	cont.add_child(vista)
+	var mundo := Node3D.new()
+	vista.add_child(mundo)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	var cielo := Sky.new()                            # solo para los reflejos (escamas, piel mojada)
+	var csm := ProceduralSkyMaterial.new()
+	csm.sky_top_color = Color("#8a6fd4"); csm.sky_horizon_color = Color("#f0c8a0")
+	csm.ground_bottom_color = Color("#1a0f2a"); csm.ground_horizon_color = Color("#8a7f99")
+	cielo.sky_material = csm
+	env.sky = cielo
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#d8cff0")
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	mundo.add_child(we)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-40, 25, 0)
+	sol.light_energy = 1.2
+	mundo.add_child(sol)
+	var contra := OmniLight3D.new()                   # contraluz naranja del tema
+	contra.position = Vector3(0, 2.0, -2.2)
+	contra.light_color = Color("#ff8a1a")
+	contra.light_energy = 2.5
+	contra.omni_range = 5.0
+	mundo.add_child(contra)
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	cam.position = Vector3(0, 1.7, 4.9)
+	mundo.add_child(cam)
+	cam.look_at(Vector3(0, 0.62, 0))
+	var aro := MeshInstance3D.new()                   # peana: aro de luz amarillo
+	var tor := TorusMesh.new()
+	tor.inner_radius = 1.12; tor.outer_radius = 1.2
+	aro.mesh = tor
+	var ma := StandardMaterial3D.new()
+	ma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ma.albedo_color = UI.AMARILLO
+	aro.material_override = ma
+	aro.scale = Vector3(1, 0.3, 1)
+	mundo.add_child(aro)
+	_giro = Node3D.new()
+	_giro.rotation.y = 0.6
+	mundo.add_child(_giro)
+	var b = Luchador.new()
+	b.gain_db = -16.0
+	_giro.add_child(b)
+	if not b.cargar(base_dir.path_join(glb)):
+		push_error("No se pudo cargar " + glb)
+		return cont
+	var bb_ = b
+	b.ap.animation_finished.connect(func(n):          # tras su idle action vuelve al idle
+		if String(n) != "idle" and is_instance_valid(bb_):
+			bb_.reproducir("idle", 1.0, 0.3))
+	var t := Timer.new()                              # de vez en cuando, su idle action
+	t.wait_time = 5.0
+	t.autostart = true
+	t.timeout.connect(func():
+		if is_instance_valid(bb_) and bb_.ap.has_animation("idle_action") and bb_.ap.current_animation == "idle":
+			bb_.reproducir("idle_action", 1.0, 0.3))
+	b.add_child(t)
+	# cabe en una caja de 2,6 x 1,9 m centrada en el aro (como en la pantalla VS)
+	var caja := AABB()
+	var primera := true
+	for mi in b.model.find_children("*", "MeshInstance3D", true, false):
+		var c: AABB = b.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		caja = c if primera else caja.merge(c)
+		primera = false
+	var k := minf(2.6 / maxf(maxf(caja.size.z, caja.size.x), 0.01), 1.9 / maxf(caja.size.y, 0.01))
+	b.scale = Vector3.ONE * k
+	var cc := caja.get_center()
+	b.position = Vector3(-cc.x * k, -caja.position.y * k, -cc.z * k)
+	return cont
 
 
 ## Abre esa criatura en el bestiario (3D, ataques, combatir)
@@ -409,6 +511,8 @@ func _ir(escena: String) -> void:
 # ------------------------------------------------------------------- bucle ----
 func _process(delta: float) -> void:
 	_t += delta
+	if _giro and not _arrastrando:
+		_giro.rotation.y += delta * 0.45
 	for fila in celdas:
 		for c in fila:
 			if c.marco.visible:
