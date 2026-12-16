@@ -197,8 +197,8 @@ func _ready() -> void:
 	var mios := DatosCombate.especiales_de(_progreso)
 	if OS.get_cmdline_user_args().has("--terremoto"):       # pruebas: como si ya lo hubieras comprado
 		mios = ["terremoto"]
-	if ronda >= 0 and Engine.has_meta("torneo_especial") and not OS.get_cmdline_user_args().has("--terremoto"):
-		var e := String(Engine.get_meta("torneo_especial"))   # torneo: el que elegiste en la pantalla VS ("" = ninguno)
+	if Engine.has_meta("torneo_especial") and not OS.get_cmdline_user_args().has("--terremoto"):
+		var e := String(Engine.get_meta("torneo_especial"))   # el que elegiste en la pantalla VS ("" = ninguno)
 		mios = [e] if mios.has(e) else []
 	if not mios.is_empty():
 		especial = DatosCombate.especial(mios[0])
@@ -1042,7 +1042,7 @@ func _musica() -> void:
 		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
 	if TEMA_UNICO != "":                                 # de momento: todas las batallas con el tema principal
 		tema = TEMA_UNICO
-	if ronda >= 0 and Engine.has_meta("torneo_musica"):  # torneo: la que elegiste en la pantalla VS
+	if Engine.has_meta("torneo_musica"):                 # la que elegiste en la pantalla VS (torneo o duelo del mapa)
 		tema = String(Engine.get_meta("torneo_musica"))
 	var path := base_dir.path_join("musica/" + tema)
 	if not FileAccess.file_exists(path):

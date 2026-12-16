@@ -4,7 +4,8 @@ extends Control
 ##   Luminimals luchas (cualquiera que tengas, en su forma actual; se puede repetir de una ronda a otra) y que
 ##   ATAQUE ESPECIAL de los comprados en la tienda llevas (uno por duelo, o ninguno). La rueda del raton pasa de
 ##   un Luminimal a otro, y abajo se elige la MUSICA del combate (suena ya aqui): Engine meta "torneo_musica".
-##   Engine meta "torneo" = ronda (0..2). Al pulsar "¡A luchar!" deja "luchador" y "torneo_especial" ("" = ninguno)
+##   Engine meta "torneo" = ronda (0..2); -1 = DUELO suelto del mapa contra un Lightdrog salvaje (Pup), sin rondas.
+##   Al pulsar "¡A luchar!" deja "luchador" y "torneo_especial" ("" = ninguno)
 ##   y pasa a combate.tscn. Tras ganar una ronda, el combate vuelve aqui con la siguiente.
 ##   Pruebas: --torneo=N (ronda), --elegir=id, --sin_especial, --captura=t1,t2 (capturas/torneo_vs_<t>.png),
 ##   --rueda=t1,t2 (siguiente Luminimal a esos segundos), --luchar=T (pulsa "¡A luchar!" a los T s; entonces las capturas las hace el combate)
@@ -94,7 +95,7 @@ func _ready() -> void:
 		elif a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
-	ronda = clampi(ronda, 0, DatosCombate.TORNEO.rivales.size() - 1)
+	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
 	Engine.set_meta("torneo", ronda)
 	for id in DatosCombate.LUCHADORES:
 		if DatosCombate.tiene(id, progreso):
@@ -220,7 +221,8 @@ void fragment() {
 	add_child(fondo)
 
 	var t: Dictionary = DatosCombate.TORNEO
-	var rv: Dictionary = t.rivales[ronda]
+	var duelo := ronda < 0                      # duelo suelto: el Lightdrog salvaje (un Pup), como en combate.gd
+	var rv: Dictionary = {"luchador": "lightdrog", "vida": DatosCombate.vida(1)} if duelo else t.rivales[ronda]
 	# ---- cabecera: torneo, ronda y el camino de rivales
 	var cab := VBoxContainer.new()
 	cab.anchor_left = 0.5; cab.anchor_right = 0.5
@@ -231,16 +233,17 @@ void fragment() {
 	var camino := HBoxContainer.new()
 	camino.alignment = BoxContainer.ALIGNMENT_CENTER
 	camino.add_theme_constant_override("separation", 14)
-	camino.tooltip_text = "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()]
+	camino.tooltip_text = "Combate" if duelo else "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()]
 	camino.mouse_filter = Control.MOUSE_FILTER_PASS
 	cab.add_child(camino)
 	_lbl(camino, "🏆" if ronda == t.rivales.size() - 1 else "⚔", L, ORO)
-	for i in t.rivales.size():
+	for i in (0 if duelo else t.rivales.size()):
 		if i < ronda:
 			camino.add_child(Icono.crear("ok", ACCENT, 52.0))
 		else:
 			_lbl(camino, "●" if i == ronda else "○", L, ROJO if i == ronda else Color(1, 1, 1, 0.35))
-	var tag := FiltroPsp.texto_ayuda("%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()], 18, ORO)
+	var tag := FiltroPsp.texto_ayuda("Combate · Lightdrog salvaje" if duelo \
+		else "%s · ronda %d de %d" % [t.nombre, ronda + 1, t.rivales.size()], 18, ORO)
 	cab.add_child(tag)
 
 	# ---- TU (izquierda) · VS · RIVAL (derecha): las criaturas en 3D en el centro, las fichas a los lados
@@ -279,11 +282,13 @@ void fragment() {
 	pr.add_child(r_ficha)
 	pr.visible = false
 	_paneles_ficha.append(pr)
-	_rival_bicho = _bicho("rival_" + rv.luchador, DatosCombate.LUCHADORES[rv.luchador].glb[-1], {}, _peana_rival)
-	var st_r: Dictionary = DatosCombate.stats(3).duplicate()
+	var fase_r := 1 if duelo else 3
+	var glbs: Array = DatosCombate.LUCHADORES[rv.luchador].glb
+	_rival_bicho = _bicho("rival_%s_%d" % [rv.luchador, fase_r], glbs[fase_r - 1], {}, _peana_rival)
+	var st_r: Dictionary = DatosCombate.stats(fase_r).duplicate()
 	st_r.vida = float(rv.vida)
-	_ficha(r_ficha, "RIVAL", ROJO, DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
-		3, _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, 3), false)
+	_ficha(r_ficha, "RIVAL", ROJO, "Lightdrog salvaje" if duelo else DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
+		fase_r, _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, fase_r), false)
 
 	# ---- abajo a la izquierda: tus Luminimals
 	var abajo := HBoxContainer.new()

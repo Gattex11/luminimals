@@ -12,7 +12,7 @@ const PROGRESO := "user://progreso.json"
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 const R := 5.0                           # radio del planeta
 const ORO := Color("#ffc94a")
-const ROJO := Color("#ff5a4f")
+const NARANJA := Color("#ff8a1a")          # combates: el naranja del tema (fondo_hud)
 const GRIS := Color(0.55, 0.6, 0.68)
 const VERDE := Color("#5ad1a0")
 const CIAN := Color("#7fe8ff")
@@ -25,13 +25,13 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 ## req: clave del progreso que hace falta ("" = libre, "pronto" = aun no existe)
 ## hecho: clave del progreso que lo marca como completado
 ## tipo: historia (capitulos, gema dorada) · caza (criaturas extra, gema cian) · combate (rombo rojo)
-## musica: (combates) el tema del duelo, de musica/ (Engine meta "musica_combate"); sin ella, el de siempre
+## musica: (combates) el tema del duelo, de musica/ (Engine meta "torneo_musica", que la pantalla VS deja cambiar); sin ella, el de siempre
 const LUGARES := [
 	{"id": "patio", "nombre": "Barcelona", "tipo": "historia", "cap": "Capítulo 1 · El primer Lightdrog",
 	 "lat": 41.4, "lon": 2.2, "escena": "res://caza.tscn", "req": "", "hecho": "capturado",
 	 "texto": "Donde empezó todo: el laboratorio de la Dra. Soler, en Barcelona. Su visor ha detectado una señal eléctrica entre las cajas del patio: un Lightdrog salvaje se esconde allí."},
 	{"id": "arena", "nombre": "Puerto de Nueva York", "tipo": "combate", "cap": "Combate",
-	 "lat": 40.7, "lon": -74.0, "escena": "res://bestiario.tscn", "req": "capturado", "hecho": "", "musica": "jungla.mp3",
+	 "lat": 40.7, "lon": -74.0, "escena": "res://torneo_vs.tscn", "req": "capturado", "hecho": "", "musica": "jungla.mp3",
 	 "texto": "Una nave abandonada del puerto de Nueva York donde los cazadores ponen a prueba a sus criaturas. Elige en el bestiario con quién combatir y gana chispas."},
 	{"id": "arrecife", "nombre": "Arrecife de Belice", "tipo": "historia", "cap": "Capítulo 2 · Aros sobre las olas",
 	 "lat": 17.3, "lon": -87.5, "escena": "res://caza_agua.tscn", "req": "capturado", "hecho": "skylance",
@@ -342,7 +342,7 @@ func _mat(col: Color, emite: float) -> StandardMaterial3D:
 func _destinos() -> void:
 	for l in LUGARES:
 		var est := _estado(l)
-		var col: Color = {"historia": ORO, "caza": CIAN}.get(l.tipo, ROJO)
+		var col: Color = {"historia": ORO, "caza": CIAN}.get(l.tipo, NARANJA)
 		if est in ["bloqueado", "pronto"]:
 			col = GRIS
 		var d := _dir(l.lat, l.lon)
@@ -483,7 +483,7 @@ func _ui() -> void:
 	leyenda.position = Vector2(38, 112)
 	leyenda.add_theme_constant_override("separation", 22)
 	ui.add_child(leyenda)
-	for e in [["historia", ORO, "Misión de la historia"], ["caza", CIAN, "Zona de caza"], ["duelo", ROJO, "Combate"],
+	for e in [["historia", ORO, "Misión de la historia"], ["caza", CIAN, "Zona de caza"], ["duelo", NARANJA, "Combate"],
 			["ok", VERDE, "Hecho"]]:
 		var col_l := VBoxContainer.new()
 		col_l.tooltip_text = e[2]
@@ -606,7 +606,7 @@ func _mostrar_bienvenida() -> void:
 	fila.alignment = BoxContainer.ALIGNMENT_CENTER
 	fila.add_theme_constant_override("separation", 60)
 	v.add_child(fila)
-	for e in [["historia", ORO], ["caza", CIAN], ["duelo", ROJO]]:
+	for e in [["historia", ORO], ["caza", CIAN], ["duelo", NARANJA]]:
 		fila.add_child(Icono.crear(e[0], e[1], 96.0))
 	var txt := RichTextLabel.new()
 	txt.bbcode_enabled = true
@@ -621,7 +621,7 @@ func _mostrar_bienvenida() -> void:
 	txt.text = ("Este es nuestro [b]mapa de operaciones[/b]. Desde aquí seguimos las señales de los Luminimals por todo el planeta y decidimos a dónde ir.\n\n"
 		+ "[color=#%s]◆ Dorado:[/color] misiones de la historia. Así avanzamos.\n" % ORO.to_html(false)
 		+ "[color=#%s]◆ Cian:[/color] cazas de otras criaturas.\n" % CIAN.to_html(false)
-		+ "[color=#%s]◆ Rojo:[/color] combates para ganar chispas.\n\n" % ROJO.to_html(false)
+		+ "[color=#%s]◆ Naranja:[/color] combates para ganar chispas.\n\n" % NARANJA.to_html(false)
 		+ "Arrastra para girar el planeta, usa la rueda para acercarte y pulsa un destino para ver su ficha y viajar. "
 		+ "En la [b]Base[/b] te esperan tus criaturas y en la [b]Tienda[/b] puedes gastar las chispas en ataques especiales.")
 	v.add_child(txt)
@@ -812,9 +812,14 @@ func _viajar() -> void:
 		_ir_al_torneo()                                          # antes de cada ronda: pantalla TU VS RIVAL
 		return
 	if l.tipo == "combate":
-		Engine.set_meta("elegir_luchador", "res://mapa.tscn")   # antes de pelear, a elegir criatura; luego vuelve al mapa
+		# antes de pelear, la pantalla TU VS RIVAL (torneo_vs.tscn en modo duelo: "torneo" = -1); luego vuelve al mapa
+		for k in ["luchador", "torneo_especial", "torneo_musica"]:
+			if Engine.has_meta(k):
+				Engine.remove_meta(k)
+		Engine.set_meta("torneo", -1)
+		Engine.set_meta("volver_a", "res://mapa.tscn")
 		if l.has("musica"):
-			Engine.set_meta("musica_combate", l.musica)          # la primera batalla, con el tema del menu
+			Engine.set_meta("torneo_musica", l.musica)           # la primera batalla, con el tema del menu (se puede cambiar)
 	_ir_al_destino(p, l.escena)
 
 
