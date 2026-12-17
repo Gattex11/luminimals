@@ -474,6 +474,10 @@ func _vista_3d(d: Dictionary) -> Control:
 	if not b.cargar(base_dir.path_join(glb)):
 		push_error("No se pudo cargar " + glb)
 		return cont
+	var ficha: Dictionary = Bestiario.LINEAS[int(d.linea)].fichas[int(d.ficha)]
+	if not d.oscuro and ficha.has("escala"):          # el mismo tamano que en el bestiario (p. ej. el Isopod Pup)
+		b.escala = float(ficha.escala)
+		b.cuerpo.scale = Vector3.ONE * b.escala
 	var bb_ = b
 	b.ap.animation_finished.connect(func(n):          # tras su idle action vuelve al idle
 		if String(n) != "idle" and is_instance_valid(bb_):
@@ -490,8 +494,10 @@ func _vista_3d(d: Dictionary) -> Control:
 	return cont
 
 
-## La criatura cabe en una caja de 2,6 x 1,65 m centrada en el aro. Se mide con los HUESOS ya en su pose de idle
-## (la caja de la malla con piel no lleva la escala del esqueleto y sale mucho mas pequena que lo que se ve)
+## MISMA ESCALA PARA TODOS (respeta los tamanos entre Luminimals): metros reales x K_FICHA, asi un Max llena el
+## aro y un Pup sale mas pequeno. Solo si algo no cabe en la caja de 2,6 x 1,65 se encoge para que quepa.
+## Se mide con los HUESOS ya en su pose de idle (la caja de la malla con piel no lleva la escala del esqueleto)
+const K_FICHA := 0.68                                 # un Max (~3,9 m de largo) ocupa la caja de 2,6 m
 func _encajar(b: Node3D) -> void:
 	if not is_instance_valid(b) or not b.is_inside_tree():
 		return
@@ -513,7 +519,7 @@ func _encajar(b: Node3D) -> void:
 			var c: AABB = inv * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 			caja = c if primera else caja.merge(c)
 			primera = false
-	var k := minf(2.6 / maxf(maxf(caja.size.z, caja.size.x), 0.01), 1.65 / maxf(caja.size.y, 0.01))
+	var k := minf(K_FICHA, minf(2.6 / maxf(maxf(caja.size.z, caja.size.x), 0.01), 1.65 / maxf(caja.size.y, 0.01)))
 	b.scale = Vector3.ONE * k
 	var cc := caja.get_center()
 	b.position = Vector3(-cc.x * k, -caja.position.y * k, -cc.z * k)
