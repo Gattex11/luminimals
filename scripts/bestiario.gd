@@ -17,9 +17,11 @@ const L := 52                    # letra minima del juego (se lee con el filtro 
 const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
 const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
 const PROGRESO := "user://progreso.json"
-const ACCENT := Color("#5ad1a0")
+const ACCENT := Color("#ffe23a")                 # tema de consola: amarillo (como el catalogo y el mapa)
+const NARANJA := Color("#ff8a1a")
+const FondoHud := preload("res://scripts/fondo_hud.gd")
 const AZUL := Color("#4fb3ff")
-const PANEL_BG := Color(0.06, 0.07, 0.1, 0.88)
+const PANEL_BG := Color(0.2, 0.08, 0.42, 0.92)     # morado del tema
 
 const FICHAS := [
 	{"id": "pup", "nombre": "Lightdrog Pup", "fase": "Fase 1", "glb": "criaturas/propias/perro_dragon1.glb",
@@ -61,7 +63,7 @@ const FICHAS_ISO := [
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).
 ##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
 const LINEAS := [
-	{"id": "lightdrog", "tab": (Ic.RAYO + "  Lightdrog"), "fichas": FICHAS, "col": Color("#5ad1a0"), "lugar": "", "giro": 0.0},
+	{"id": "lightdrog", "tab": (Ic.RAYO + "  Lightdrog"), "fichas": FICHAS, "col": Color("#ffe23a"), "lugar": "", "giro": 0.0},
 	{"id": "skylance", "tab": (Ic.OLAS + "  Skylance"), "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
 	{"id": "isopod", "tab": (Ic.CONCHA + "  Isopod"), "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
 ]
@@ -212,8 +214,13 @@ func _desbloqueada(i: int) -> bool:
 # ------------------------------------------------------------------ escena 3D ----
 func _escena() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#0d1220")
+	env.background_mode = Environment.BG_CANVAS        # detras, el fondo de consola morado y naranja (como el mapa)
+	var capa_f := CanvasLayer.new()
+	capa_f.layer = -1
+	add_child(capa_f)
+	var fondo := FondoHud.new()
+	fondo.centro = Vector2(0.7, 0.62)                  # los anillos rodean el pedestal
+	capa_f.add_child(fondo)
 	# cielo SOLO para los reflejos (escamas metalicas, ojos humedos); el fondo sigue siendo liso
 	var cielo_r := Sky.new()
 	var csm := ProceduralSkyMaterial.new()
@@ -242,7 +249,7 @@ func _escena() -> void:
 	foco.light_energy = 3.0
 	foco.spot_range = 9.0
 	foco.spot_angle = 30.0
-	foco.light_color = Color("#bfe8ff")
+	foco.light_color = Color("#ffe6cf")
 	add_child(foco)
 	# pedestal con un circuito que late
 	var ped := MeshInstance3D.new()
@@ -258,8 +265,8 @@ void fragment() {
 	float r = length(w.xz);
 	float aro = smoothstep(0.46, 0.49, abs(fract(r / 0.7) - 0.5));
 	float pulso = 0.5 + 0.5 * sin(r * 4.0 - TIME * 2.0);
-	vec3 c = vec3(0.35, 0.82, 0.63);
-	ALBEDO = mix(vec3(0.08, 0.1, 0.14), c * 0.5, aro * 0.6);
+	vec3 c = vec3(1.0, 0.54, 0.1);                  // aros naranjas del tema
+	ALBEDO = mix(vec3(0.17, 0.08, 0.34), c * 0.5, aro * 0.6);   // base morada
 	EMISSION = c * aro * (0.3 + 0.9 * pulso);
 	ROUGHNESS = 0.6;
 }
@@ -424,8 +431,8 @@ func _ui() -> void:
 		fl.focus_mode = Control.FOCUS_NONE
 		fl.add_theme_font_size_override("font_size", L)
 		for est in ["normal", "pressed"]:
-			fl.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 10, Color(1, 1, 1, 0.12), 1))
-		fl.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 10, Color(ACCENT, 0.6), 1))
+			fl.add_theme_stylebox_override(est, _estilo(Color(0.14, 0.06, 0.3, 0.92), 10, Color(1, 1, 1, 0.12), 1))
+		fl.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 10, Color(ACCENT, 0.6), 1))
 		fl.pressed.connect(_pasar_linea.bind(paso))
 		tabs.add_child(fl)
 		if paso < 0:
@@ -468,8 +475,8 @@ func _ui() -> void:
 	combatir.text = Ic.DUELO
 	combatir.custom_minimum_size = Vector2(530, 80)
 	combatir.add_theme_font_size_override("font_size", L)
-	combatir.add_theme_stylebox_override("normal", _estilo(Color(ACCENT, 0.25), 10, ACCENT, 2))
-	combatir.add_theme_stylebox_override("hover", _estilo(Color(ACCENT, 0.45), 10, ACCENT, 2))
+	combatir.add_theme_stylebox_override("normal", _estilo(Color(NARANJA, 0.3), 10, NARANJA, 2))
+	combatir.add_theme_stylebox_override("hover", _estilo(Color(NARANJA, 0.5), 10, NARANJA, 2))
 	combatir.pressed.connect(_ir_combate)
 	botones.add_child(combatir)
 	oscuro_btn = Button.new()
@@ -522,7 +529,7 @@ func _cartas() -> void:
 		b.add_child(h)
 		var marco := PanelContainer.new()
 		marco.custom_minimum_size = Vector2(165, 165)
-		marco.add_theme_stylebox_override("panel", _estilo(Color(0.05, 0.07, 0.11), 10, Color(1, 1, 1, 0.1), 1))   # retratos recortados: fondo oscuro
+		marco.add_theme_stylebox_override("panel", _estilo(Color(0.1, 0.04, 0.22), 10, Color(1, 1, 1, 0.1), 1))   # retratos recortados: fondo oscuro
 		marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(marco)
 		var desbloq := _desbloqueada(i)
@@ -560,7 +567,7 @@ func _cartas() -> void:
 			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			marco.add_child(q)
 			if f.retrato == "":
-				marco.add_theme_stylebox_override("panel", _estilo(Color(0.08, 0.1, 0.16), 10, AZUL, 2))
+				marco.add_theme_stylebox_override("panel", _estilo(Color(0.14, 0.06, 0.3), 10, AZUL, 2))
 		var v := VBoxContainer.new()
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -603,7 +610,7 @@ func _elegir(i: int) -> void:
 	for k in cartas.size():
 		var b: Button = cartas[k]
 		var on := k == i
-		var sb := _estilo(Color(0.1, 0.14, 0.2, 0.95) if on else Color(0.07, 0.08, 0.12, 0.9), 14,
+		var sb := _estilo(Color(0.32, 0.14, 0.58, 0.95) if on else Color(0.14, 0.06, 0.3, 0.92), 14,
 			ACCENT if on else Color(1, 1, 1, 0.08), 3 if on else 1)
 		for est in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(est, sb)
@@ -1080,8 +1087,8 @@ func _boton_icono(sim: String, c: Color, ayuda: String, cb: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", L)
 	b.add_theme_color_override("font_color", c)
 	for est in ["normal", "pressed"]:
-		b.add_theme_stylebox_override(est, _estilo(Color(0.07, 0.08, 0.12, 0.9), 12, Color(1, 1, 1, 0.14), 1))
-	b.add_theme_stylebox_override("hover", _estilo(Color(0.12, 0.15, 0.22, 0.95), 12, Color(ACCENT, 0.6), 2))
+		b.add_theme_stylebox_override(est, _estilo(Color(0.14, 0.06, 0.3, 0.92), 12, Color(1, 1, 1, 0.14), 1))
+	b.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 12, Color(ACCENT, 0.6), 2))
 	b.pressed.connect(cb)
 	return b
 

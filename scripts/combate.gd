@@ -48,10 +48,10 @@ const BLOQUEO_ESQUIVA := 0.5      # s sin poder hacer esquiva perfecta tras usar
 var _sin_esquiva_hasta := 0.0
 const ESCUDO_RETARDO := 0.3       # s que el escudo sigue arriba despues de soltar (no se baja de golpe)
 var _escudo_hasta := 0.0
-const ACCENT := Color("#5ad1a0")
+const ACCENT := Color("#ffe23a")                 # tema de consola: morado y naranja
 const AZUL := Color("#4fb3ff")
 const ROJO := Color("#ff6b5a")
-const PANEL_BG := Color(0.06, 0.07, 0.1, 0.86)
+const PANEL_BG := Color(0.17, 0.07, 0.36, 0.86)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
 var ataques_rival: Array = DatosCombate.ATAQUES   # los del rival (un Lightdrog salvaje, o el del torneo)
@@ -438,10 +438,10 @@ func _ui() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(130, 130)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_stylebox_override("normal", _carta(Color(0.1, 0.13, 0.19, 0.92), AZUL))
-		b.add_theme_stylebox_override("hover", _carta(Color(0.14, 0.2, 0.3, 0.95), ACCENT))
-		b.add_theme_stylebox_override("pressed", _carta(Color(0.2, 0.3, 0.42, 0.95), ACCENT))
-		b.add_theme_stylebox_override("disabled", _carta(Color(0.07, 0.08, 0.1, 0.85), Color(1, 1, 1, 0.1)))
+		b.add_theme_stylebox_override("normal", _carta(Color(0.2, 0.08, 0.42, 0.92), AZUL))
+		b.add_theme_stylebox_override("hover", _carta(Color(0.3, 0.14, 0.56, 0.95), ACCENT))
+		b.add_theme_stylebox_override("pressed", _carta(Color(0.4, 0.2, 0.7, 0.95), ACCENT))
+		b.add_theme_stylebox_override("disabled", _carta(Color(0.12, 0.05, 0.24, 0.85), Color(1, 1, 1, 0.1)))
 		b.pressed.connect(func(): _jugador_ataca(i))
 		fila.add_child(b)
 		cartas.append(b)
@@ -460,7 +460,7 @@ func _ui() -> void:
 		_esp_boton.add_theme_stylebox_override("normal", _carta(Color(0.2, 0.12, 0.04, 0.92), ce))
 		_esp_boton.add_theme_stylebox_override("hover", _carta(Color(0.3, 0.18, 0.06, 0.95), Color("#ffe27a")))
 		_esp_boton.add_theme_stylebox_override("pressed", _carta(Color(0.4, 0.24, 0.08, 0.95), Color("#ffe27a")))
-		_esp_boton.add_theme_stylebox_override("disabled", _carta(Color(0.07, 0.08, 0.1, 0.85), Color(1, 1, 1, 0.1)))
+		_esp_boton.add_theme_stylebox_override("disabled", _carta(Color(0.12, 0.05, 0.24, 0.85), Color(1, 1, 1, 0.1)))
 		_esp_boton.add_theme_font_size_override("font_size", 52)
 		_esp_boton.tooltip_text = "%s (tecla %s)" % [especial.nombre, OS.get_keycode_string(especial.tecla)]
 		_esp_boton.add_theme_color_override("font_color", ce)

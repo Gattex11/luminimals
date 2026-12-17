@@ -25,9 +25,9 @@ const LARGO := 2.55
 const ALTO := 2.0
 const SEPARA := 1.45            # distancia del centro a cada peana
 const PROGRESO := "user://progreso.json"
-const ACCENT := Color("#5ad1a0")
-const AZUL := Color("#4fb3ff")
-const ROJO := Color("#ff5a5a")
+const ACCENT := Color("#ffe23a")                 # tema de consola: morado y naranja
+const AZUL := Color("#c9a6ff")                   # tu lado: lila
+const ROJO := Color("#ff8a1a")                   # el rival: naranja
 const ORO := Color("#ffc94a")
 ## Retratos que miran a la IZQUIERDA (el resto miran a la derecha): tu Luminimal debe mirar a la derecha y el rival a la izquierda
 const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png"]
@@ -203,13 +203,13 @@ func _ui() -> void:
 	sh.code = """
 shader_type canvas_item;
 void fragment() {
-	// mitad azul (tu) y mitad roja (rival), partidas por una diagonal de luz
+	// mitad morada (tu) y mitad naranja (rival), partidas por una diagonal de luz
 	float diag = UV.x + (UV.y - 0.5) * 0.18;
-	vec3 azul = vec3(0.03, 0.07, 0.14);
-	vec3 rojo = vec3(0.14, 0.04, 0.05);
+	vec3 azul = vec3(0.16, 0.06, 0.36);
+	vec3 rojo = vec3(0.44, 0.18, 0.05);
 	vec3 c = mix(azul, rojo, smoothstep(0.495, 0.505, diag));
 	float g = 1.0 - smoothstep(0.0, 0.75, length((UV - vec2(0.5, 0.42)) * vec2(1.4, 1.0)));
-	c += vec3(0.06, 0.07, 0.1) * g;
+	c += vec3(0.16, 0.08, 0.2) * g;
 	c += vec3(1.0, 0.85, 0.5) * (1.0 - smoothstep(0.0, 0.006, abs(diag - 0.5))) * 0.35;
 	float rej = step(0.985, fract(UV.x * 40.0)) + step(0.985, fract(UV.y * 22.5));
 	COLOR = vec4(c + vec3(0.5) * rej * 0.025, 1.0);
@@ -344,8 +344,8 @@ void fragment() {
 	abandonar.anchor_top = 1; abandonar.anchor_bottom = 1
 	abandonar.offset_left = 40; abandonar.offset_top = -96; abandonar.offset_right = 160; abandonar.offset_bottom = -16
 	abandonar.focus_mode = Control.FOCUS_NONE
-	abandonar.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 10))
-	abandonar.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ROJO, 1, 10))
+	abandonar.add_theme_stylebox_override("normal", _estilo(Color(0.14, 0.06, 0.3, 0.92), 10, Color(1, 1, 1, 0.2), 1, 10))
+	abandonar.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 10, ROJO, 1, 10))
 	abandonar.pressed.connect(_abandonar)
 	add_child(abandonar)
 	_luchar = Button.new()
@@ -372,8 +372,8 @@ void fragment() {
 		fl.custom_minimum_size = Vector2(72, 80)
 		fl.focus_mode = Control.FOCUS_NONE
 		fl.add_theme_font_size_override("font_size", L)
-		fl.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 4))
-		fl.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1, 4))
+		fl.add_theme_stylebox_override("normal", _estilo(Color(0.14, 0.06, 0.3, 0.92), 10, Color(1, 1, 1, 0.2), 1, 4))
+		fl.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 10, ACCENT, 1, 4))
 		fl.pressed.connect(_cambiar_musica.bind(paso))
 		mus.add_child(fl)
 		if paso < 0:
@@ -391,8 +391,8 @@ void fragment() {
 	b_ficha.tooltip_text = "Stats y ataques (Tab)"
 	b_ficha.focus_mode = Control.FOCUS_NONE
 	b_ficha.add_theme_font_size_override("font_size", L)
-	b_ficha.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1, 4))
-	b_ficha.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1, 4))
+	b_ficha.add_theme_stylebox_override("normal", _estilo(Color(0.14, 0.06, 0.3, 0.92), 10, Color(1, 1, 1, 0.2), 1, 4))
+	b_ficha.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 10, ACCENT, 1, 4))
 	b_ficha.anchor_top = 1; b_ficha.anchor_bottom = 1
 	b_ficha.offset_left = 264; b_ficha.offset_right = 344; b_ficha.offset_top = -96; b_ficha.offset_bottom = -16
 	b_ficha.pressed.connect(_alternar_fichas)
@@ -459,14 +459,14 @@ func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, fase
 
 ## Titulo legible encima de las criaturas y las peanas: con contorno oscuro
 func _titulo(l: Label) -> void:
-	l.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.95))
+	l.add_theme_color_override("font_outline_color", Color(0.08, 0.02, 0.16, 0.95))
 	l.add_theme_constant_override("outline_size", 8)
 
 
 ## Panel translucido para las fichas (van encima de las criaturas)
 func _panel_ficha() -> PanelContainer:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _estilo(Color(0.02, 0.04, 0.08, 0.62), 14, Color(1, 1, 1, 0.08), 1, 14))
+	pc.add_theme_stylebox_override("panel", _estilo(Color(0.12, 0.04, 0.26, 0.7), 14, Color(1, 1, 1, 0.08), 1, 14))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pc)
 	return pc
@@ -538,7 +538,7 @@ func _pintar_yo() -> void:
 		var b: Button = _cartas[id]
 		var si: bool = id == elegido
 		b.button_pressed = si
-		b.add_theme_stylebox_override("normal", _estilo(Color(0.07, 0.15, 0.26, 0.97) if si else Color(0.04, 0.06, 0.1, 0.95), 12,
+		b.add_theme_stylebox_override("normal", _estilo(Color(0.3, 0.14, 0.56, 0.97) if si else Color(0.14, 0.06, 0.3, 0.95), 12,
 			AZUL if si else Color(1, 1, 1, 0.15), 3 if si else 1, 0))
 		b.add_theme_stylebox_override("hover", _estilo(Color(AZUL, 0.3), 12, AZUL, 2, 0))
 		b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("normal"))
@@ -550,7 +550,7 @@ func _pintar_especiales() -> void:
 		var b: Button = _cartas_esp[id]
 		var si: bool = id == especial_sel
 		b.button_pressed = si
-		b.add_theme_stylebox_override("normal", _estilo(Color(0.24, 0.18, 0.06, 0.97) if si else Color(0.04, 0.06, 0.1, 0.95), 12,
+		b.add_theme_stylebox_override("normal", _estilo(Color(0.36, 0.2, 0.08, 0.97) if si else Color(0.14, 0.06, 0.3, 0.95), 12,
 			ORO if si else Color(1, 1, 1, 0.15), 3 if si else 1, 0))
 		b.add_theme_stylebox_override("hover", _estilo(Color(ORO, 0.28), 12, ORO, 2, 0))
 		b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("normal"))

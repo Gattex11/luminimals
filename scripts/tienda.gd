@@ -10,9 +10,9 @@ const DatosCombate := preload("res://scripts/datos_combate.gd")
 const Icono := preload("res://scripts/icono.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const PROGRESO := "user://progreso.json"
-const ACCENT := Color("#5ad1a0")
+const ACCENT := Color("#ffe23a")                 # tema de consola: morado y naranja
 const ORO := Color("#ffe27a")
-const PANEL := Color(0.07, 0.09, 0.13, 0.92)
+const PANEL := Color(0.2, 0.08, 0.42, 0.92)
 
 var progreso: Dictionary = {}
 var chispas := 0
@@ -36,9 +36,9 @@ shader_type canvas_item;
 void fragment() {
 	vec2 d = UV - vec2(0.5, 0.35);
 	float g = 1.0 - smoothstep(0.0, 0.9, length(d * vec2(1.3, 1.0)));
-	vec3 c = mix(vec3(0.02, 0.03, 0.06), vec3(0.08, 0.14, 0.2), g);
+	vec3 c = mix(vec3(0.12, 0.04, 0.29), mix(vec3(0.35, 0.15, 0.72), vec3(1.0, 0.54, 0.1), g * g * 0.55), g);   // morado con resplandor naranja
 	float rej = step(0.985, fract(UV.x * 40.0)) + step(0.985, fract(UV.y * 22.5));
-	COLOR = vec4(c + vec3(0.2, 0.6, 0.7) * rej * 0.05, 1.0);
+	COLOR = vec4(c + vec3(1.0, 0.72, 0.42) * rej * 0.06, 1.0);
 }
 """
 	var m := ShaderMaterial.new()
@@ -90,8 +90,8 @@ void fragment() {
 	volver.add_theme_font_size_override("font_size", 52)
 	volver.anchor_top = 1; volver.anchor_bottom = 1
 	volver.offset_left = 48; volver.offset_top = -100; volver.offset_right = 168; volver.offset_bottom = -24
-	volver.add_theme_stylebox_override("normal", _estilo(Color(0.05, 0.07, 0.1, 0.9), 10, Color(1, 1, 1, 0.2), 1))
-	volver.add_theme_stylebox_override("hover", _estilo(Color(0.1, 0.13, 0.18, 0.95), 10, ACCENT, 1))
+	volver.add_theme_stylebox_override("normal", _estilo(Color(0.14, 0.06, 0.3, 0.92), 10, Color(1, 1, 1, 0.2), 1))
+	volver.add_theme_stylebox_override("hover", _estilo(Color(0.26, 0.12, 0.5, 0.95), 10, ACCENT, 1))
 	volver.pressed.connect(_volver)
 	add_child(volver)
 	var ayuda := FiltroPsp.boton_ayuda(self)              # ? : que significa cada icono (F1)
