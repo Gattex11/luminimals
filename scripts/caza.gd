@@ -69,6 +69,11 @@ var _parte_pos := Vector3.ZERO              # punto (mundo) de lo que asoma: ahi
 var _auto_clic := 0.0
 var _dim := {"largo": 1.2, "alto": 0.7, "ancho": 0.5, "zmax": 0.6, "zmin": -0.6}   # medidas del Lightdrog (m)
 var _escudo_hasta := -1.0
+var _parte_pos2 := Vector3.ZERO             # otro punto de lo que asoma (algo mas hacia dentro)
+var _obstaculos: Array = []                 # {inv, h}: todo lo que tapa la vista (cajas, poste, caja electrica)
+var _poste: MeshInstance3D
+var _caja_luz: MeshInstance3D
+var _huesos_idle: Array[Vector3] = []       # sus huesos en la postura de esconderse (idle), relativos a el
 var _cabeceo := 0.0                         # empinado (morro arriba) cuando asoma la cabeza por encima
 
 # UI
@@ -195,42 +200,35 @@ class Visor extends Control:
 		if escudo_k > 0.01:
 			_escudo(s, c)
 
-	## ESCUDO: un escudo de energia que LEVANTAS delante de ti (sube de golpe desde abajo, en el centro)
+	## ESCUDO: los BORDES del visor se cargan de energia cian (un marco que brilla y hexagonos que se apagan hacia
+	## el centro). Sale de golpe y no tapa nada en medio
 	func _escudo(s: Vector2, c: Vector2) -> void:
 		var k := escudo_k
 		var cian := Color(0.45, 0.9, 1.0)
-		var h := s.y * 0.62
-		var w := h * 0.78
-		var centro := Vector2(c.x, s.y - h * 0.5 + (1.0 - k) * h * 0.9 + 30.0)   # sube desde abajo
-		var top := centro.y - h * 0.5
-		# silueta de escudo: lados rectos arriba y punta abajo
-		var pts := PackedVector2Array()
-		pts.append(Vector2(centro.x - w * 0.5, top + h * 0.06))
-		pts.append(Vector2(centro.x, top))
-		pts.append(Vector2(centro.x + w * 0.5, top + h * 0.06))
-		for i in 13:                                       # curva hacia la punta
-			var u := float(i) / 12.0
-			var x := lerpf(w * 0.5, 0.0, pow(u, 1.6))
-			pts.append(Vector2(centro.x + x, top + h * lerpf(0.06, 1.0, u)))
-		for i in range(12, -1, -1):
-			var u := float(i) / 12.0
-			var x := lerpf(w * 0.5, 0.0, pow(u, 1.6))
-			pts.append(Vector2(centro.x - x, top + h * lerpf(0.06, 1.0, u)))
-		var a := k
-		draw_colored_polygon(pts, Color(0.35, 0.8, 1.0, 0.26 * a))
-		var borde := pts.duplicate()
-		borde.append(pts[0])
-		draw_polyline(borde, Color(cian, 0.95 * a), 9.0, true)
-		draw_polyline(borde, Color(1, 1, 1, 0.55 * a), 3.0, true)
-		# emblema: un rayo en el centro y un brillo que barre el escudo
-		var e := centro + Vector2(0, -h * 0.04)
-		var rayo := PackedVector2Array([e + Vector2(-0.02, -0.22) * h, e + Vector2(0.09, -0.22) * h, e + Vector2(0.02, -0.03) * h,
-			e + Vector2(0.1, -0.03) * h, e + Vector2(-0.06, 0.24) * h, e + Vector2(-0.01, 0.04) * h, e + Vector2(-0.09, 0.04) * h])
-		draw_colored_polygon(rayo, Color(1, 0.95, 0.6, 0.75 * a))
-		var barrido := fmod(t * 0.9, 1.0)
-		var by := top + h * barrido
-		draw_line(Vector2(centro.x - w * 0.45 * (1.0 - barrido * 0.8), by), Vector2(centro.x + w * 0.45 * (1.0 - barrido * 0.8), by), Color(1, 1, 1, 0.3 * a), 5.0)
-		draw_rect(Rect2(Vector2.ZERO, s), Color(cian, 0.45 * a), false, 10)        # el visor se tine al cubrirte
+		var borde := 150.0                                  # hasta donde entra la energia desde cada borde
+		for i in 12:                                        # resplandor: capas que se apagan hacia dentro
+			var f := float(i) / 12.0
+			var g := borde * f
+			draw_rect(Rect2(Vector2(g, g), s - Vector2(g, g) * 2.0), Color(cian, 0.32 * k * pow(1.0 - f, 2.0)), false, borde / 12.0 + 1.0)
+		var r := 34.0
+		var dx := r * sqrt(3.0)
+		var fila := 0
+		var y := 0.0
+		while y < s.y + r:
+			var x := (dx * 0.5 if fila % 2 == 1 else 0.0)
+			while x < s.x + dx:
+				var dist := minf(minf(x, s.x - x), minf(y, s.y - y))   # distancia al borde mas cercano
+				if dist < borde:
+					var a := (1.0 - dist / borde) * k * (0.55 + 0.25 * sin(t * 7.0 + (x + y) * 0.02))
+					var pts := PackedVector2Array()
+					for i in 7:
+						var an := PI / 6.0 + TAU * i / 6.0
+						pts.append(Vector2(x, y) + Vector2(cos(an), sin(an)) * (r - 3.0))
+					draw_polyline(pts, Color(cian, a), 2.5)
+				x += dx
+			y += r * 1.5
+			fila += 1
+		draw_rect(Rect2(Vector2(4, 4), s - Vector2(8, 8)), Color(1, 1, 1, 0.7 * k), false, 6)   # filo brillante
 
 	const CIAN_BRILLO := Color(0.55, 0.95, 1.0)
 
@@ -331,6 +329,7 @@ func _mundo() -> void:
 	poste.material_override = mat_metal
 	poste.position = Vector3(2.2, 2.25, -4.8)
 	add_child(poste)
+	_poste = poste
 	var farola := OmniLight3D.new()
 	farola.light_color = Color("#ffcf8a")
 	farola.light_energy = 2.4
@@ -345,6 +344,7 @@ func _mundo() -> void:
 	caja_luz.material_override = mat_metal
 	caja_luz.position = Vector3(2.2, 1.2, -4.6)
 	add_child(caja_luz)
+	_caja_luz = caja_luz
 	cam = Camera3D.new()
 	cam.fov = 62
 	cam.position = Vector3(0, ALTURA_OJO, 0)
@@ -597,6 +597,15 @@ func _medir_y_cajas() -> void:
 			caja = AABB(q, Vector3.ZERO) if i == 0 else caja.expand(q)
 		caja = caja.grow(caja.size.length() * 0.06)
 		_dim = {"largo": caja.size.z, "alto": caja.end.y, "ancho": caja.size.x, "zmax": caja.end.z, "zmin": caja.position.z}
+	if bicho.skel:                                        # (esta en su idle: la postura en la que se esconde)
+		var rel: Transform3D = bicho.skel.transform        # (con las transformadas LOCALES: las globales llegan tarde)
+		var nodo: Node = bicho.skel.get_parent()
+		while nodo and nodo != bicho:
+			if nodo is Node3D:
+				rel = (nodo as Node3D).transform * rel
+			nodo = nodo.get_parent()
+		for i in bicho.skel.get_bone_count():
+			_huesos_idle.append(rel * bicho.skel.get_bone_global_pose(i).origin)
 	# escondites: las cajas del patio en las que CABE de frente (no se ensanchan). Solo crecen algo de alto:
 	# desde la altura del visor se ve por encima, y tienen que taparle tambien el lomo que queda detras
 	for b in _cajas_mundo:
@@ -613,93 +622,43 @@ func _medir_y_cajas() -> void:
 		var d := cam.global_position - pos
 		mi.rotation.y = atan2(d.x, d.z)                   # el frente (+Z) mira hacia ti
 		_cajas.append({"nodo": mi, "pos": pos, "ancho": bm.size.x, "alto": alto, "fondo": bm.size.z})
+	for mi in _cajas_mundo + [_caja_luz]:
+		_obstaculos.append({"inv": (mi as MeshInstance3D).global_transform.affine_inverse(), "h": ((mi as MeshInstance3D).mesh as BoxMesh).size * 0.5})
+	_obstaculos.append({"inv": _poste.global_transform.affine_inverse(), "h": Vector3(0.13, 2.25, 0.13)})
 
 
-## Se va a OTRA caja y asoma un trocito al azar (el hocico o la cola por un lado, o la cabeza por arriba)
+## Se va a OTRA caja y asoma un trocito al azar (el hocico o la cola por un lado, o la cabeza por arriba).
+## Se prueban cajas, partes y giros hasta dar con una postura en la que, DESDE TU VISOR, se vea de verdad la punta
+## (ni el poste ni otra caja la tapan) y todo lo demas quede tapado
 func _a_caja() -> void:
 	if _cajas.is_empty():
 		return
-	var otras: Array = []
+	var orden: Array = []
 	for i in _cajas.size():
 		if i != _caja:
-			otras.append(i)
-	_caja = otras[_rng.randi() % otras.size()]
-	var cj: Dictionary = _cajas[_caja]
-	var nodo: Node3D = cj.nodo
-	var lado := nodo.global_transform.basis.x.normalized()   # a lo ancho de la caja
-	var atras := nodo.global_transform.basis.z.normalized() * -1.0 # (el frente +Z mira hacia ti)
-	_parte = ["hocico", "cola", "cabeza", "hocico", "cola"][_rng.randi() % 5]
-	var sgn := 1.0 if _rng.randf() < 0.5 else -1.0
-	var s := lado * sgn                                       # el lado por el que asoma
-	var w: float = cj.ancho
-	var medio: float = float(_dim.ancho) * 0.5
-	var alto: float = _dim.alto
-	var zmx: float = _dim.zmax
-	var zmn: float = _dim.zmin
-	var detras: float = float(cj.fondo) * 0.5 + 0.06
-	# su silueta vista desde arriba (morro y cola estrechos, el cuerpo con las patas ancho), a tres alturas
-	var silueta: Array = [Vector2(0.0, zmx), Vector2(medio * 0.45, zmx * 0.75), Vector2(-medio * 0.45, zmx * 0.75),
-		Vector2(medio, zmx * 0.35), Vector2(-medio, zmx * 0.35), Vector2(medio, zmn * 0.25), Vector2(-medio, zmn * 0.25),
-		Vector2(medio * 0.9, zmn * 0.8), Vector2(-medio * 0.9, zmn * 0.8), Vector2(0.0, zmn)]   # la cola se enrosca a los lados
-	var pos := Vector3.ZERO
-	var mira := -atras
-	_cabeceo = 0.0
-	var hecho := false
-	if _parte != "cabeza":
-		# GIRADO cada vez distinto, con la punta (morro o cola) hacia la esquina. Se prueban giros y posiciones
-		# y solo valen las que, VISTAS DESDE TU VISOR, dejan asomar la punta y la caja tapa todo lo demas
-		var punta2 := Vector2(0.0, zmx) if _parte == "hocico" else Vector2(0.0, zmn)
-		var punta_h := alto * (0.55 if _parte == "hocico" else 0.3)
-		var opciones: Array = []
-		for k in 36:
-			var th := deg_to_rad(_rng.randf_range(10.0, 80.0))
-			var m: Vector3 = (-atras * cos(th) + s * sin(th)).normalized() if _parte == "hocico" \
-				else (atras * cos(th) - s * sin(th)).normalized()
-			var ejex := Vector3(m.z, 0, -m.x)
-			var cerca := -INF
-			for q in silueta:
-				cerca = maxf(cerca, (ejex * q.x + m * q.y).dot(-atras))
-			var buenas: Array = []
-			var lat := w * 0.5 - 0.7
-			while lat < w * 0.5 + 1.0:
-				var base: Vector3 = cj.pos + atras * (detras + cerca) + s * lat
-				var tip: Vector3 = base + ejex * punta2.x + m * punta2.y + Vector3.UP * punta_h
-				if not _oculto(tip, cj, atras, lado):
-					var ok := true
-					for q in silueta:
-						var pq: Vector3 = base + ejex * q.x + m * q.y
-						if Vector2(pq.x - tip.x, pq.z - tip.z).length() < 0.42:
-							continue                              # cerca de la punta: puede asomar
-						for hh in [0.12, 0.55, 0.95]:
-							if not _oculto(pq + Vector3.UP * alto * hh, cj, atras, lado):
-								ok = false
-								break
-						if not ok:
-							break
-					if not ok:
-						break                                     # mas fuera asomaria aun mas cuerpo
-					buenas.append([base, m, tip])
-				lat += 0.04
-			if buenas.size() >= 2:                            # que asome algo (no solo un pelo)
-				opciones.append(buenas[mini(buenas.size() - 1, 1 + _rng.randi() % 3)])
-		if not opciones.is_empty():
-			var o: Array = opciones[_rng.randi() % opciones.size()]
-			pos = o[0]
-			mira = o[1]
-			_parte_pos = o[2]
-			hecho = true
-		else:
-			_parte = "cabeza"
-	if not hecho:
-		# CABEZA por encima: se empina con el morro hacia arriba (el cuerpo queda abajo, tapado por la caja)
-		var giro := deg_to_rad(_rng.randf_range(-25.0, 25.0))
-		mira = (-atras * cos(giro) + lado * sin(giro)).normalized()
-		_cabeceo = -deg_to_rad(_rng.randf_range(22.0, 32.0))
-		var asoma := _rng.randf_range(0.12, 0.2)
-		var lat := _rng.randf_range(-1.0, 1.0) * maxf(w * 0.5 - medio - 0.05, 0.0)
-		var top_y := alto * cos(-_cabeceo) + zmx * 0.8 * sin(-_cabeceo)
-		pos = cj.pos + atras * (detras + zmx * cos(-_cabeceo)) + lado * lat + Vector3.UP * (float(cj.alto) + asoma - top_y)
-		_parte_pos = cj.pos + atras * (detras + 0.2) + lado * lat + Vector3.UP * (float(cj.alto) + asoma * 0.4)
+			orden.append(i)
+	orden.shuffle()
+	var pose := {}
+	for ci in orden:
+		var partes: Array = ["hocico", "cola"]               # siempre DE PERFIL por un lado de la caja
+		partes.shuffle()
+		for pa in partes:
+			pose = _pose(int(ci), String(pa))
+			if not pose.is_empty():
+				_caja = int(ci)
+				_parte = String(pa)
+				break
+		if not pose.is_empty():
+			break
+	if pose.is_empty():                                   # (no deberia pasar) se queda donde estaba
+		_estado = "asoma"
+		_asoma_t = 0.0
+		return
+	var pos: Vector3 = pose.pos
+	var mira: Vector3 = pose.mira
+	_cabeceo = float(pose.cabeceo)
+	_parte_pos = pose.punto
+	_parte_pos2 = pose.punto2
 	_estado = "corre"
 	bicho.reproducir("dodge", 1.0, 0.05)
 	bicho._sfx("sacudida", -6.0)
@@ -712,6 +671,40 @@ func _a_caja() -> void:
 		_asoma_t = 0.0
 		_auto_clic = _rng.randf_range(1.2, 3.0) if _rng.randf() < 0.75 else 99.0   # pruebas: a veces lo deja salir
 		_estado = "asoma")
+
+
+## Con su postura REAL (la animacion la cambia un poco): si no se le ve, sale un poco mas por el lado
+## de la caja; si se le ve demasiado, se mete. Y el sitio del clic es lo que de verdad asoma.
+func _ajustar_asomo(corregir: bool) -> void:
+	if bicho.skel == null or _caja < 0:
+		return
+	var sk: Skeleton3D = bicho.skel
+	var cj: Dictionary = _cajas[_caja]
+	var centro: Vector3 = cj.pos + Vector3.UP * float(cj.alto) * 0.5
+	var vistos: Array = []
+	for i in sk.get_bone_count():
+		var w: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
+		if not _tapado(w):
+			vistos.append(w)
+	if corregir:
+		var lado: Vector3 = (cj.nodo as Node3D).global_transform.basis.x.normalized()
+		var signo := signf((_parte_pos - cj.pos).dot(lado))
+		if signo == 0.0:
+			signo = 1.0
+		if vistos.size() < 2:
+			bicho.position += lado * signo * 0.03
+		elif vistos.size() > 6:
+			bicho.position -= lado * signo * 0.03
+	if vistos.is_empty():
+		return
+	var p1 := Vector3.ZERO
+	var p2: Vector3 = vistos[0]
+	for v in vistos:
+		p1 += v
+		if (v as Vector3).distance_to(centro) > p2.distance_to(centro):
+			p2 = v
+	_parte_pos = p1 / vistos.size()
+	_parte_pos2 = p2
 
 
 ## Lleva 5 s asomado sin que le des: sale de la caja y te ataca
@@ -730,17 +723,146 @@ func _salir() -> void:
 		_atacar())
 
 
-## Visto desde el visor, ¿la caja tapa este punto? (el rayo de la camara al punto cruza su silueta)
-func _oculto(p: Vector3, cj: Dictionary, n: Vector3, lado: Vector3) -> bool:
+## Una postura tras la caja ci asomando esa parte, o {} si no hay ninguna que se vea bien
+func _pose(ci: int, parte: String) -> Dictionary:
+	var cj: Dictionary = _cajas[ci]
+	var nodo: Node3D = cj.nodo
+	var lado := nodo.global_transform.basis.x.normalized()   # a lo ancho de la caja
+	var atras := -nodo.global_transform.basis.z.normalized() # (el frente +Z mira hacia ti)
+	var w: float = cj.ancho
+	var medio: float = float(_dim.ancho) * 0.5
+	var alto: float = _dim.alto
+	var zmx: float = _dim.zmax
+	var zmn: float = _dim.zmin
+	var detras: float = float(cj.fondo) * 0.5 + 0.06
+	# su silueta vista desde arriba (morro y cola estrechos, el cuerpo con las patas ancho)
+	var silueta: Array = [Vector2(0.0, zmx), Vector2(medio * 0.45, zmx * 0.75), Vector2(-medio * 0.45, zmx * 0.75),
+		Vector2(medio, zmx * 0.35), Vector2(-medio, zmx * 0.35), Vector2(medio, zmn * 0.25), Vector2(-medio, zmn * 0.25),
+		Vector2(medio * 0.9, zmn * 0.8), Vector2(-medio * 0.9, zmn * 0.8), Vector2(0.0, zmn)]   # la cola se enrosca a los lados
+	var opciones: Array = []
+	if parte != "cabeza":
+		# GIRADO cada vez distinto, con la punta (morro o cola) hacia la esquina por la que asoma
+		var punta2 := Vector2(0.0, zmx) if parte == "hocico" else Vector2(0.0, zmn)
+		var punta_h := alto * (0.55 if parte == "hocico" else 0.3)
+		for sgn in [1.0, -1.0]:
+			var s: Vector3 = lado * sgn
+			for k in 14:
+				var th := deg_to_rad(_rng.randf_range(10.0, 80.0))
+				var m: Vector3 = (-atras * cos(th) + s * sin(th)).normalized() if parte == "hocico" \
+					else (atras * cos(th) - s * sin(th)).normalized()
+				var ejex := Vector3(m.z, 0, -m.x)
+				var hacia_dentro: Vector3 = -m if parte == "hocico" else m
+				var cerca := -INF
+				for q in silueta:
+					cerca = maxf(cerca, (ejex * q.x + m * q.y).dot(-atras))
+				var buenas: Array = []
+				var lat := w * 0.5 - 0.7
+				while lat < w * 0.5 + 1.0:
+					var base: Vector3 = cj.pos + atras * (detras + cerca) + s * lat
+					var tip: Vector3 = base + ejex * punta2.x + m * punta2.y + Vector3.UP * punta_h
+					var tip2: Vector3 = tip + hacia_dentro * 0.16
+					if not _tapado(tip) and not _tapado(tip2):     # la punta SE VE (nada la tapa)
+						var ok := true
+						for q in silueta:
+							var pq: Vector3 = base + ejex * q.x + m * q.y
+							if Vector2(pq.x - tip.x, pq.z - tip.z).length() < 0.42:
+								continue                          # cerca de la punta: puede asomar
+							for hh in [0.12, 0.55, 0.95]:
+								if not _tapado(pq + Vector3.UP * alto * hh):
+									ok = false
+									break
+							if not ok:
+								break
+						if not ok:
+							break                                 # mas fuera asomaria aun mas cuerpo
+						buenas.append({"pos": base, "mira": m, "cabeceo": 0.0, "punto": tip, "punto2": tip2,
+							"centro": cj.pos + Vector3.UP * float(cj.alto) * 0.5})
+					lat += 0.04
+				if buenas.size() >= 2:                        # que asome algo (no solo un pelo)
+					opciones.append(buenas[mini(buenas.size() - 1, 1 + _rng.randi() % 3)])
+	else:
+		# CABEZA por encima: se empina con el morro hacia arriba (el cuerpo queda abajo, tapado por la caja)
+		for k in 12:
+			var giro := deg_to_rad(_rng.randf_range(-25.0, 25.0))
+			var m: Vector3 = (-atras * cos(giro) + lado * sin(giro)).normalized()
+			var cab := deg_to_rad(_rng.randf_range(22.0, 34.0)) * (1.0 if k % 2 == 0 else -1.0)   # (vale el que asome)
+			var asoma := _rng.randf_range(0.2, 0.3)
+			var lat := _rng.randf_range(-1.0, 1.0) * maxf(w * 0.5 - medio - 0.05, 0.0)
+			var top_y := alto * cos(-cab) + zmx * 0.8 * sin(-cab)
+			var pos: Vector3 = cj.pos + atras * (detras + zmx * cos(-cab)) + lado * lat + Vector3.UP * (float(cj.alto) + asoma - top_y)
+			var tip: Vector3 = cj.pos + atras * (detras + 0.2) + lado * lat + Vector3.UP * (float(cj.alto) + asoma * 0.55)
+			var tip2: Vector3 = tip + atras * 0.15
+			if not _tapado(tip) and not _tapado(tip2):
+				opciones.append({"pos": pos, "mira": m, "cabeceo": cab, "punto": tip, "punto2": tip2,
+					"centro": cj.pos + Vector3.UP * float(cj.alto) * 0.5})
+	# la prueba de verdad: se le pone en esa postura y se miran sus HUESOS desde el visor
+	opciones.shuffle()
+	for op in opciones:
+		var v := _validar(op)
+		if not v.is_empty():
+			op.punto = v.p1
+			op.punto2 = v.p2
+			return op
+	return {}
+
+
+## Le pone un instante en la postura y mira que huesos se ven desde el visor: tiene que verse alguno (asoma de
+## verdad) y pocos (solo un trocito). Devuelve donde hay que hacer clic (lo que se ve), o {} si no vale
+func _validar(op: Dictionary) -> Dictionary:
+	if _huesos_idle.is_empty():
+		return {"p1": op.punto, "p2": op.punto2}
+	# se le coloca A MANO (sin mover el nodo: su esqueleto no se recolocaria hasta el siguiente fotograma)
+	var mira: Vector3 = op.mira
+	var tr := Transform3D(Basis.from_euler(Vector3(float(op.cabeceo), atan2(mira.x, mira.z), 0.0)), op.pos)
+	var centro: Vector3 = op.centro
+	var vistos: Array = []
+	var n := _huesos_idle.size()
+	for q in _huesos_idle:
+		var w: Vector3 = tr * q
+		# con MARGEN: tiene que seguir viendose 10 cm mas hacia la caja (al respirar se mueve un poco)
+		if not _tapado(w) and not _tapado(w + (centro - w).normalized() * 0.1):
+			vistos.append(w)
+	if vistos.is_empty() or vistos.size() > maxi(2, int(n * 0.14)):
+		return {}
+	var c := Vector3.ZERO
+	for w in vistos:
+		c += w
+	c /= vistos.size()
+	var lejos: Vector3 = c
+	for w in vistos:
+		if (w as Vector3).distance_to(c) > lejos.distance_to(c):
+			lejos = w
+	return {"p1": c, "p2": lejos}
+
+
+## Visto desde el visor, ¿algo tapa este punto? El rayo de la camara al punto contra TODAS las cajas, el poste
+## y la caja electrica (cajas exactas: se pasa el rayo a su espacio y se cruza con su caja)
+func _tapado(p: Vector3) -> bool:
 	var c := cam.global_position
-	var den := (p - c).dot(n)
-	if den <= 0.001:
-		return false
-	var t: float = (cj.pos as Vector3 - c).dot(n) / den
-	if t > 1.0:
-		return false                                       # esta por delante de la caja
-	var x := c + (p - c) * t
-	return absf((x - cj.pos).dot(lado)) <= float(cj.ancho) * 0.5 and x.y <= float(cj.alto) and x.y >= -0.05
+	for o in _obstaculos:
+		var inv: Transform3D = o.inv
+		var h: Vector3 = o.h
+		var a: Vector3 = inv * c
+		var d: Vector3 = inv * p - a
+		var t0 := 0.0
+		var t1 := 0.995
+		var choca := true
+		for ax in 3:
+			if absf(d[ax]) < 0.00001:
+				if absf(a[ax]) > h[ax]:
+					choca = false
+					break
+			else:
+				var ta: float = (-h[ax] - a[ax]) / d[ax]
+				var tb: float = (h[ax] - a[ax]) / d[ax]
+				t0 = maxf(t0, minf(ta, tb))
+				t1 = minf(t1, maxf(ta, tb))
+				if t0 > t1:
+					choca = false
+					break
+		if choca:
+			return true
+	return false
 
 
 func _centro_pantalla() -> Vector2:
@@ -876,6 +998,7 @@ func _debilitar(delta: float) -> void:
 	if _estado != "asoma":
 		return
 	_asoma_t += delta
+	_ajustar_asomo(_asoma_t < 1.0)
 	if _auto and _asoma_t >= _auto_clic:
 		_clic(_centro_pantalla())
 	elif _asoma_t >= T_ASOMA:
@@ -938,8 +1061,11 @@ func _clic(pos: Vector2) -> void:
 		return
 	if cam.is_position_behind(_parte_pos):
 		return
-	var r := clampf(75.0 * 4.0 / maxf(cam.global_position.distance_to(_parte_pos), 0.5), 45.0, 110.0)
-	if pos.distance_to(cam.unproject_position(_parte_pos)) > r:
+	var r := clampf(95.0 * 4.0 / maxf(cam.global_position.distance_to(_parte_pos), 0.5), 60.0, 130.0)
+	var a := cam.unproject_position(_parte_pos)
+	var b := cam.unproject_position(_parte_pos2)
+	var mas_cerca: float = Geometry2D.get_closest_point_to_segment(pos, a, b).distance_to(pos)
+	if mas_cerca > r:                                  # en cualquier sitio de lo que asoma (con margen)
 		return
 	# DESCARGA
 	_estado = "golpe"
