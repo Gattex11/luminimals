@@ -474,9 +474,10 @@ func _vista_3d(d: Dictionary) -> Control:
 	if not b.cargar(base_dir.path_join(glb)):
 		push_error("No se pudo cargar " + glb)
 		return cont
-	var ficha: Dictionary = Bestiario.LINEAS[int(d.linea)].fichas[int(d.ficha)]
-	if not d.oscuro and ficha.has("escala"):          # el mismo tamano que en el bestiario (p. ej. el Isopod Pup)
-		b.escala = float(ficha.escala)
+	var lu: Dictionary = DatosCombate.LUCHADORES[id]
+	if lu.has("escala_combate"):                      # su TAMANO REAL: el de la arena (sin ajustes a mano)
+		var ec: Array = lu.escala_combate
+		b.escala = float(ec[-1] if d.oscuro else ec[int(d.ficha)])
 		b.cuerpo.scale = Vector3.ONE * b.escala
 	var bb_ = b
 	b.ap.animation_finished.connect(func(n):          # tras su idle action vuelve al idle
@@ -494,10 +495,11 @@ func _vista_3d(d: Dictionary) -> Control:
 	return cont
 
 
-## MISMA ESCALA PARA TODOS (respeta los tamanos entre Luminimals): metros reales x K_FICHA, asi un Max llena el
-## aro y un Pup sale mas pequeno. Solo si algo no cabe en la caja de 2,6 x 1,65 se encoge para que quepa.
+## MISMA ESCALA PARA TODOS, pensada para los Pup: cada uno con su TAMANO REAL (el de la arena) x K_FICHA, y el
+## estandar es el LIGHTDROG PUP, que llena el aro (1,87 m de largo -> 2,6). Asi el Skylance Pup (1,16 m) y el
+## Isopod Pup (1,13 m) salen en su proporcion. Solo lo que no cabe en la caja de 2,6 x 1,65 (Colt, Max) se encoge.
 ## Se mide con los HUESOS ya en su pose de idle (la caja de la malla con piel no lleva la escala del esqueleto)
-const K_FICHA := 0.68                                 # un Max (~3,9 m de largo) ocupa la caja de 2,6 m
+const K_FICHA := 1.39
 func _encajar(b: Node3D) -> void:
 	if not is_instance_valid(b) or not b.is_inside_tree():
 		return
