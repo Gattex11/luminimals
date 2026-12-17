@@ -55,6 +55,11 @@ var _velraton := 0.0                           # px/s (suavizado)
 var _mov := 0.0                                # px movidos este fotograma
 var _temblor := 0.0
 var _pulsado := false
+## CAPTURA EXIGENTE: hay que mantener el clic sobre el Luminimal mientras forcejea hasta llenar el anillo
+## (soltar y volver a pulsar: no vale el clic que ya tenias pulsado). Si te sales o sueltas, el anillo baja.
+const DRENA_CAPTURA := 0.35                     # lo que baja el anillo por segundo fuera de el
+var _cap_listo := false
+const TIEMPO_CAPTURA := 4.5                     # s manteniendo el clic encima (antes de que llegue a la grieta)
 var _clic := false                             # flanco: se acaba de pulsar
 var _auto := false
 var _capturas: Array = []
@@ -1013,7 +1018,8 @@ func _empieza_captura() -> void:
 	bicho.rotation.y = atan2(d.x, d.z)
 	bicho.reproducir("walk", 0.7, 0.3)
 	_pulsado = false
-	_decir("¡Captúralo!", "Haz clic sobre él  ·  acércate con suavidad")
+	_cap_listo = false
+	_decir("¡Captúralo!", "Mantén el clic sobre él  ·  síguelo con suavidad")
 	_callar(2.5)
 
 
@@ -1029,12 +1035,19 @@ func _capturar(delta: float) -> void:
 	bicho.rotation.y = lerp_angle(bicho.rotation.y, atan2(d.x, d.z), clampf(delta * 3.0, 0, 1))
 	if _auto:
 		_pulsado = true
+		_cap_listo = true
 	var raton: Vector2 = hud.punto if _auto else get_viewport().get_mouse_position()
-	var dentro: bool = hud.punto.x > -900 and raton.distance_to(hud.punto) < hud.radio * 1.1
+	var dentro: bool = hud.punto.x > -900 and raton.distance_to(hud.punto) < hud.radio * 0.9
 	if _velraton > SUSTO_CAPTURA and not _auto:
 		_asustado()
 		return
-	if _pulsado and dentro:                      # un clic encima basta
+	if not _pulsado:
+		_cap_listo = true                         # hay que SOLTAR y volver a pulsar: el clic de antes no vale
+	if _cap_listo and _pulsado and dentro:        # MANTENER el clic encima: el anillo verde se llena
+		captura = minf(1.0, captura + delta / TIEMPO_CAPTURA)
+	else:                                         # si te sales o sueltas, baja
+		captura = maxf(0.0, captura - delta * DRENA_CAPTURA)
+	if captura >= 1.0:
 		_capturado()
 
 

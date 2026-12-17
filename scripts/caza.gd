@@ -51,6 +51,11 @@ var ayuda: Label
 var ayuda_panel: PanelContainer
 var _atacando := false
 var _pulsado := false
+## CAPTURA EXIGENTE: hay que mantener el clic sobre el Luminimal mientras forcejea hasta llenar el anillo
+## (soltar y volver a pulsar: no vale el clic que ya tenias pulsado). Si te sales o sueltas, el anillo baja.
+const DRENA_CAPTURA := 0.35                     # lo que baja el anillo por segundo fuera de el
+var _cap_listo := false
+const TIEMPO_CAPTURA := 4.0                     # s manteniendo el clic encima
 var _auto := false
 var _capturas: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -744,28 +749,37 @@ func _debilitado() -> void:
 	captura = 0.0
 	bicho.reproducir("defeat", 0.7, 0.1)
 	bicho._sfx("gimoteo", 0.0)
-	_decir("¡Está débil!", "¡Haz clic sobre él para capturarlo!")
+	_decir("¡Está débil!", "¡Mantén el clic sobre él hasta llenar el anillo!")
 	_ayuda_fase("captura")
 	_doctora("«¡Ahora! ¡Captúralo!»")
 	_pulsado = false
+	_cap_listo = false
 	_leer("captura", func(): pass)
 
 
 func _capturar(delta: float) -> void:
 	var raton := get_viewport().get_mouse_position()
-	var encima: bool = raton.distance_to(visor.punto) < visor.radio * 1.1
+	var dentro: bool = raton.distance_to(visor.punto) < visor.radio * 0.9
 	if _auto:
-		encima = true
+		dentro = true
 		_pulsado = true
-	if _pulsado and encima:                      # un clic encima basta
+		_cap_listo = true
+	if not _pulsado:
+		_cap_listo = true                         # hay que SOLTAR y volver a pulsar: el clic de antes no vale
+	if _cap_listo and _pulsado and dentro:        # MANTENER el clic encima: el anillo verde se llena
+		captura = minf(1.0, captura + delta / TIEMPO_CAPTURA)
+	else:                                         # si te sales o sueltas, baja
+		captura = maxf(0.0, captura - delta * DRENA_CAPTURA)
+	if captura >= 1.0:
 		_capturado()
 		return
-	# forcejea: pequenos tirones
-	if fmod(_t, 0.9) < delta:
+	# forcejea: tirones fuertes a los lados (hay que seguirlo con el raton)
+	if fmod(_t, 0.75) < delta:
 		bicho._sfx("grunido_corto", -6.0)
 		var tw := create_tween()
-		tw.tween_property(bicho.cuerpo, "position", Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.1, 0.1)), 0.12)
-		tw.tween_property(bicho.cuerpo, "position", Vector3.ZERO, 0.2)
+		tw.tween_property(bicho.cuerpo, "position", Vector3(_rng.randf_range(-0.55, 0.55), 0, _rng.randf_range(-0.25, 0.25)), 0.14)
+		tw.tween_interval(0.3)
+		tw.tween_property(bicho.cuerpo, "position", Vector3.ZERO, 0.25)
 
 
 func _capturado() -> void:
