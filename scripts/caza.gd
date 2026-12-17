@@ -15,11 +15,11 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo y aparecerá.\n\n2 · COMBATE — Cuando su anillo brille en CIAN («¡CLIC AHORA!»), haz clic sobre él: 3 descargas lo debilitan. Bordes ROJOS = va a atacarte: mantén ESPACIO para cubrirte. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, haz clic sobre él y ¡es tuyo!"
+const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo y aparecerá.\n\n2 · COMBATE — Cuando su anillo brille en CIAN («¡CLIC AHORA!»), haz clic sobre él: 5 descargas lo debilitan. Bordes ROJOS = va a atacarte: mantén ESPACIO para cubrirte. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, se transforma en luz solo y ¡es tuyo!"
 const PUP := "criaturas/propias/perro_dragon1.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
-const GOLPES := 3
+const GOLPES := 5                          # descargas para debilitarlo (luego se captura solo)
 const ALTURA_OJO := 1.55
 
 var base_dir := ""
@@ -51,11 +51,6 @@ var ayuda: Label
 var ayuda_panel: PanelContainer
 var _atacando := false
 var _pulsado := false
-## CAPTURA EXIGENTE: hay que mantener el clic sobre el Luminimal mientras forcejea hasta llenar el anillo
-## (soltar y volver a pulsar: no vale el clic que ya tenias pulsado). Si te sales o sueltas, el anillo baja.
-const DRENA_CAPTURA := 0.35                     # lo que baja el anillo por segundo fuera de el
-var _cap_listo := false
-const TIEMPO_CAPTURA := 4.0                     # s manteniendo el clic encima
 var _auto := false
 var _capturas: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -491,9 +486,9 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Cuando las barras se pongan VERDES, MANTÉN pulsado el clic izquierdo hasta llenar el círculo."
 		"debilitar":
-			t = "CÓMO SE HACE · DEBILITAR\n\n[ESPERA]  Un anillo discontinuo se va cerrando sobre él: está cargando.\n\n[CLIC]  Cuando se ilumine en CIAN y salga «¡CLIC AHORA!», haz clic encima de él. 3 descargas lo dejan débil.\n\n[ESPACIO]  Bordes ROJOS = va a atacarte. Mantén Espacio para cubrirte.\n\n[BATERÍA]  Si llega a 0, se escapa y hay que volver a rastrearlo."
+			t = "CÓMO SE HACE · DEBILITAR\n\n[ESPERA]  Un anillo discontinuo se va cerrando sobre él: está cargando.\n\n[CLIC]  Cuando se ilumine en CIAN y salga «¡CLIC AHORA!», haz clic encima de él. 5 descargas lo dejan débil.\n\n[ESPACIO]  Bordes ROJOS = va a atacarte. Mantén Espacio para cubrirte.\n\n[BATERÍA]  Si llega a 0, se escapa y hay que volver a rastrearlo."
 		"captura":
-			t = "CÓMO SE HACE · CAPTURA\n\n[MANTÉN CLIC]  Deja el clic izquierdo pulsado con el ratón encima de él.\n\n[SIGUE]  Se sacude para escapar: síguelo con el ratón. Si te sales, el anillo verde baja.\n\n[LLENO]  Cuando el anillo se complete, ¡es tuyo!"
+			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda débil, se transforma en luz y ¡es tuyo!"
 		_:
 			t = ""
 	ayuda.text = t
@@ -749,37 +744,23 @@ func _debilitado() -> void:
 	captura = 0.0
 	bicho.reproducir("defeat", 0.7, 0.1)
 	bicho._sfx("gimoteo", 0.0)
-	_decir("¡Está débil!", "¡Mantén el clic sobre él hasta llenar el anillo!")
+	_decir("¡Está débil!", "")
 	_ayuda_fase("captura")
 	_doctora("«¡Ahora! ¡Captúralo!»")
 	_pulsado = false
-	_cap_listo = false
-	_leer("captura", func(): pass)
+	get_tree().create_timer(1.4).timeout.connect(func():       # se CAPTURA SOLO: sin clic, se transforma en luz
+		if fase == "captura":
+			_capturado())
 
 
 func _capturar(delta: float) -> void:
-	var raton := get_viewport().get_mouse_position()
-	var dentro: bool = raton.distance_to(visor.punto) < visor.radio * 0.9
-	if _auto:
-		dentro = true
-		_pulsado = true
-		_cap_listo = true
-	if not _pulsado:
-		_cap_listo = true                         # hay que SOLTAR y volver a pulsar: el clic de antes no vale
-	if _cap_listo and _pulsado and dentro:        # MANTENER el clic encima: el anillo verde se llena
-		captura = minf(1.0, captura + delta / TIEMPO_CAPTURA)
-	else:                                         # si te sales o sueltas, baja
-		captura = maxf(0.0, captura - delta * DRENA_CAPTURA)
-	if captura >= 1.0:
-		_capturado()
-		return
-	# forcejea: tirones fuertes a los lados (hay que seguirlo con el raton)
-	if fmod(_t, 0.75) < delta:
+	# (se captura solo al quedar debil: aqui solo forcejea un momento)
+	# forcejea: pequenos tirones
+	if fmod(_t, 0.9) < delta:
 		bicho._sfx("grunido_corto", -6.0)
 		var tw := create_tween()
-		tw.tween_property(bicho.cuerpo, "position", Vector3(_rng.randf_range(-0.55, 0.55), 0, _rng.randf_range(-0.25, 0.25)), 0.14)
-		tw.tween_interval(0.3)
-		tw.tween_property(bicho.cuerpo, "position", Vector3.ZERO, 0.25)
+		tw.tween_property(bicho.cuerpo, "position", Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.1, 0.1)), 0.12)
+		tw.tween_property(bicho.cuerpo, "position", Vector3.ZERO, 0.2)
 
 
 func _capturado() -> void:

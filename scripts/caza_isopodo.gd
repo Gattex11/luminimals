@@ -16,7 +16,7 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: deja el ratón QUIETO y sin clic hasta que se abra.\n\n3 · CAPTURA — Saldrá hacia una grieta: acércate con suavidad (un tirón lo asusta) y haz clic sobre él antes de que llegue."
+const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: deja el ratón QUIETO y sin clic hasta que se abra.\n\n3 · CAPTURA — En cuanto se abra, se transforma en luz solo y ¡es tuyo!"
 const ISOPOD := "criaturas/propias/isopod_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -26,9 +26,9 @@ const POZA := Vector3(0.3, 0.0, -4.2)           # centro de la poza
 const R_POZA := 2.6
 const N_PIEDRAS := 8
 const T_MAREA := 70.0                          # segundos hasta que sube la marea
-const T_CALMA := 5.0                           # segundos de quietud para que se abra
+const T_CALMA := 7.0                           # segundos de quietud para que se abra (luego se captura solo)
 const VEL_ISO := 0.2                           # m/s hacia la grieta
-const SUSTO_CALMA := 260.0                     # px/s de raton que le asustan mientras esta en bola
+const SUSTO_CALMA := 200.0                     # px/s de raton que le asustan mientras esta en bola
 const SUSTO_CAPTURA := 900.0                   # px/s: un tiron que lo vuelve a cerrar
 const AGUA_Y := -0.1
 
@@ -55,11 +55,6 @@ var _velraton := 0.0                           # px/s (suavizado)
 var _mov := 0.0                                # px movidos este fotograma
 var _temblor := 0.0
 var _pulsado := false
-## CAPTURA EXIGENTE: hay que mantener el clic sobre el Luminimal mientras forcejea hasta llenar el anillo
-## (soltar y volver a pulsar: no vale el clic que ya tenias pulsado). Si te sales o sueltas, el anillo baja.
-const DRENA_CAPTURA := 0.35                     # lo que baja el anillo por segundo fuera de el
-var _cap_listo := false
-const TIEMPO_CAPTURA := 4.5                     # s manteniendo el clic encima (antes de que llegue a la grieta)
 var _clic := false                             # flanco: se acaba de pulsar
 var _auto := false
 var _capturas: Array = []
@@ -733,7 +728,7 @@ func _ayuda_fase(f: String) -> void:
 		"calma":
 			t = "CÓMO SE HACE · CALMA\n\n[QUIETO]  Se ha cerrado en una bola. Deja el ratón QUIETO y no hagas clic.\n\n[CALMA]  La barra se llena mientras estés tranquilo. Si te mueves deprisa, se vacía.\n\n[PULSO]  La rayita de abajo dice lo brusco que te mueves: que no se ponga roja."
 		"captura":
-			t = "CÓMO SE HACE · CAPTURA\n\n[MANTÉN CLIC]  Deja el clic izquierdo pulsado con el ratón encima de él.\n\n[SUAVE]  Síguelo despacio: un tirón brusco lo vuelve a cerrar en bola.\n\n[GRIETA]  Si llega a la grieta, se escapa y se esconde bajo otra piedra."
+			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
 	ayuda_panel.visible = false                  # sin carteles por fase: no cortan el ritmo de la caza
 	if t != "":
@@ -1018,8 +1013,10 @@ func _empieza_captura() -> void:
 	bicho.rotation.y = atan2(d.x, d.z)
 	bicho.reproducir("walk", 0.7, 0.3)
 	_pulsado = false
-	_cap_listo = false
-	_decir("¡Captúralo!", "Mantén el clic sobre él  ·  síguelo con suavidad")
+	get_tree().create_timer(1.2).timeout.connect(func():       # se CAPTURA SOLO: sin clic, se transforma en luz
+		if fase == "captura":
+			_capturado())
+	_decir("¡Se ha abierto!", "")
 	_callar(2.5)
 
 
@@ -1033,22 +1030,7 @@ func _capturar(delta: float) -> void:
 	p.y = _suelo(p.x, p.z)
 	bicho.position = p
 	bicho.rotation.y = lerp_angle(bicho.rotation.y, atan2(d.x, d.z), clampf(delta * 3.0, 0, 1))
-	if _auto:
-		_pulsado = true
-		_cap_listo = true
-	var raton: Vector2 = hud.punto if _auto else get_viewport().get_mouse_position()
-	var dentro: bool = hud.punto.x > -900 and raton.distance_to(hud.punto) < hud.radio * 0.9
-	if _velraton > SUSTO_CAPTURA and not _auto:
-		_asustado()
-		return
-	if not _pulsado:
-		_cap_listo = true                         # hay que SOLTAR y volver a pulsar: el clic de antes no vale
-	if _cap_listo and _pulsado and dentro:        # MANTENER el clic encima: el anillo verde se llena
-		captura = minf(1.0, captura + delta / TIEMPO_CAPTURA)
-	else:                                         # si te sales o sueltas, baja
-		captura = maxf(0.0, captura - delta * DRENA_CAPTURA)
-	if captura >= 1.0:
-		_capturado()
+	# (se captura solo en cuanto se abre: no da tiempo a llegar a la grieta)
 
 
 ## Un tiron brusco: se vuelve a cerrar en bola (pierde algo de lo que llevabas)

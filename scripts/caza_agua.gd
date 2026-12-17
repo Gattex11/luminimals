@@ -20,14 +20,14 @@ const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
 const ORO := Color("#ffd86b")
 const N_AROS := 12
-const MIN_AROS := 7
+const MIN_AROS := 9                   # aros minimos para que se agote (luego se captura solo)
 const RADIO_ARO := 1.55
 const VEL := 12.5                      # m/s por el recorrido
 const VENTAJA := 10.0                  # metros que te saca el pez
 const MAX_OFF := 3.8                   # cuanto te puedes apartar de la linea del recorrido
 const ALTURA_INI := -8.0
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 7 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, haz clic sobre él y ¡es tuyo!"
+const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 9 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
 
 var base_dir := ""
 var cam: Camera3D
@@ -64,10 +64,6 @@ var _pez_salto := false
 var _yo_bajo := true
 var _k_agua := 1.0                     # 1 bajo el agua, 0 fuera (suavizado)
 var _pulsado := false
-## CAPTURA EXIGENTE: hay que mantener el clic sobre el Luminimal mientras forcejea hasta llenar el anillo
-## (soltar y volver a pulsar: no vale el clic que ya tenias pulsado). Si te sales o sueltas, el anillo baja.
-const DRENA_CAPTURA := 0.35                     # lo que baja el anillo por segundo fuera de el
-var _cap_listo := false
 var _auto := false
 var _desde := ""
 var _capturas: Array = []
@@ -1129,7 +1125,7 @@ func _ayuda_fase(f: String) -> void:
 		"aros":
 			t = "CÓMO SE HACE · RECORRIDO DE AROS\n\n[AVANZAS SOLO]  El visor sigue al Skylance. Tú solo te mueves a los lados y arriba/abajo.\n\n[RATÓN o WASD]  Pon el punto blanco del centro DENTRO de cada aro de luz que deja a su paso.\n\n[MÍNIMO %d]  Cruza al menos %d de los %d aros o se te escapará. Cada aro te da un empujón." % [MIN_AROS, MIN_AROS, N_AROS]
 		"captura":
-			t = "CÓMO SE HACE · CAPTURA\n\n[MANTÉN CLIC]  Deja el clic izquierdo pulsado con el ratón encima de él.\n\n[SIGUE]  Se sacude para escapar: síguelo con el ratón.\n\n[AROS]  Cuantos más aros cruzaste, más rápido se llena el anillo."
+			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda agotado, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
 	ayuda_panel.visible = false                  # sin carteles por fase: no cortan el ritmo de la caza
 	if t != "":
@@ -1531,12 +1527,13 @@ func _agotado() -> void:
 	bicho.reproducir("idle", 1.0, 0.4)
 	_mira_fin = p + Vector3(0, 0.35 * bicho.escala, 0)
 	_forcejeo_t = 0.8
-	_decir("¡Está agotado!", "¡Mantén el clic sobre él hasta llenar el anillo!")
+	_decir("¡Está agotado!", "")
 	_pulsado = false
-	_cap_listo = false
 	_doctora("«¡Lo has cansado! ¡Ahora, captúralo!»")
 	_ayuda_fase("captura")
-	_leer("captura", func(): pass)
+	get_tree().create_timer(1.6).timeout.connect(func():       # se CAPTURA SOLO: sin clic, se transforma en luz
+		if fase == "captura":
+			_capturado())
 
 
 func _capturar(delta: float) -> void:
@@ -1560,20 +1557,7 @@ func _capturar(delta: float) -> void:
 		if _rng.randf() < 0.4:
 			bicho.reproducir("dodge", 1.2, 0.05)
 			bicho._sfx("aleteo", -2.0)
-	if _auto:
-		_pulsado = true
-		_cap_listo = true
-	var raton: Vector2 = hud.punto if _auto else get_viewport().get_mouse_position()
-	var dentro: bool = hud.punto.x > -900 and raton.distance_to(hud.punto) < hud.radio * 0.9
-	var tiempo := clampf(5.5 - 0.15 * aciertos, 3.7, 5.5)   # cuantos mas aros cruzaste, antes se llena
-	if not _pulsado:
-		_cap_listo = true                         # hay que SOLTAR y volver a pulsar: el clic de antes no vale
-	if _cap_listo and _pulsado and dentro:        # MANTENER el clic encima: el anillo verde se llena
-		captura = minf(1.0, captura + delta / tiempo)
-	else:                                         # si te sales o sueltas, baja
-		captura = maxf(0.0, captura - delta * DRENA_CAPTURA)
-	if captura >= 1.0:
-		_capturado()
+	# (se captura solo al quedar agotado)
 
 
 func _capturado() -> void:
