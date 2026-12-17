@@ -4,8 +4,9 @@ extends Node3D
 ## marcados con estrellas:
 ##   · HISTORIA (dorado): capitulos para avanzar (cazar criaturas nuevas)
 ##   · COMBATE  (rojo):   sitios para pelear y ganar chispas
-## Se desbloquean segun el progreso (user://progreso.json). Arrastra para girar, rueda para acercar, clic en un
-## destino para ver su ficha y «Viajar».
+## Se desbloquean segun el progreso (user://progreso.json): los bloqueados NO salen en el mapa hasta que se abren.
+## No se gira a mano ni hay lineas entre destinos: las flechas (o <- ->) llevan la camara sola al destino mas
+## cercano hacia ese lado (si no hay ninguno, da la vuelta). Clic en un destino para elegirlo; Enter para viajar.
 ## Pruebas: --captura=t1,t2 (capturas/mapa_XX.png) --elegir=<id> (abre esa ficha) --ir (y viaja) --bienvenida (tarjeta de Irene)
 
 const Ic := preload("res://scripts/ic.gd")      # iconos propios (sin emojis)
@@ -50,7 +51,6 @@ const LUGARES := [
 	 "lat": 23.5, "lon": 12.0, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Un mar de dunas en pleno Sáhara que brilla de noche. La siguiente señal viene de algún lugar bajo la arena…"},
 ]
-const RUTA := ["patio", "arrecife", "coliseo", "dunas"]      # el camino de la historia (se dibuja sobre el planeta)
 
 var progreso: Dictionary = {}
 var cam: Camera3D
@@ -116,7 +116,6 @@ func _ready() -> void:
 	_cielo()
 	_planeta()
 	_destinos()
-	_ruta()
 	_ui()
 	# destinos recien desbloqueados: se celebran una vez
 	var vistos: Array = progreso.get("lugares_vistos", [])
@@ -142,8 +141,8 @@ func _ready() -> void:
 			if LUGARES[i].tipo == "historia" and pins[i].estado == "libre":
 				ini = i
 				break
-	if ini < 0:
-		ini = 0
+	if ini < 0 or not pins[ini].ve:
+		ini = _pin_id("patio")                          # siempre abierto
 	var d0: Vector3 = pins[ini].dir
 	yaw = atan2(d0.x, d0.z) + 0.9
 	pitch = asin(d0.y) * 0.6
@@ -394,7 +393,10 @@ func _destinos() -> void:
 		et.position.y = 0.98
 		et.double_sided = false
 		nodo.add_child(et)
-		pins.append({"lugar": l, "nodo": nodo, "cabeza": cabeza, "aro": aro, "etiqueta": et, "dir": d, "col": col, "estado": est})
+		var ve := est in ["libre", "hecho"]           # los bloqueados y los que aun no existen no salen en el mapa
+		nodo.visible = ve
+		pins.append({"lugar": l, "nodo": nodo, "cabeza": cabeza, "aro": aro, "etiqueta": et, "dir": d, "col": col, "estado": est,
+			"ve": ve})
 
 
 ## Estrella de ocho puntas (cuatro largas y cuatro cortas), plana: el marcador de cada destino
@@ -414,35 +416,6 @@ func _estrella(r: float) -> ArrayMesh:
 		st.add_vertex(Vector3(cos(a1), sin(a1), 0) * r1)
 	st.generate_normals()
 	return st.commit()
-
-
-## Camino de la historia: puntitos de luz sobre el planeta (encendidos hasta donde has llegado)
-func _ruta() -> void:
-	for k in RUTA.size() - 1:
-		var a := _pin_id(RUTA[k])
-		var b := _pin_id(RUTA[k + 1])
-		if a < 0 or b < 0:
-			continue
-		var on: bool = pins[b].estado in ["libre", "hecho"]
-		var da: Vector3 = pins[a].dir
-		var db: Vector3 = pins[b].dir
-		var ang := da.angle_to(db)
-		var n := int(ang / 0.035)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		var sp := SphereMesh.new()
-		sp.radius = 0.035; sp.height = 0.07; sp.radial_segments = 8; sp.rings = 4
-		mm.mesh = sp
-		mm.instance_count = n
-		for i in n:
-			var t := (i + 0.5) / n
-			var p := da.slerp(db, t).normalized() * (R * 1.006 + sin(t * PI) * 0.35)
-			mm.set_instance_transform(i, Transform3D(Basis(), p))
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = _mat(ORO if on else GRIS, 1.8 if on else 0.15)
-		mi.transparency = 0.0 if on else 0.5
-		add_child(mi)
 
 
 func _pin_id(id: String) -> int:
@@ -505,7 +478,7 @@ func _ui() -> void:
 	UI.pie(ui, [["B", "Base", _ir_base], ["T", "Tienda", _ir_tienda]], [["Enter", "Entrar", _viajar]], "")
 	UI.flecha(ui, true, func(): _cambiar(-1))
 	UI.flecha(ui, false, func(): _cambiar(1))
-	var pista := FiltroPsp.texto_ayuda(("Arrastra para girar el planeta  ·  rueda: acercar  ·  " + Ic.IZQUIERDA + " " + Ic.DERECHA + ": otro destino"), 18)
+	var pista := FiltroPsp.texto_ayuda((Ic.IZQUIERDA + " " + Ic.DERECHA + ": viajar al destino más cercano por ese lado  ·  rueda: acercar"), 18)
 	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pista.anchor_top = 1; pista.anchor_bottom = 1
 	pista.offset_left = 130; pista.offset_top = -140
@@ -573,11 +546,37 @@ func _ir_tienda() -> void:
 	_ir("res://tienda.tscn")
 
 
-## Flechas laterales / ← →: el destino de al lado
+## Flechas laterales / <- ->: la camara viaja SOLA al destino desbloqueado mas cercano hacia ese lado
+## (k = 1 derecha = este, -1 izquierda = oeste). Si no queda ninguno por ese lado, da la vuelta al planeta.
 func _cambiar(k: int) -> void:
 	if _saliendo or _bienvenida != null or _revelando >= 0:
 		return
-	_seleccionar(posmod(sel + k, pins.size()))
+	var i := _vecino(k)
+	if i >= 0:
+		_seleccionar(i)
+
+
+func _vecino(k: int) -> int:
+	var lon0: float = deg_to_rad(float(pins[sel].lugar.lon))
+	var mejor := -1
+	var md := INF
+	var vuelta := -1                                  # sin nadie a ese lado: el mas lejano (dando la vuelta)
+	var mv := INF
+	for i in pins.size():
+		if i == sel or not pins[i].ve:
+			continue
+		var dl := wrapf(deg_to_rad(float(pins[i].lugar.lon)) - lon0, -PI, PI) * k   # > 0: hacia ese lado
+		if dl > 0.0:
+			var dd: float = pins[sel].dir.angle_to(pins[i].dir)
+			if dd < md:
+				md = dd
+				mejor = i
+		else:
+			var dv := TAU + dl                        # cuanto hay que girar dando la vuelta
+			if dv < mv:
+				mv = dv
+				vuelta = i
+	return mejor if mejor >= 0 else vuelta
 
 
 ## Tarjeta de bienvenida al acabar la intro: que es el mapa, como moverse y a donde ir primero.
@@ -623,7 +622,7 @@ func _mostrar_bienvenida() -> void:
 		+ ("[color=#%s]" + Ic.ROMBO + " Dorado:[/color] misiones de la historia. Así avanzamos.\n") % ORO.to_html(false)
 		+ ("[color=#%s]" + Ic.ROMBO + " Cian:[/color] cazas de otras criaturas.\n") % CIAN.to_html(false)
 		+ ("[color=#%s]" + Ic.ROMBO + " Naranja:[/color] combates para ganar chispas.\n\n") % NARANJA.to_html(false)
-		+ "Arrastra para girar el planeta, usa la rueda para acercarte y pulsa un destino para ver su ficha y viajar. "
+		+ "Usa las flechas para viajar al destino más cercano por ese lado (los nuevos irán apareciendo según avancemos) y pulsa Entrar para ir. "
 		+ "En la [b]Base[/b] te esperan tus criaturas y en la [b]Tienda[/b] puedes gastar las chispas en ataques especiales.")
 	v.add_child(txt)
 	var meta := _lbl(v, 52, Color("#ffe27a"))
@@ -898,6 +897,8 @@ func _pin_bajo(pos: Vector2) -> int:
 	var md := 46.0
 	for i in pins.size():
 		var p: Dictionary = pins[i]
+		if not p.ve:
+			continue
 		var w: Vector3 = p.nodo.global_position + p.dir * 0.6
 		if cam.is_position_behind(w):
 			continue
@@ -943,10 +944,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_dist_obj = clampf(_dist_obj + 0.8, 10.0, 26.0)
 	elif event is InputEventMouseMotion and _arrastrando:
-		var mm := event as InputEventMouseMotion
-		_movido += mm.relative.length()
-		_yaw_obj -= mm.relative.x * 0.006
-		_pitch_obj = clampf(_pitch_obj + mm.relative.y * 0.006, -1.3, 1.3)
+		_movido += (event as InputEventMouseMotion).relative.length()   # el planeta no se gira a mano: las flechas
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
 		if kc == KEY_RIGHT or kc == KEY_LEFT:
