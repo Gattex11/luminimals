@@ -19,15 +19,15 @@ const PEZ := "criaturas/propias/skylance_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
 const ORO := Color("#ffd86b")
-const N_AROS := 12
-const MIN_AROS := 9                   # aros minimos para que se agote (luego se captura solo)
+const N_AROS := 48                    # recorrido 4 veces mas largo (los aros, igual de seguidos)
+const MIN_AROS := 39                  # el 80 %: aros minimos para que se agote (luego se captura solo)
 const RADIO_ARO := 1.55
 const VEL := 12.5                      # m/s por el recorrido
 const VENTAJA := 10.0                  # metros que te saca el pez
 const MAX_OFF := 3.8                   # cuanto te puedes apartar de la linea del recorrido
 const ALTURA_INI := -8.0
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 9 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Es un recorrido largo: cruza al menos 39 de los 48 (el 80 %) o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
 
 var base_dir := ""
 var cam: Camera3D
@@ -180,13 +180,13 @@ class Hud extends Control:
 				draw_string_outline(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, 8, Color(0, 0, 0, 0.7))
 				draw_string(f, tp, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, ORO_UI if aciertos >= minimo else Color.WHITE)
 				for i in total:
-					var pc := Vector2(c.x + (i - (total - 1) * 0.5) * 22, m + 80)
+					var pc := Vector2(c.x + (i - (total - 1) * 0.5) * 20, m + 80)
 					var col := Color(1, 1, 1, 0.18)
 					if i < hechos:
 						col = Color(0.3, 0.3, 0.35, 0.6)
 					if i < aciertos:
 						col = ORO_UI
-					draw_circle(pc, 7, col)
+					draw_circle(pc, 6, col)
 					if i == minimo - 1:
 						draw_arc(pc, 10, 0, TAU, 20, Color(1, 1, 1, 0.6), 2)
 				# el minimo para no perderlo ya lo marca el anillo blanco del punto
@@ -249,13 +249,29 @@ func _ready() -> void:
 ## fuera del agua y sigue planeando sobre las olas. Se construye «de frente» (hacia -Z) y se gira hacia el
 ## escondite.
 func _recorrido() -> void:
-	var loc := [Vector3(0, ALTURA_INI, 0), Vector3(0, -9.0, -10), Vector3(4.5, -10.5, -34), Vector3(-5.0, -11.2, -62),
-		Vector3(4.0, -10.4, -90), Vector3(-4.5, -10.8, -118), Vector3(2.5, -8.0, -146), Vector3(-1.0, -4.2, -168),
-		Vector3(0.0, 2.6, -190), Vector3(-6.0, 4.8, -218), Vector3(5.0, 4.2, -248), Vector3(-1.0, 3.2, -278),
-		Vector3(0.0, 2.4, -300), Vector3(0.0, 2.2, -312)]
+	# bajo el agua, en ZIGZAG por el arrecife (5 pasadas de lado a lado con curvas abiertas: ~4 veces mas largo
+	# sin salirse del fondo); al final sube, salta fuera del agua y planea sobre las olas hacia el sol
+	var loc: Array = [Vector3(0, ALTURA_INI, 0), Vector3(0, -9.0, -10)]
+	var carriles := 5
+	var x_lado := 105.0
+	for k in carriles:
+		var z := -28.0 - k * 32.0
+		var x0 := 0.0 if k == 0 else (x_lado if k % 2 == 1 else -x_lado)
+		var x1 := (x_lado if k % 2 == 0 else -x_lado) if k < carriles - 1 else 0.0
+		var n := int(absf(x1 - x0) / 40.0)
+		for j in range(0 if k == 0 else 1, n + 1):
+			var x := lerpf(x0, x1, float(j) / n)
+			loc.append(Vector3(x, -10.5 + 1.0 * sin(j * 1.7 + k), z + 3.0 * sin(j * 1.1 + k * 2.0)))
+		if k < carriles - 1:                                   # curva abierta hasta el carril siguiente
+			loc.append(Vector3(x1 + signf(x1) * 16.0, -10.0, z - 16.0))
+	var zs: float = (loc[loc.size() - 1] as Vector3).z
+	for p2 in [Vector3(-1.0, -7.5, zs - 24), Vector3(0.0, -4.2, zs - 44), Vector3(0.0, 2.6, zs - 66),
+			Vector3(-6.0, 4.8, zs - 94), Vector3(5.0, 4.2, zs - 124), Vector3(-1.0, 3.2, zs - 154),
+			Vector3(0.0, 2.4, zs - 176), Vector3(0.0, 2.2, zs - 188)]:
+		loc.append(p2)
 	var rot := Basis(Vector3.UP, giro)
 	var pts: Array[Vector3] = []
-	for p in loc:
+	for p: Vector3 in loc:
 		pts.append(rot * p)
 	curva = Curve3D.new()
 	curva.bake_interval = 0.4
