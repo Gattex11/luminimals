@@ -1,7 +1,7 @@
 extends Node3D
 ## CAPITULO 2 · ARRECIFE CRISTAL: la caza del SKYLANCE (pez volador), en primera persona por el visor.
 ##   1. RASTREO bajo el agua: mueves el visor con el raton; la senal sube cuanto mas apuntas al pez invisible
-##      (escondido entre las algas). Con senal fuerte, MANTEN el clic para escanear y se materializa.
+##      (escondido entre las algas). Con senal fuerte el escaneo se llena SOLO mientras le enfoques (si no, baja).
 ##   2. PERSECUCION · RECORRIDO DE AROS: sale disparado y le sigues por un recorrido. A su paso deja AROS DE LUZ:
 ##      cruzalos (raton o WASD para moverte) para no quedarte atras. Bajo el agua, entre arcos de roca, y al
 ##      final salta fuera del agua y PLANEA sobre las olas. Hacen falta MIN_AROS de N_AROS: si no, se escapa y
@@ -27,7 +27,7 @@ const VENTAJA := 10.0                  # metros que te saca el pez
 const MAX_OFF := 3.8                   # cuanto te puedes apartar de la linea del recorrido
 const ALTURA_INI := -8.0
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 9 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Cruza al menos 9 de los 12 o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
 
 var base_dir := ""
 var cam: Camera3D
@@ -1121,7 +1121,7 @@ func _ayuda_fase(f: String) -> void:
 	var t := ""
 	match f:
 		"rastreo":
-			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Cuando las barras se pongan VERDES, MANTÉN pulsado el clic izquierdo hasta llenar el círculo."
+			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[ENFOCA]  Cuando las barras se pongan VERDES, el círculo se llena solo. Mantén el visor apuntándole: si lo pierdes, el círculo baja."
 		"aros":
 			t = "CÓMO SE HACE · RECORRIDO DE AROS\n\n[AVANZAS SOLO]  El visor sigue al Skylance. Tú solo te mueves a los lados y arriba/abajo.\n\n[RATÓN o WASD]  Pon el punto blanco del centro DENTRO de cada aro de luz que deja a su paso.\n\n[MÍNIMO %d]  Cruza al menos %d de los %d aros o se te escapará. Cada aro te da un empujón." % [MIN_AROS, MIN_AROS, N_AROS]
 		"captura":
@@ -1290,7 +1290,7 @@ func _rastreo(delta: float) -> void:
 		_beep_t = lerpf(1.1, 0.1, senal)
 		sfx_beep.pitch_scale = 0.8 + senal * 0.9
 		sfx_beep.play()
-	if _pulsado and senal > 0.85:
+	if senal > 0.85:                                # se escanea SOLO mientras le enfocas
 		if not sfx_escaneo.playing:
 			sfx_escaneo.play()
 		escaneo += delta / 1.5

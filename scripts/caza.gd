@@ -1,7 +1,7 @@
 extends Node3D
 ## CAZA del primer Lightdrog (tras la intro de la doctora Sole), vista en primera persona por el VISOR:
 ##   1. RASTREO: mueves el visor con el raton; la senal (barras + pitidos) sube cuanto mas apuntas a la
-##      criatura invisible. Con senal fuerte, MANTEN el clic para escanear y se materializa.
+##      criatura invisible. Con senal fuerte el escaneo se llena SOLO mientras le enfoques (si no, baja) y se materializa.
 ##   2. DEBILITAR: el Lightdrog salvaje salta de un sitio a otro y te ataca. Cuando su carga BRILLA (anillo
 ##      cian) haz clic sobre el para darle una descarga. Si va a atacarte, mantén ESPACIO (escudo) o el visor
 ##      pierde bateria. 3 descargas = debilitado. Bateria a 0 = se escapa y vuelves a rastrear.
@@ -15,7 +15,7 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, mantén el clic hasta llenar el círculo y aparecerá.\n\n2 · COMBATE — Cuando su anillo brille en CIAN («¡CLIC AHORA!»), haz clic sobre él: 5 descargas lo debilitan. Bordes ROJOS = va a atacarte: mantén ESPACIO para cubrirte. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo y aparecerá.\n\n2 · COMBATE — Cuando su anillo brille en CIAN («¡CLIC AHORA!»), haz clic sobre él: 5 descargas lo debilitan. Bordes ROJOS = va a atacarte: mantén ESPACIO para cubrirte. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, se transforma en luz solo y ¡es tuyo!"
 const PUP := "criaturas/propias/perro_dragon1.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -484,7 +484,7 @@ func _ayuda_fase(f: String) -> void:
 	var t := ""
 	match f:
 		"rastreo":
-			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Cuando las barras se pongan VERDES, MANTÉN pulsado el clic izquierdo hasta llenar el círculo."
+			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[ENFOCA]  Cuando las barras se pongan VERDES, el círculo se llena solo. Mantén el visor apuntándole: si lo pierdes, el círculo baja."
 		"debilitar":
 			t = "CÓMO SE HACE · DEBILITAR\n\n[ESPERA]  Un anillo discontinuo se va cerrando sobre él: está cargando.\n\n[CLIC]  Cuando se ilumine en CIAN y salga «¡CLIC AHORA!», haz clic encima de él. 5 descargas lo dejan débil.\n\n[ESPACIO]  Bordes ROJOS = va a atacarte. Mantén Espacio para cubrirte.\n\n[BATERÍA]  Si llega a 0, se escapa y hay que volver a rastrearlo."
 		"captura":
@@ -588,16 +588,13 @@ func _rastreo(delta: float) -> void:
 		sfx_beep.play()
 	if senal > 0.85:
 		if guia.text.begins_with("Mueve"):
-			_decir("¡Señal fuerte!", "Mantén pulsado el clic para escanear.")
-		if _pulsado:
-			if escaneo == 0.0:
-				sfx_escaneo.play()
-			escaneo = minf(1.0, escaneo + delta / 1.4)
-			if escaneo >= 1.0:
-				_aparecer()
-		else:
-			escaneo = maxf(0.0, escaneo - delta)
-	else:
+			_decir("¡Señal fuerte!", "No le pierdas de vista: el escaneo se llena solo.")
+		if escaneo == 0.0:                          # se escanea SOLO mientras le enfocas
+			sfx_escaneo.play()
+		escaneo = minf(1.0, escaneo + delta / 1.4)
+		if escaneo >= 1.0:
+			_aparecer()
+	else:                                           # dejas de enfocarle: el medidor baja
 		escaneo = maxf(0.0, escaneo - delta * 1.5)
 
 
