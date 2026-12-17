@@ -3,10 +3,9 @@ extends Node3D
 ##   1. BAJO LAS PIEDRAS: mueves el visor con el raton; la senal sube cuanto mas apuntas a la piedra donde se
 ##      esconde. CLIC sobre una piedra para levantarla (fria / templada / caliente te dice si andas cerca).
 ##      La MAREA sube: si se llena antes de encontrarlo, el agua lo cambia de piedra y se vuelven a bajar todas.
-##   2. CALMA: al verte se enrosca en una BOLA acorazada y rueda a la poza. Deja el raton QUIETO: si lo mueves
-##      deprisa o haces clic se asusta. Con calma, poco a poco se abre y sale a curiosear.
-##   3. CAPTURA: camina hacia una grieta de la roca. Acercate con suavidad (un tiron brusco lo vuelve a cerrar
-##      en bola) y haz clic sobre el: se deshace en luz (captura_luz.gd). Si llega a la grieta, se escapa.
+##   2. CALMA (carril musical): al verte se enrosca en una BOLA acorazada y rueda a la poza. Pasa una onda suave
+##      (la intensidad de una musica tranquila): mantén el raton dentro del carril 3 tramos y se abre.
+##   3. CAPTURA: en cuanto se abre se deshace en luz solo (captura_luz.gd), sin clic.
 ## La primera vez, una sola tarjeta al empezar lo explica todo (TUTORIAL); despues la caza no se para.
 ## Al capturarlo se guarda en el progreso ("isopod": true) y se vuelve al mapa del mundo.
 ## Pruebas: --autocaza (juega sola) --captura=t1,t2 (capturas/poza_XX.png)
@@ -16,7 +15,7 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: deja el ratón QUIETO y sin clic hasta que se abra.\n\n3 · CAPTURA — En cuanto se abra, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: mantén el ratón dentro del carril de la música (la onda que pasa) hasta llenar la barra 3 veces.\n\n3 · CAPTURA — En cuanto se abra, se transforma en luz solo y ¡es tuyo!"
 const ISOPOD := "criaturas/propias/isopod_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -26,7 +25,14 @@ const POZA := Vector3(0.3, 0.0, -4.2)           # centro de la poza
 const R_POZA := 2.6
 const N_PIEDRAS := 8
 const T_MAREA := 70.0                          # segundos hasta que sube la marea
-const T_CALMA := 7.0                           # segundos de quietud para que se abra (luego se captura solo)
+## CALMA = CARRIL MUSICAL: mientras esta en bola pasa una onda suave (la intensidad de una musica tranquila) y
+## hay que mantener el raton DENTRO del carril, en la linea central. Cada tramo lleno lo calma un poco; a los 3
+## tramos se abre y se captura solo. Cada tramo el carril es mas estrecho y la onda va algo mas deprisa.
+const TRAMOS := 3
+const T_TRAMO := 4.0                           # s dentro del carril para completar un tramo
+const CARRIL_ANCHO := [170.0, 140.0, 115.0]    # alto del carril en px por tramo
+const CARRIL_VEL := [0.75, 0.95, 1.2]          # velocidad de la onda por tramo
+var tramo := 0                                 # tramos completados
 const VEL_ISO := 0.2                           # m/s hacia la grieta
 const SUSTO_CALMA := 200.0                     # px/s de raton que le asustan mientras esta en bola
 const SUSTO_CAPTURA := 900.0                   # px/s: un tiron que lo vuelve a cerrar
@@ -100,6 +106,10 @@ class Hud extends Control:
 	var susto := 0.0                           # 0..1 lo rapido que mueves el raton (respecto al limite)
 	var punto := Vector2(-999, -999)           # isopod en pantalla
 	var radio := 90.0
+	var carril_t := 0.0                        # avance de la onda del carril (calma)
+	var carril_ancho := 170.0
+	var tramo := 0
+	var dentro := false
 	var piedra := Vector2(-999, -999)          # piedra apuntada
 	var piedra_r := 0.0
 	var t := 0.0
@@ -113,6 +123,40 @@ class Hud extends Control:
 		draw_rect(Rect2(p, Vector2(ancho, 26)), Color(COL, 0.15))
 		draw_rect(Rect2(p, Vector2(ancho * clampf(v, 0.0, 1.0), 26)), col)
 		draw_rect(Rect2(p, Vector2(ancho, 14)), Color(COL, 0.5), false, 1.0)
+
+	## Centro del carril (y en pantalla) en la columna x: una onda suave de varias sinusoides que avanza
+	func onda(x: float) -> float:
+		var u := carril_t + x * 0.0042
+		var a := size.y * 0.2
+		return size.y * 0.47 + a * (0.55 * sin(u * 1.0) + 0.3 * sin(u * 1.83 + 1.3) + 0.15 * sin(u * 3.1 + 0.4))
+
+	func _carril() -> void:
+		var arriba := PackedVector2Array()
+		var abajo := PackedVector2Array()
+		var x := 0.0
+		while x <= size.x + 20.0:
+			var y := onda(x)
+			arriba.append(Vector2(x, y - carril_ancho * 0.5))
+			abajo.append(Vector2(x, y + carril_ancho * 0.5))
+			x += 20.0
+		var col := Color(0.4, 1.0, 0.6) if dentro else LILA_UI
+		var poli := arriba.duplicate()
+		var rev := abajo.duplicate()
+		rev.reverse()
+		poli.append_array(rev)
+		draw_colored_polygon(poli, Color(col, 0.16))
+		draw_polyline(arriba, Color(col, 0.85), 4.0)
+		draw_polyline(abajo, Color(col, 0.85), 4.0)
+		var cx := size.x * 0.5                    # la linea donde tiene que estar el raton
+		var cy := onda(cx)
+		draw_line(Vector2(cx, cy - carril_ancho * 0.5 - 30), Vector2(cx, cy + carril_ancho * 0.5 + 30), Color(1, 1, 1, 0.75), 3.0)
+		# tramos: tres puntos grandes (llenos = hechos)
+		for i in 3:
+			var pc := Vector2(cx - 70 + i * 70, 150)
+			if i < tramo:
+				draw_circle(pc, 22, Color(0.4, 1.0, 0.6))
+			else:
+				draw_arc(pc, 22, 0, TAU, 32, Color(LILA_UI, 0.9), 4)
 
 	func _draw() -> void:
 		var sz := size
@@ -154,6 +198,7 @@ class Hud extends Control:
 			"calma", "captura":
 				if punto.x > -900:
 					if fase == "calma":
+						_carril()
 						# la bola: un aro que respira mas lento cuanto mas tranquilo estas
 						var lat := 0.5 + 0.5 * sin(t * lerpf(9.0, 2.0, calma))
 						draw_arc(punto, radio + 6 * lat, 0, TAU, 64, Color(LILA_UI, 0.35 + 0.3 * lat), 3)
@@ -163,10 +208,12 @@ class Hud extends Control:
 				var bw := 420.0
 				var bp := Vector2(c.x - bw * 0.5, sz.y - m - 60)
 				if fase == "calma":
-					_barra(f, bp, bw, Ic.DIANA, calma, LILA_UI)          # calma: deja el ratón quieto
+					_barra(f, bp, bw, Ic.DIANA, calma, LILA_UI)          # calma: el tramo de carril que llevas
 				else:
 					_barra(f, bp, bw, "!", escape, ROJO_UI if escape > 0.7 else Color(1.0, 0.8, 0.4))
-				# medidor de pulso: lo deprisa que mueves el raton
+				# medidor de pulso: lo deprisa que mueves el raton (en la captura; en la calma manda el carril)
+				if fase == "calma":
+					return
 				var pp := Vector2(c.x - bw * 0.5, sz.y - m - 14)
 				draw_rect(Rect2(pp, Vector2(bw, 6)), Color(COL, 0.12))
 				draw_rect(Rect2(pp, Vector2(bw * clampf(susto, 0.0, 1.0), 6)), ROJO_UI if susto > 0.75 else Color(COL, 0.7))
@@ -726,7 +773,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · BAJO LAS PIEDRAS\n\n[RATÓN]  Mueve el ratón para mirar las piedras.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Clic sobre una piedra para levantarla.\n\n[MAREA]  Si la marea llega arriba, el agua lo cambia de piedra."
 		"calma":
-			t = "CÓMO SE HACE · CALMA\n\n[QUIETO]  Se ha cerrado en una bola. Deja el ratón QUIETO y no hagas clic.\n\n[CALMA]  La barra se llena mientras estés tranquilo. Si te mueves deprisa, se vacía.\n\n[PULSO]  La rayita de abajo dice lo brusco que te mueves: que no se ponga roja."
+			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra se llena mientras estés dentro; si te sales, baja. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
@@ -959,23 +1006,40 @@ func _girar_bola(a: float) -> void:
 func _empieza_calma() -> void:
 	fase = "calma"
 	calma = 0.0
+	tramo = 0
+	hud.carril_t = 0.0
 	_girar_bola(0.0)
 	var hacia_cam: Vector3 = cam.global_position - bicho.position
 	bicho.rotation.y = atan2(hacia_cam.x, hacia_cam.z)
 	bicho.reproducir("shield", 1.0, 0.1)
-	_decir("Se ha cerrado en una bola", "Deja el ratón quieto para que se calme")
+	_decir("Se ha cerrado en una bola", "Mantén el ratón dentro del carril de la música")
 	_callar(3.0)
 	_ayuda_fase("calma")
 	_leer("calma", func(): pass)
 
 
 func _calma(delta: float) -> void:
-	var asusta := _velraton > SUSTO_CALMA or _clic
-	if asusta:
-		calma = maxf(0.0, calma - delta * 0.9 - (0.25 if _clic else 0.0))
+	var k := mini(tramo, TRAMOS - 1)
+	hud.carril_t += delta * float(CARRIL_VEL[k])
+	hud.carril_ancho = float(CARRIL_ANCHO[k])
+	hud.tramo = tramo
+	var cy: float = hud.onda(hud.size.x * 0.5)
+	var dentro: bool = absf(get_viewport().get_mouse_position().y - cy) < float(hud.carril_ancho) * 0.5
+	if _auto:
+		dentro = true
+	hud.dentro = dentro
+	if dentro:
+		calma += delta / T_TRAMO
+	else:                                         # fuera del carril: el tramo baja y la bola tiembla
+		calma = maxf(0.0, calma - delta * 0.5)
 		_temblor = 0.4
-	else:
-		calma += delta / T_CALMA
+	if calma >= 1.0 and tramo < TRAMOS - 1:      # tramo completado: un poco mas tranquilo
+		tramo += 1
+		calma = 0.0
+		bicho._sfx("burbujas", -8.0)
+		_decir("¡Se está calmando!", "%d / %d" % [tramo, TRAMOS])
+		_callar(1.5)
+		return
 	# la bola tiembla cuando le asustas y "respira" cuando esta tranquilo
 	_temblor = maxf(0.0, _temblor - delta)
 	var tiembla := sin(_t * 40.0) * 0.08 * _temblor
@@ -983,6 +1047,8 @@ func _calma(delta: float) -> void:
 	if _clic:
 		bicho._sfx("sacudida", -6.0)
 	if calma >= 1.0:
+		tramo = TRAMOS
+		hud.tramo = tramo
 		_se_abre()
 
 
