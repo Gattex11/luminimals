@@ -26,8 +26,11 @@ const VEL := 12.5                      # m/s por el recorrido
 const VENTAJA := 10.0                  # metros que te saca el pez
 const MAX_OFF := 3.8                   # cuanto te puedes apartar de la linea del recorrido
 const ALTURA_INI := -8.0
+const VEL_EXTRA := 4.5                 # va cada vez mas rapido: al final, VEL + esto
+const ARO_FIN := 0.72                  # los aros se encogen: el ultimo mide esto
+const R_MEDUSA := 1.15                 # si pasas a menos de esto de una medusa, te pica
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Es un recorrido largo: cruza al menos 39 de los 48 (el 80 %) o se escapará.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "ARRECIFE CRISTAL · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo entre las algas. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo.\n\n2 · AROS — Sale disparado y le sigues tú solo. Con el ratón o WASD, pon el punto blanco DENTRO de cada aro de luz que deja. Es un recorrido largo: cruza al menos 39 de los 48 (el 80 %) o se escapará. Ojo: salta fuera del agua, hay aros que SE MUEVEN, cada vez son más pequeños y va más rápido. Esquiva las MEDUSAS: si te pican te frenan.\n\n3 · CAPTURA — Cuando quede agotado sobre las olas, se transforma en luz solo y ¡es tuyo!"
 
 var base_dir := ""
 var cam: Camera3D
@@ -79,6 +82,9 @@ var _rng := RandomNumberGenerator.new()
 var _forcejeo := Vector3.ZERO
 var _forcejeo_t := 0.0
 var _mira_fin := Vector3.ZERO
+var medusas: Array = []                # {s, off, nodo, hecho}: en medio del camino, hay que esquivarlas
+var _aturdido := 0.0                   # tras una picadura: un momento sin control
+var _dijo_salto := false
 
 # UI
 var hud                                # Hud (dibujo del visor)
@@ -261,7 +267,13 @@ func _recorrido() -> void:
 		var n := int(absf(x1 - x0) / 40.0)
 		for j in range(0 if k == 0 else 1, n + 1):
 			var x := lerpf(x0, x1, float(j) / n)
-			loc.append(Vector3(x, -10.5 + 1.0 * sin(j * 1.7 + k), z + 3.0 * sin(j * 1.1 + k * 2.0)))
+			var y := -10.5 + 1.0 * sin(j * 1.7 + k)
+			if k >= 1 and k <= 3:                              # en tres pasadas, SALTA fuera del agua y vuelve
+				if j == n / 2:
+					y = 3.2
+				elif absi(j - n / 2) == 1:
+					y = -4.5
+			loc.append(Vector3(x, y, z + 3.0 * sin(j * 1.1 + k * 2.0)))
 		if k < carriles - 1:                                   # curva abierta hasta el carril siguiente
 			loc.append(Vector3(x1 + signf(x1) * 16.0, -10.0, z - 16.0))
 	var zs: float = (loc[loc.size() - 1] as Vector3).z
@@ -287,11 +299,16 @@ func _recorrido() -> void:
 	for i in N_AROS:
 		var sa := 34.0 + i * (largo - 34.0 - 32.0) / (N_AROS - 1)
 		var o := Vector2(sin(i * 1.9 + r0) * 2.2, cos(i * 1.37 + r0) * 1.3)
+		var mov := Vector2.ZERO                                 # a partir del 9, la mitad SE MUEVEN
+		if i >= 8 and _rng.randf() < 0.5:
+			var k := float(i) / (N_AROS - 1)
+			mov = Vector2(minf(_rng.randf_range(0.9, 1.7) * (0.6 + 0.6 * k), 3.3 - absf(o.x)), _rng.randf_range(0.3, 0.8))
 		var p := _punto(sa, o)
 		var suelo := _suelo(p.x, p.z)
-		if p.y - RADIO_ARO < suelo + 0.8:
-			o.y += suelo + 0.8 - (p.y - RADIO_ARO)
-		aros.append({"s": sa, "off": o, "estado": ""})
+		if p.y - RADIO_ARO - mov.y < suelo + 0.8:
+			o.y += suelo + 0.8 - (p.y - RADIO_ARO - mov.y)
+		aros.append({"s": sa, "off": o, "base": o, "mov": mov, "w": _rng.randf_range(1.2, 2.1), "ph": _rng.randf() * TAU,
+			"esc": lerpf(1.0, ARO_FIN, float(i) / (N_AROS - 1)), "estado": ""})
 
 
 func _marco(ss: float) -> Basis:
@@ -902,6 +919,7 @@ void fragment() {
 		var bs := _marco(a.s)
 		nodo.basis = Basis(bs.x, -bs.z, bs.y)          # el eje del toro (Y) a lo largo del recorrido
 		nodo.position = _punto(a.s, a.off)
+		nodo.scale = Vector3.ONE * float(a.esc)
 		var mi := MeshInstance3D.new()
 		mi.mesh = tm
 		var m := StandardMaterial3D.new()
@@ -925,6 +943,49 @@ void fragment() {
 		a["nodo"] = nodo
 		a["mat"] = m
 		a["halo"] = hm
+	_medusas()
+
+
+## MEDUSAS: en medio del camino entre dos aros (justo por donde irias), bajo el agua. Hay que apartarse
+func _medusas() -> void:
+	var cuerpo := SphereMesh.new()
+	cuerpo.radius = 0.55; cuerpo.height = 0.7; cuerpo.is_hemisphere = true
+	var hilo := CylinderMesh.new()
+	hilo.top_radius = 0.03; hilo.bottom_radius = 0.01; hilo.height = 0.9
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.45, 0.85, 0.55)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.emission_enabled = true
+	m.emission = Color("#ff5fd2")
+	m.emission_energy_multiplier = 1.6
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in range(6, aros.size() - 1):
+		if _rng.randf() > 0.55:
+			continue
+		var a: Dictionary = aros[i]
+		var b: Dictionary = aros[i + 1]
+		var sm: float = (float(a.s) + float(b.s)) * 0.5
+		var o: Vector2 = ((a.base as Vector2) + (b.base as Vector2)) * 0.5 + Vector2(_rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.3, 0.3))
+		var p := _punto(sm, o)
+		if p.y > -1.6 or p.y - 0.6 < _suelo(p.x, p.z) + 0.5:
+			continue                                          # (solo bajo el agua y sin meterse en el fondo)
+		var nodo := Node3D.new()
+		add_child(nodo)
+		nodo.position = p
+		var c := MeshInstance3D.new()
+		c.mesh = cuerpo
+		c.material_override = m
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nodo.add_child(c)
+		for t in 5:
+			var h := MeshInstance3D.new()
+			h.mesh = hilo
+			h.material_override = m
+			var ang := TAU * t / 5.0
+			h.position = Vector3(cos(ang) * 0.3, -0.45, sin(ang) * 0.3)
+			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodo.add_child(h)
+		medusas.append({"s": sm, "off": o, "nodo": nodo, "p": p, "hecho": false})
 
 
 # ======================================================================== UI ====
@@ -1222,7 +1283,7 @@ func _process(delta: float) -> void:
 		var ap: Vector3 = aros[sig_aro].nodo.global_position
 		hud.aro_detras = cam.is_position_behind(ap)
 		hud.aro_pantalla = cam.unproject_position(ap)
-		var lado := cam.unproject_position(ap + cam.global_transform.basis.x * RADIO_ARO)
+		var lado := cam.unproject_position(ap + cam.global_transform.basis.x * RADIO_ARO * float(aros[sig_aro].esc))
 		hud.aro_r = absf(lado.x - hud.aro_pantalla.x)
 	else:
 		hud.aro_pantalla = Vector2(-999, -999)
@@ -1386,10 +1447,16 @@ func _preparar_recorrido() -> void:
 	captura = 0.0
 	_pez_s = VENTAJA
 	_pez_salto = false
+	_aturdido = 0.0
+	for m in medusas:
+		m.hecho = false
+		m.nodo.visible = true
 	for a in aros:
 		a.estado = ""
+		a.off = a.base
+		a.nodo.position = _punto(a.s, a.off)
 		a.nodo.visible = true
-		a.nodo.scale = Vector3.ONE
+		a.nodo.scale = Vector3.ONE * float(a.esc)
 		_pintar_aro(a, CIAN, 0.35, 0.25, 0.5)
 	bicho.visible = true
 	bicho.cuerpo.scale = Vector3.ONE * bicho.escala
@@ -1411,14 +1478,33 @@ func _persecucion(delta: float) -> void:
 	var tecla := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)))
-	off_obj += tecla * 5.5 * delta
-	if _auto and sig_aro < aros.size():
-		off_obj = off_obj.lerp(aros[sig_aro].off, clampf(delta * 3.0, 0, 1))
+	# aros que se mueven (hasta que los cruzas)
+	for a in aros:
+		if a.mov != Vector2.ZERO and a.estado in ["", "luz"]:
+			var mv: Vector2 = a.mov
+			a.off = (a.base as Vector2) + Vector2(mv.x * sin(_t * float(a.w) + float(a.ph)), mv.y * cos(_t * float(a.w) * 0.8 + float(a.ph)))
+			a.nodo.position = _punto(a.s, a.off)
+	for m in medusas:                                     # las medusas laten y suben y bajan un poco
+		if not m.hecho:
+			(m.nodo as Node3D).position = (m.p as Vector3) + Vector3(0, 0.15 * sin(_t * 2.0 + float(m.s)), 0)
+			(m.nodo as Node3D).scale = Vector3(1.0 + 0.08 * sin(_t * 4.0 + float(m.s)), 1.0 - 0.08 * sin(_t * 4.0 + float(m.s)), 1.0 + 0.08 * sin(_t * 4.0 + float(m.s)))
+	if _aturdido > 0.0:
+		_aturdido -= delta                                 # picado: un momento sin control
+	else:
+		off_obj += tecla * 5.5 * delta
+	if _auto and sig_aro < aros.size() and _aturdido <= 0.0:
+		var meta: Vector2 = aros[sig_aro].off
+		for m in medusas:                                  # pruebas: se aparta de la medusa que viene
+			if not m.hecho and float(m.s) > s and float(m.s) - s < 9.0 and (meta - m.off).length() < R_MEDUSA + 0.6:
+				var lejos := (off - (m.off as Vector2))
+				meta = (m.off as Vector2) + (lejos.normalized() if lejos.length() > 0.05 else Vector2.RIGHT) * (R_MEDUSA + 0.7)
+				break
+		off_obj = off_obj.lerp(meta, clampf(delta * 3.0, 0, 1))
 	if off_obj.length() > MAX_OFF:
 		off_obj = off_obj.normalized() * MAX_OFF
 	var antes := off
 	off = off.lerp(off_obj, 1.0 - exp(-7.0 * delta))
-	vel = move_toward(vel, VEL, delta * 2.0)
+	vel = move_toward(vel, VEL + VEL_EXTRA * s / maxf(largo, 1.0), delta * 2.0)   # cada vez mas rapido
 	s = minf(s + vel * delta, largo)
 	_colocar_camara(delta, (off.x - antes.x) / maxf(delta, 0.001))
 	# aros: los enciende el pez al pasar; tu los cruzas (o no)
@@ -1429,6 +1515,11 @@ func _persecucion(delta: float) -> void:
 	while sig_aro < aros.size() and s >= aros[sig_aro].s:
 		_cruzar(aros[sig_aro])
 		sig_aro += 1
+	for m in medusas:
+		if not m.hecho and s >= float(m.s):
+			m.hecho = true
+			if (off - (m.off as Vector2)).length() < R_MEDUSA:
+				_picadura(m)
 	# el pez: siempre por delante, pasando por el centro de los aros
 	_pez_s = minf(s + VENTAJA + 1.5 * sin(_t * 0.7), largo - 1.0)
 	_colocar_pez(delta)
@@ -1485,13 +1576,32 @@ func _colocar_pez(delta: float) -> void:
 		salpicon.restart()
 		salpicon.emitting = true
 		bicho._sfx("salpicon", 0.0)
-		if fuera and fase == "aros":
+		if fuera and fase == "aros" and not _dijo_salto:
+			_dijo_salto = true
 			_doctora("«¡Ha saltado fuera del agua! ¡Los Skylance planean sobre las olas!»")
+
+
+## Te ha picado una medusa: te frena, te desvia y un momento no controlas
+func _picadura(m: Dictionary) -> void:
+	vel = VEL * 0.5
+	_aturdido = 0.6
+	racha = 0
+	var empuje := off - (m.off as Vector2)
+	off_obj = off + (empuje.normalized() if empuje.length() > 0.05 else Vector2.UP) * 1.2
+	sfx_fallo.play()
+	flash.color = Color(1.0, 0.3, 0.8, 0.45)
+	create_tween().tween_property(flash, "color:a", 0.0, 0.6)
+	var tw := create_tween()
+	tw.tween_property(m.nodo, "scale", Vector3.ONE * 1.8, 0.15)
+	tw.tween_property(m.nodo, "scale", Vector3.ONE * 0.01, 0.3)
+	tw.tween_callback(func(): m.nodo.visible = false)
+	_decir("¡Medusa!", "Esquívalas: te frenan")
+	_callar(1.2)
 
 
 func _cruzar(a: Dictionary) -> void:
 	var d: float = (off - a.off).length()
-	if d < RADIO_ARO * 0.92:
+	if d < RADIO_ARO * 0.92 * float(a.esc):
 		a.estado = "ok"
 		aciertos += 1
 		racha += 1
@@ -1500,7 +1610,7 @@ func _cruzar(a: Dictionary) -> void:
 		sfx_aro.play()
 		_pintar_aro(a, Color(0.7, 1.0, 0.8), 5.0, 2.0, 1.0)
 		var tw := create_tween().set_parallel()
-		tw.tween_property(a.nodo, "scale", Vector3.ONE * 2.2, 0.5).set_ease(Tween.EASE_OUT)
+		tw.tween_property(a.nodo, "scale", Vector3.ONE * 2.2 * float(a.esc), 0.5).set_ease(Tween.EASE_OUT)
 		tw.tween_method(func(v): _pintar_aro(a, Color(0.7, 1.0, 0.8), 5.0 * v, 2.0 * v, v), 1.0, 0.0, 0.5)
 		tw.chain().tween_callback(func(): a.nodo.visible = false)
 		flash.color = Color(1.0, 0.95, 0.7, 0.18)
@@ -1695,7 +1805,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if fase == "rastreo":
 			yaw -= mm.relative.x * 0.12
 			pitch = clampf(pitch - mm.relative.y * 0.12, -55.0, 40.0)
-		elif fase == "aros":
+		elif fase == "aros" and _aturdido <= 0.0:
 			off_obj += Vector2(mm.relative.x, -mm.relative.y) * 0.012
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		_pulsado = (event as InputEventMouseButton).pressed
