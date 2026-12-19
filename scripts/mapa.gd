@@ -476,8 +476,18 @@ func _ui() -> void:
 	ch.offset_left = -330; ch.offset_right = -36; ch.offset_top = 108
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UI.pie(ui, [["B", "Base", _ir_base], ["T", "Tienda", _ir_tienda]], [["Enter", "Entrar", _viajar]], "")
-	UI.flecha(ui, true, func(): _cambiar(-1))
-	UI.flecha(ui, false, func(): _cambiar(1))
+	for izq in [true, false]:                                # flechas GRANDES: viajan al destino de ese lado
+		var fl := UI.flecha(ui, izq, func(): _cambiar(-1 if izq else 1))
+		fl.add_theme_font_size_override("font_size", 140)
+		fl.add_theme_constant_override("outline_size", 14)
+		if izq:
+			fl.offset_left = 10; fl.offset_right = 190
+		else:
+			fl.offset_left = -190; fl.offset_right = -10
+		fl.offset_top = -120; fl.offset_bottom = 120
+		fl.pivot_offset = Vector2(90, 120)
+		fl.mouse_entered.connect(func(): create_tween().tween_property(fl, "scale", Vector2.ONE * 1.15, 0.1))
+		fl.mouse_exited.connect(func(): create_tween().tween_property(fl, "scale", Vector2.ONE, 0.1))
 	var pista := FiltroPsp.texto_ayuda((Ic.IZQUIERDA + " " + Ic.DERECHA + ": viajar al destino más cercano por ese lado  ·  rueda: acercar"), 18)
 	pista.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pista.anchor_top = 1; pista.anchor_bottom = 1
@@ -549,8 +559,11 @@ func _ir_tienda() -> void:
 ## Flechas laterales / <- ->: la camara viaja SOLA al destino desbloqueado mas cercano hacia ese lado
 ## (k = 1 derecha = este, -1 izquierda = oeste). Si no queda ninguno por ese lado, da la vuelta al planeta.
 func _cambiar(k: int) -> void:
-	if _saliendo or _bienvenida != null or _revelando >= 0:
+	if _saliendo or _bienvenida != null:
 		return
+	if _revelando >= 0:                                  # presentando destinos nuevos: la flecha la cierra y viaja
+		_revelando = _nuevos.size()
+		_revelar_siguiente()
 	var i := _vecino(k)
 	if i >= 0:
 		_seleccionar(i)
@@ -921,8 +934,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _revelando >= 0:                                 # presentando destinos nuevos: Enter o espacio pasan al siguiente
 		if event is InputEventKey and event.pressed and not event.echo:
-			if (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			var kr := (event as InputEventKey).keycode
+			if kr in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				_revelar_siguiente()
+			elif kr == KEY_RIGHT or kr == KEY_LEFT:
+				_cambiar(1 if kr == KEY_RIGHT else -1)
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
