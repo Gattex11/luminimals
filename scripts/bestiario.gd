@@ -104,6 +104,7 @@ var _dialogo: Control = null    # confirmacion de la runa abierta
 var _ceremonia := false         # la transformacion en marcha
 var _prog: Dictionary = {}     # la partida guardada
 var cam: Camera3D
+var _cam_fija := false           # pruebas (--cam= / --cerca): la camara no se encuadra sola
 var _capturas: Array = []
 var _t := 0.0
 var fundido: ColorRect
@@ -273,6 +274,7 @@ void fragment() {
 """
 	var m := ShaderMaterial.new(); m.shader = sh
 	ped.material_override = m
+	ped.visible = false                                   # sin plataforma: la criatura, grande, sola
 	add_child(ped)
 	soporte = Node3D.new()
 	add_child(soporte)
@@ -282,6 +284,9 @@ void fragment() {
 	cam.current = true
 	cam.position = Vector3(-1.9, 1.9, 6.2)
 	cam.look_at(Vector3(-1.9, 0.6, 0))            # la criatura queda a la derecha, libre de las fichas
+	for a in OS.get_cmdline_user_args():
+		if a == "--cerca" or a.begins_with("--cam="):
+			_cam_fija = true
 	if OS.get_cmdline_user_args().has("--cerca"):
 		cam.position = Vector3(0.6, 1.2, 2.6); cam.look_at(Vector3(0, 0.55, 0))
 	for arg in OS.get_cmdline_user_args():
@@ -325,6 +330,40 @@ func _poner_criatura(i: int) -> void:
 		bicho.rayos.clear()
 	else:
 		bicho.colorear(_color())
+	_encuadrar()
+
+
+## La camara se acerca hasta que la criatura llena casi toda la pantalla (a la derecha de las fichas),
+## sea grande o pequena: aunque se salga del pedestal. Misma direccion de mirada para todas.
+const ZONA := Rect2(0.27, 0.24, 0.68, 0.66)       # donde tiene que caber (fraccion de la pantalla)
+func _encuadrar() -> void:
+	if bicho == null or _cam_fija:
+		return
+	var caja := _caja_criatura()
+	if caja.size.length() < 0.01:
+		return
+	var esquinas: Array[Vector3] = []
+	for k in 8:
+		esquinas.append(caja.get_endpoint(k))
+	var vp := get_viewport().get_visible_rect().size
+	var obj := Rect2(ZONA.position * vp, ZONA.size * vp)
+	var dir := Vector3(0.0, -1.3, -6.2).normalized()         # hacia donde mira (la de siempre)
+	var centro := caja.get_center()
+	var d := 6.0
+	var desp := Vector2.ZERO                                 # corrimiento de la camara (en su plano)
+	for it in 6:
+		var base := centro - dir * d
+		cam.look_at_from_position(base, base + dir)
+		cam.global_position = base + cam.global_basis.x * desp.x + cam.global_basis.y * desp.y
+		var r := Rect2(cam.unproject_position(esquinas[0]), Vector2.ZERO)
+		for e in esquinas:
+			r = r.expand(cam.unproject_position(e))
+		var k := maxf(r.size.x / obj.size.x, r.size.y / obj.size.y)
+		d = clampf(d * k, 0.8, 30.0)
+		# cuanto mover la camara para que su centro caiga en el de la zona (a esa distancia)
+		var px := vp.y / (2.0 * d * tan(deg_to_rad(cam.fov) * 0.5))   # pixeles por metro
+		var falta := (r.get_center() - obj.get_center()) / k
+		desp += Vector2(falta.x, -falta.y) / px
 
 
 # ------------------------------------------------------------------------- UI ----
