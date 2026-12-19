@@ -21,6 +21,7 @@ const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
 const GOLPES := 5                          # descargas para debilitarlo (luego se captura solo)
 const ALTURA_OJO := 1.55
+const CAJAS_EXTRA := 16                     # cajas sueltas de mas, repartidas alrededor (360 grados)
 const T_ASOMA := 5.0                       # s asomado tras la caja: si no le das, sale a atacarte
 const ESCUDO_TOQUE := 0.9                  # un toque de ESPACIO: escudo arriba al instante durante este rato
 
@@ -322,6 +323,36 @@ func _mundo() -> void:
 		b.position = d[0]
 		add_child(b)
 		_cajas_mundo.append(b)                       # escondites del COMBATE
+	# MAS CAJAS, SUELTAS Y TODO ALREDEDOR (360 grados): se puede esconder tambien detras de ti. Al azar en cada
+	# caza y separadas entre si (nada de filas ni barreras)
+	var ocupado: Array[Vector3] = [Vector3(2.2, 0, -4.8)]
+	for b in _cajas_mundo:
+		ocupado.append(Vector3((b as Node3D).position.x, 0, (b as Node3D).position.z))
+	var extra := 0
+	for intento in 400:
+		if extra >= CAJAS_EXTRA:
+			break
+		var ang := _rng.randf() * TAU
+		var dist := _rng.randf_range(3.6, 8.0)
+		var p := Vector3(sin(ang) * dist, 0, -cos(ang) * dist)
+		var libre := true
+		for o in ocupado:
+			if p.distance_to(o) < 1.9:
+				libre = false
+				break
+		if not libre:
+			continue
+		ocupado.append(p)
+		var tam := Vector3(_rng.randf_range(0.9, 1.3), _rng.randf_range(0.7, 1.1), _rng.randf_range(0.7, 1.0))
+		var b := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = tam
+		b.mesh = bm
+		b.material_override = mat_metal if _rng.randf() < 0.3 else mat_caja
+		b.position = p + Vector3.UP * tam.y * 0.5
+		add_child(b)
+		_cajas_mundo.append(b)
+		extra += 1
 	var poste := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.08; cm.bottom_radius = 0.1; cm.height = 4.5
