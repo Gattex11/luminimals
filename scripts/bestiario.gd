@@ -104,6 +104,7 @@ var _dialogo: Control = null    # confirmacion de la runa abierta
 var _ceremonia := false         # la transformacion en marcha
 var _prog: Dictionary = {}     # la partida guardada
 var cam: Camera3D
+var _sombra: MeshInstance3D      # ovalo de sombra bajo la criatura
 var _cam_fija := false           # pruebas (--cam= / --cerca): la camara no se encuadra sola
 var _capturas: Array = []
 var _t := 0.0
@@ -220,7 +221,8 @@ func _escena() -> void:
 	capa_f.layer = -1
 	add_child(capa_f)
 	var fondo := FondoHud.new()
-	fondo.centro = Vector2(0.7, 0.62)                  # los anillos rodean el pedestal
+	fondo.centro = Vector2(0.7, 0.62)
+	fondo.plano = true                                 # liso: la criatura no parece flotar en un tunel
 	capa_f.add_child(fondo)
 	# cielo SOLO para los reflejos (escamas metalicas, ojos humedos); el fondo sigue siendo liso
 	var cielo_r := Sky.new()
@@ -276,6 +278,26 @@ void fragment() {
 	ped.material_override = m
 	ped.visible = false                                   # sin plataforma: la criatura, grande, sola
 	add_child(ped)
+	# SOMBRA bajo las patas (un ovalo suave): la criatura pisa el suelo y no parece que vuela
+	_sombra = MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(1, 1)
+	_sombra.mesh = pl
+	_sombra.position.y = 0.005
+	var ssh := Shader.new()
+	ssh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	ALBEDO = vec3(0.04, 0.0, 0.1);
+	ALPHA = (1.0 - smoothstep(0.2, 1.0, r)) * 0.9;
+}
+"""
+	var ms := ShaderMaterial.new(); ms.shader = ssh
+	_sombra.material_override = ms
+	_sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sombra)
 	soporte = Node3D.new()
 	add_child(soporte)
 	cam = Camera3D.new()
@@ -335,13 +357,17 @@ func _poner_criatura(i: int) -> void:
 
 ## La camara se acerca hasta que la criatura llena casi toda la pantalla (a la derecha de las fichas),
 ## sea grande o pequena: aunque se salga del pedestal. Misma direccion de mirada para todas.
-const ZONA := Rect2(0.27, 0.24, 0.68, 0.66)       # donde tiene que caber (fraccion de la pantalla)
+const ZONA := Rect2(0.25, 0.22, 0.60, 0.64)       # donde tiene que caber (fraccion de la pantalla)
 func _encuadrar() -> void:
 	if bicho == null or _cam_fija:
 		return
 	var caja := _caja_criatura()
 	if caja.size.length() < 0.01:
 		return
+	if _sombra:                                              # la sombra, de su tamano y debajo de el
+		var ct := caja.get_center()
+		_sombra.position = Vector3(ct.x, caja.position.y + 0.005, ct.z)
+		_sombra.scale = Vector3(caja.size.x * 1.5, 1.0, caja.size.z * 1.5)
 	var esquinas: Array[Vector3] = []
 	for k in 8:
 		esquinas.append(caja.get_endpoint(k))

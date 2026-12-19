@@ -9,6 +9,7 @@ const NARANJA := Color("#ff8a1a")
 const TRAZO := Color(1.0, 0.72, 0.42, 0.16)
 
 var centro := Vector2(0.5, 0.5)          # donde se centran los anillos (fraccion de la pantalla)
+var plano := false                       # sin resplandor ni anillos (que no de sensacion de profundidad)
 var _t := 0.0
 
 
@@ -31,6 +32,8 @@ func _draw() -> void:
 		draw_rect(Rect2(0, y0, s.x, s.y / n + 1), ARRIBA.lerp(ABAJO, float(i) / (n - 1)))
 	# resplandor naranja detras del centro (circulos superpuestos muy suaves)
 	var cc := s * centro
+	if plano:
+		cc = Vector2(-99999, -99999)
 	for k in 14:
 		var rr := s.y * (0.62 - k * 0.035)
 		draw_circle(cc, rr, Color(NARANJA, 0.018 + 0.004 * k))
@@ -46,6 +49,8 @@ func _draw() -> void:
 		y += paso
 	# anillos de HUD: arcos partidos que giran en sentidos opuestos
 	var c := s * centro
+	if plano:
+		c = Vector2(-99999, -99999)
 	var r0 := s.y * 0.3
 	for k in 5:
 		var r := r0 + k * s.y * 0.075
