@@ -40,6 +40,7 @@ func _ready() -> void:
 	video = VideoStreamPlayer.new()
 	video.stream = load(_video_ruta)
 	video.expand = true
+	video.material = load("res://scripts/filtro_psp.gd").material_video()   # el video, como en la PSP
 	video.set_anchors_preset(Control.PRESET_FULL_RECT)
 	video.finished.connect(_ir)
 	add_child(video)

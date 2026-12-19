@@ -103,6 +103,7 @@ func cargar(path: String) -> bool:
 		add_child(p)
 		_players.append(p)
 	_crear_escudo()
+	load("res://scripts/filtro_psp.gd").pixelar(model)   # el luminimal se ve como en la PSP (el resto, normal)
 	reproducir("idle")
 	return true
 

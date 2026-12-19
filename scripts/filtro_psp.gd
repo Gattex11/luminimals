@@ -1,7 +1,8 @@
 extends CanvasLayer
-## FILTRO PSP: todo el juego (3D y menus) se ve como en una PSP de las de antes. La pantalla se reduce a su
-## resolucion (272 lineas de alto, el ancho segun la ventana: 480 en 16:9), sin suavizar los pixeles al
-## volver a agrandarla, y el color baja a 16 bits (5-6-5) con el tramado ordenado que usaba la consola.
+## FILTRO PSP: los LUMINIMALS y los VIDEOS se ven como en una PSP de las de antes (el resto del juego, normal).
+## Se pixelan a su resolucion (272 lineas de alto en la pantalla) y el color baja a 16 bits (5-6-5) con el
+## tramado ordenado que usaba la consola. A las criaturas se les pone con pixelar() (una pasada mas de su
+## material, que lee la pantalla: lo que tapa una caja sigue tapado) y a los videos con material_video().
 ## Se instala UNA vez como hijo de la raiz del arbol (asi sobrevive a los cambios de escena; lo hace el menu)
 ## y se enciende o apaga desde el menu de inicio o en cualquier momento con F9. F1 abre el MODO AYUDA: los
 ## textos que explican cada icono (grupo "ayuda", ver texto_ayuda) se ven y el filtro se quita mientras. Se recuerda en
@@ -39,6 +40,110 @@ void fragment() {
 	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
+
+const SHADER_3D := """
+shader_type spatial;
+render_mode unshaded, fog_disabled, depth_draw_never, cull_back, shadows_disabled;
+uniform sampler2D pantalla : hint_screen_texture, filter_linear;
+uniform float celda = 4.0;            // pixeles de pantalla por pixel de la PSP
+uniform float on = 1.0;
+
+float bayer(vec2 p) {
+	int x = int(mod(p.x, 4.0));
+	int y = int(mod(p.y, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return float(m[y * 4 + x]) / 16.0 - 0.47;
+}
+
+void fragment() {
+	if (on < 0.5) {
+		discard;
+	}
+	vec2 vp = VIEWPORT_SIZE;
+	vec2 cel = floor(FRAGCOORD.xy / celda);
+	vec2 c = (cel + 0.5) * celda / vp;
+	vec2 d = 0.25 * celda / vp;
+	vec3 col = (texture(pantalla, c + vec2(-d.x, -d.y)).rgb + texture(pantalla, c + vec2(d.x, -d.y)).rgb
+		+ texture(pantalla, c + vec2(-d.x, d.y)).rgb + texture(pantalla, c + vec2(d.x, d.y)).rgb) * 0.25;
+	vec3 s = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));             // se cuantiza como en la consola (sRGB)
+	vec3 niveles = vec3(31.0, 63.0, 31.0);
+	s = floor(s * niveles + 0.5 + bayer(cel) * 0.9) / niveles;
+	ALBEDO = pow(clamp(s, 0.0, 1.0), vec3(2.2));
+}
+"""
+
+const SHADER_VIDEO := """
+shader_type canvas_item;
+uniform float celda = 4.0;
+uniform float on = 1.0;
+
+float bayer(vec2 p) {
+	int x = int(mod(p.x, 4.0));
+	int y = int(mod(p.y, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return float(m[y * 4 + x]) / 16.0 - 0.47;
+}
+
+void fragment() {
+	if (on < 0.5) {
+		COLOR = texture(TEXTURE, UV);
+	} else {
+		vec2 cel = floor(FRAGCOORD.xy / celda);
+		vec2 dc = (cel + 0.5) * celda - FRAGCOORD.xy;
+		vec2 uv = UV + dc.x * dFdx(UV) + dc.y * dFdy(UV);
+		vec3 col = texture(TEXTURE, uv).rgb;
+		vec3 niveles = vec3(31.0, 63.0, 31.0);
+		col = floor(col * niveles + 0.5 + bayer(cel) * 0.9) / niveles;
+		COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
+	}
+}
+"""
+
+static var _mat_3d: ShaderMaterial
+static var _mat_video: ShaderMaterial
+
+
+## La pasada PSP de las criaturas (una para todas: se enciende y apaga a la vez)
+static func material_3d() -> ShaderMaterial:
+	if _mat_3d == null:
+		_mat_3d = ShaderMaterial.new()
+		_mat_3d.shader = Shader.new()
+		_mat_3d.shader.code = SHADER_3D
+		_mat_3d.render_priority = 1
+		_mat_3d.set_shader_parameter("on", 1.0 if _leer() else 0.0)
+	return _mat_3d
+
+
+## El material de los videos (VideoStreamPlayer.material)
+static func material_video() -> ShaderMaterial:
+	if _mat_video == null:
+		_mat_video = ShaderMaterial.new()
+		_mat_video.shader = Shader.new()
+		_mat_video.shader.code = SHADER_VIDEO
+		_mat_video.set_shader_parameter("on", 1.0 if _leer() else 0.0)
+	return _mat_video
+
+
+## Pone la pasada PSP en todas las mallas de una criatura (despues de que tenga sus materiales)
+static func pixelar(raiz: Node) -> void:
+	var psp := material_3d()
+	for mi in raiz.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for s in m.mesh.get_surface_count():
+			var mat: Material = m.get_active_material(s)
+			if mat == null:
+				continue
+			var ya := false
+			while mat.next_pass != null:
+				if mat.next_pass == psp:
+					ya = true
+					break
+				mat = mat.next_pass
+			if not ya:
+				mat.next_pass = psp
+
 
 var activo := false                # el filtro esta puesto (F9 / menu)
 var ayuda := false                 # modo AYUDA (F1 / boton ?): se ven los textos que explican cada icono, sin filtro
@@ -179,7 +284,10 @@ func _ready() -> void:
 
 
 func _aplicar() -> void:
-	_rect.visible = activo and not ayuda and not is_instance_valid(_sin_filtro)   # con la ayuda abierta, sin filtro
+	_rect.visible = false                         # (ya no se filtra la pantalla entera: solo criaturas y videos)
+	var on := 1.0 if activo and not ayuda and not is_instance_valid(_sin_filtro) else 0.0   # con la ayuda abierta, sin filtro
+	material_3d().set_shader_parameter("on", on)
+	material_video().set_shader_parameter("on", on)
 	_cartel.visible = ayuda
 
 
@@ -208,6 +316,9 @@ func poner_ayuda(si: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	var celda := maxf(get_viewport().get_visible_rect().size.y / 272.0, 1.0)   # 272 lineas, como la PSP
+	material_3d().set_shader_parameter("celda", celda)
+	material_video().set_shader_parameter("celda", celda)
 	if _t_aviso > 0.0:
 		_t_aviso -= delta
 		_aviso.modulate.a = clampf(_t_aviso / 0.4, 0.0, 1.0)
