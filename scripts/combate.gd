@@ -74,6 +74,12 @@ var _rng := RandomNumberGenerator.new()
 var _ia_t := 1.5
 var _ia_guardia_hasta := 0.0
 var _ia_meta: Dictionary = {}      # el ataque gordo para el que esta ahorrando energia (no spamea el basico)
+# LECTURA DEL JUGADOR: si repites el mismo ataque, el rival se lo aprende y lo esquiva cada vez mas
+const ESQUIVA_BASE := 0.2         # probabilidad de esquiva perfecta ante un ataque nuevo
+const ESQUIVA_POR_REPETICION := 0.15  # +15 % por cada vez seguida que repites el mismo ataque
+const ESQUIVA_MAX := 0.75         # tope: nunca lo esquiva siempre
+var _ultimo_ataque_jugador := ""
+var _repeticiones := 0            # veces SEGUIDAS que el jugador ha usado el mismo ataque (0 = primera vez)
 var _ia_basicos := 0               # basicos seguidos (como mucho 2 y vuelve a ahorrar)
 var _reloj := 0.0
 var _auto := false              # --autojuego: el jugador tambien lo lleva la IA (pruebas)
@@ -812,13 +818,20 @@ func _ia_reacciona(atk: Dictionary) -> void:
 	if rival.ocupado or rival.muerto:
 		return
 	var t_golpe: float = jugador.tiempo_golpe(atk.anim) / jugador.velocidad(atk)   # en segundos reales
+	var clave := str(atk.get("nombre", atk.anim))
+	if clave == _ultimo_ataque_jugador:
+		_repeticiones += 1
+	else:
+		_ultimo_ataque_jugador = clave
+		_repeticiones = 0
+	var p_esquiva := minf(ESQUIVA_MAX, ESQUIVA_BASE + ESQUIVA_POR_REPETICION * _repeticiones)
 	var dado := _rng.randf()
-	if dado < 0.2:
+	if dado < p_esquiva:
 		# esquiva perfecta justo antes de que llegue el golpe
 		get_tree().create_timer(max(0.05, t_golpe - _rng.randf_range(0.06, 0.22))).timeout.connect(func():
 			if estado == "lucha" and not rival.ocupado and rival.esquiva_perfecta():
 				_texto_flotante(rival, "Esquiva perfecta", Color("#bfe8ff")))
-	elif dado < 0.55 and rival.energia > 16.0 \
+	elif dado < p_esquiva + 0.35 and rival.energia > 16.0 \
 			and (float(atk.dano) >= 20.0 or rival.energia >= 0.75 * rival.energia_max):
 		# con la energia escasa, el escudo (16 como minimo) solo para golpes gordos o si le sobra energia
 		# el escudo tarda en salir (ESCUDO_ARRANQUE): se pone en pose con tiempo
