@@ -15,14 +15,15 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo y aparecerá.\n\n2 · COMBATE — Se esconde detrás de las cajas y solo asoma un poco: el hocico, la cola o la cabeza por arriba. Haz clic en lo que asoma: 5 descargas lo debilitan. Si tardas más de 5 segundos, sale a atacarte: pulsa ESPACIO y el escudo sale al instante. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "PRIMERA CAZA · CÓMO SE HACE\n\n1 · RASTREO — Mueve el ratón para buscarlo. Cuando la señal se ponga VERDE, sigue enfocándolo: el círculo se llena solo y aparecerá.\n\n2 · COMBATE — Se esconde detrás de las cajas y solo asoma un poco: el hocico, la cola o la cabeza por arriba. Haz clic en lo que asoma: 10 descargas lo debilitan. Si tardas, entre 2 y 5 segundos según la vez, sale a atacarte: pulsa ESPACIO y el escudo sale al instante. Si la batería llega a 0, se escapa.\n\n3 · CAPTURA — Cuando esté débil, se transforma en luz solo y ¡es tuyo!"
 const PUP := "criaturas/propias/perro_dragon1.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
-const GOLPES := 5                          # descargas para debilitarlo (luego se captura solo)
+const GOLPES := 10                         # veces que hay que encontrarlo y darle para debilitarlo (luego se captura solo)
 const ALTURA_OJO := 1.55
 const CAJAS_EXTRA := 16                     # cajas sueltas de mas, repartidas alrededor (360 grados)
-const T_ASOMA := 5.0                       # s asomado tras la caja: si no le das, sale a atacarte
+const T_ASOMA_MIN := 2.0                   # s asomado tras la caja antes de salir a atacarte: al azar entre MIN y MAX,
+const T_ASOMA_MAX := 5.0                   # asi a veces ataca mucho antes y no se puede ir a ritmo fijo
 const ESCUDO_TOQUE := 0.9                  # un toque de ESPACIO: escudo arriba al instante durante este rato
 
 var base_dir := ""
@@ -65,6 +66,7 @@ var _cajas_mundo: Array = []                # las cajas y bidones del patio (se 
 var _caja := -1                             # en cual esta
 var _estado := ""                           # en COMBATE: corre (cambia de caja) | asoma | sale (ataca)
 var _asoma_t := 0.0
+var _asoma_lim := T_ASOMA_MAX              # lo que aguanta asomado ESTA vez (se sortea cada vez que se esconde)
 var _parte := ""                            # lo que deja ver: hocico | cola | cabeza
 var _parte_pos := Vector3.ZERO              # punto (mundo) de lo que asoma: ahi hay que hacer clic
 var _auto_clic := 0.0
@@ -581,7 +583,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · RASTREO\n\n[RATÓN]  Mueve el ratón para mirar alrededor.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[ENFOCA]  Cuando las barras se pongan VERDES, el círculo se llena solo. Mantén el visor apuntándole: si lo pierdes, el círculo baja."
 		"debilitar":
-			t = "CÓMO SE HACE · DEBILITAR\n\n[CAJAS]  Se esconde detrás de una caja y solo deja ver un trocito: el hocico, la cola o la cabeza por arriba. Cada vez en un sitio distinto.\n\n[CLIC]  Haz clic en lo que asoma. 5 descargas lo dejan débil.\n\n[5 s]  Si tardas más de 5 segundos, sale a atacarte (bordes ROJOS).\n\n[ESPACIO]  Púlsalo y el escudo sale al instante (dura un momento; mantenlo para seguir cubierto).\n\n[BATERÍA]  Si llega a 0, se escapa y hay que volver a rastrearlo."
+			t = "CÓMO SE HACE · DEBILITAR\n\n[CAJAS]  Se esconde detrás de una caja y solo deja ver un trocito: el hocico, la cola o la cabeza por arriba. Cada vez en un sitio distinto.\n\n[CLIC]  Haz clic en lo que asoma. 10 descargas lo dejan débil.\n\n[2-5 s]  Si tardas, sale a atacarte: a veces aguanta 5 segundos y a veces solo 2 (bordes ROJOS).\n\n[ESPACIO]  Púlsalo y el escudo sale al instante (dura un momento; mantenlo para seguir cubierto).\n\n[BATERÍA]  Si llega a 0, se escapa y hay que volver a rastrearlo."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda débil, se transforma en luz y ¡es tuyo!"
 		_:
@@ -684,6 +686,7 @@ func _a_caja() -> void:
 	if pose.is_empty():                                   # (no deberia pasar) se queda donde estaba
 		_estado = "asoma"
 		_asoma_t = 0.0
+		_asoma_lim = _rng.randf_range(T_ASOMA_MIN, T_ASOMA_MAX)
 		return
 	var pos: Vector3 = pose.pos
 	var mira: Vector3 = pose.mira
@@ -700,6 +703,7 @@ func _a_caja() -> void:
 		bicho.position = pos
 		bicho.reproducir("idle", 1.0, 0.15)
 		_asoma_t = 0.0
+		_asoma_lim = _rng.randf_range(T_ASOMA_MIN, T_ASOMA_MAX)
 		_auto_clic = _rng.randf_range(1.2, 3.0) if _rng.randf() < 0.75 else 99.0   # pruebas: a veces lo deja salir
 		_estado = "asoma")
 
@@ -738,7 +742,7 @@ func _ajustar_asomo(corregir: bool) -> void:
 	_parte_pos2 = p2
 
 
-## Lleva 5 s asomado sin que le des: sale de la caja y te ataca
+## Lleva su rato asomado (2-5 s al azar) sin que le des: sale de la caja y te ataca
 func _salir() -> void:
 	_brillo(0.0)
 	_estado = "sale"
@@ -1032,7 +1036,7 @@ func _debilitar(delta: float) -> void:
 	_ajustar_asomo(_asoma_t < 1.0)
 	if _auto and _asoma_t >= _auto_clic:
 		_clic(_centro_pantalla())
-	elif _asoma_t >= T_ASOMA:
+	elif _asoma_t >= _asoma_lim:
 		_salir()
 
 

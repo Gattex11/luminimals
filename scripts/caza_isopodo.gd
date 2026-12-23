@@ -15,7 +15,7 @@ const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const CapturaLuz := preload("res://scripts/captura_luz.gd")
 ## Todo lo que hay que saber, en una sola tarjeta al empezar (la primera vez); luego la caza no se para
-const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: mantén el ratón dentro del carril de la música (la onda que pasa) hasta llenar la barra 3 veces.\n\n3 · CAPTURA — En cuanto se abra, se transforma en luz solo y ¡es tuyo!"
+const TUTORIAL := "POZAS DE MAREA · CÓMO SE HACE\n\n1 · BAJO LAS PIEDRAS — Mueve el ratón y sigue la señal. Haz clic sobre una piedra para levantarla. Si la marea llega arriba, el agua lo cambia de piedra.\n\n2 · CALMA — Al verte se cierra en bola: mantén el ratón dentro del carril de la música (la onda que pasa) hasta llenar la barra 3 veces. El camino es fino: si te sales 3 veces, se va.\n\n3 · CAPTURA — En cuanto se abra, se transforma en luz solo y ¡es tuyo!"
 const ISOPOD := "criaturas/propias/isopod_pup.glb"
 const PROGRESO := "user://progreso.json"
 const CIAN := Color("#7fe8ff")
@@ -29,8 +29,10 @@ const T_MAREA := 70.0                          # segundos hasta que sube la mare
 ## hay que mantener el raton DENTRO del carril, en la linea central. Cada tramo lleno lo calma un poco; a los 3
 ## tramos se abre y se captura solo. Cada tramo el carril es mas estrecho y la onda va algo mas deprisa.
 const TRAMOS := 3
-const T_TRAMO := 4.0                           # s dentro del carril para completar un tramo
-const CARRIL_ANCHO := [170.0, 140.0, 115.0]    # alto del carril en px por tramo
+const T_TRAMO := 6.0                           # s dentro del carril para completar un tramo (hay que aguantar mas)
+const CARRIL_ANCHO := [120.0, 100.0, 80.0]     # alto del carril en px por tramo (camino fino)
+const FALLOS_MAX := 3                          # veces que te puedes salir del carril: a la tercera se va
+const T_FALLO := 0.25                          # s seguidos fuera del carril para que cuente como fallo (no un temblor)
 const CARRIL_VEL := [0.75, 0.95, 1.2]          # velocidad de la onda por tramo
 var tramo := 0                                 # tramos completados
 const VEL_ISO := 0.2                           # m/s hacia la grieta
@@ -54,6 +56,8 @@ var marea := 0.0
 var calma := 0.0
 var captura := 0.0
 var sustos := 0
+var fallos := 0                               # salidas del carril en esta calma
+var _fuera_t := 0.0                            # s seguidos fuera del carril
 var grieta := Vector3.ZERO
 var _rueda := 0.0                              # giro de la bola al rodar (rad)
 var _rueda_h := 0.2                            # altura del centro de la bola
@@ -109,6 +113,7 @@ class Hud extends Control:
 	var carril_t := 0.0                        # avance de la onda del carril (calma)
 	var carril_ancho := 170.0
 	var tramo := 0
+	var fallos := 0
 	var dentro := false
 	var piedra := Vector2(-999, -999)          # piedra apuntada
 	var piedra_r := 0.0
@@ -157,6 +162,12 @@ class Hud extends Control:
 				draw_circle(pc, 22, Color(0.4, 1.0, 0.6))
 			else:
 				draw_arc(pc, 22, 0, TAU, 32, Color(LILA_UI, 0.9), 4)
+		# fallos: tres cruces pequenas debajo (rojas = gastadas); a la tercera se va
+		for i in 3:
+			var pf := Vector2(cx - 40 + i * 40, 200)
+			var cf := ROJO_UI if i < fallos else Color(1, 1, 1, 0.3)
+			draw_line(pf + Vector2(-9, -9), pf + Vector2(9, 9), cf, 4.0)
+			draw_line(pf + Vector2(-9, 9), pf + Vector2(9, -9), cf, 4.0)
 
 	func _draw() -> void:
 		var sz := size
@@ -773,7 +784,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · BAJO LAS PIEDRAS\n\n[RATÓN]  Mueve el ratón para mirar las piedras.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Clic sobre una piedra para levantarla.\n\n[MAREA]  Si la marea llega arriba, el agua lo cambia de piedra."
 		"calma":
-			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra se llena mientras estés dentro; si te sales, baja. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
+			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra se llena mientras estés dentro; si te sales, baja. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Cada vez que te sales cuenta como fallo (las cruces). A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
@@ -1007,6 +1018,9 @@ func _empieza_calma() -> void:
 	fase = "calma"
 	calma = 0.0
 	tramo = 0
+	fallos = 0
+	_fuera_t = 0.0
+	hud.fallos = 0
 	hud.carril_t = 0.0
 	_girar_bola(0.0)
 	var hacia_cam: Vector3 = cam.global_position - bicho.position
@@ -1030,9 +1044,21 @@ func _calma(delta: float) -> void:
 	hud.dentro = dentro
 	if dentro:
 		calma += delta / T_TRAMO
+		_fuera_t = 0.0
 	else:                                         # fuera del carril: el tramo baja y la bola tiembla
 		calma = maxf(0.0, calma - delta * 0.5)
 		_temblor = 0.4
+		var antes := _fuera_t
+		_fuera_t += delta
+		if antes < T_FALLO and _fuera_t >= T_FALLO:   # una salida de verdad: cuenta como fallo
+			fallos += 1
+			hud.fallos = fallos
+			sfx_fallo.play()
+			if fallos >= FALLOS_MAX:
+				_escapa(true)
+				return
+			_decir("¡Te has salido del carril!", "Fallos: %d / %d" % [fallos, FALLOS_MAX])
+			_callar(1.5)
 	if calma >= 1.0 and tramo < TRAMOS - 1:      # tramo completado: un poco mas tranquilo
 		tramo += 1
 		calma = 0.0
@@ -1114,7 +1140,7 @@ func _asustado() -> void:
 	bicho._sfx("sacudida", -2.0)
 
 
-func _escapa() -> void:
+func _escapa(por_fallos := false) -> void:
 	fase = "escapa"
 	_pulsado = false
 	sfx_escaneo.stop()
@@ -1125,8 +1151,12 @@ func _escapa() -> void:
 	tw.tween_callback(func():
 		bicho.visible = false
 		bicho.cuerpo.scale = Vector3.ONE * bicho.escala)
-	_decir("Se ha metido en la grieta…", "Ha salido por debajo de las rocas: búscalo otra vez")
-	_doctora("«¡Casi! Haz clic sobre él antes de que llegue a la grieta. Vuelve a seguir la señal.»")
+	if por_fallos:
+		_decir("Se ha ido…", "Te has salido del carril %d veces: búscalo otra vez" % FALLOS_MAX)
+		_doctora("«Lo has asustado demasiado y se ha escondido. Sigue la señal y esta vez no te salgas del camino.»")
+	else:
+		_decir("Se ha metido en la grieta…", "Ha salido por debajo de las rocas: búscalo otra vez")
+		_doctora("«¡Casi! Haz clic sobre él antes de que llegue a la grieta. Vuelve a seguir la señal.»")
 	var re := create_tween()
 	re.tween_interval(3.0)
 	re.tween_property(fundido, "color:a", 1.0, 0.5)
