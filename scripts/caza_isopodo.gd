@@ -93,6 +93,7 @@ var sfx_beep: AudioStreamPlayer
 var sfx_escaneo: AudioStreamPlayer
 var sfx_captura: AudioStreamPlayer
 var sfx_fallo: AudioStreamPlayer
+var sfx_bien: AudioStreamPlayer               # zumbido tranquilo mientras vas DENTRO del carril (sube de tono al llenarse)
 var sfx_ola: AudioStreamPlayer
 var musica: AudioStreamPlayer
 var _nuevo := false                     # es la primera vez que lo capturas (luego se va a su ficha del catalogo)
@@ -704,6 +705,12 @@ func _ui() -> void:
 	sfx_escaneo = _player("sfx/escaneo.wav", -6.0)
 	sfx_captura = _player("sfx/captura.wav", -3.0)
 	sfx_fallo = _player("sfx/fallo.wav", -6.0)
+	sfx_bien = _player("sfx/calma_bien.wav", -14.0)
+	if sfx_bien.stream is AudioStreamWAV:                  # en bucle mientras sigas dentro
+		var w := sfx_bien.stream as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = w.data.size() / 2               # 16 bits mono: 2 bytes por muestra
 	sfx_ola = _player("criaturas/propias/isopod_pup.sonidos/ola.wav", -20.0)
 	var mp := base_dir.path_join("musica/prado.wav")
 	if FileAccess.file_exists(mp):
@@ -783,7 +790,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · BAJO LAS PIEDRAS\n\n[RATÓN]  Mueve el ratón para mirar las piedras.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Clic sobre una piedra para levantarla.\n\n[MAREA]  Si la marea llega arriba, el agua lo cambia de piedra."
 		"calma":
-			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra tarda 10 segundos en llenarse mientras estés dentro; si te sales, se vacía. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Si te sales, chirría y se enfada: es un fallo (las cruces) y la barra se vacía. A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
+			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra tarda 10 segundos en llenarse mientras estés dentro (oirás un zumbido tranquilo que sube de tono); si te sales, se vacía. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Si te sales, chirría y se enfada: es un fallo (las cruces) y la barra se vacía. A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
@@ -1043,7 +1050,12 @@ func _calma(delta: float) -> void:
 	hud.dentro = dentro
 	if dentro:
 		calma += delta / T_TRAMO
-	else:                                         # fuera del carril: el tramo se VACIA y la bola tiembla
+		# vas bien: suena un zumbido tranquilo que sube de tono a medida que se llena la barra
+		sfx_bien.pitch_scale = lerpf(0.9, 1.35, clampf(calma, 0.0, 1.0))
+		if not sfx_bien.playing:
+			sfx_bien.play()
+	else:
+		sfx_bien.stop()                                         # fuera del carril: el tramo se VACIA y la bola tiembla
 		calma = 0.0
 		_temblor = maxf(_temblor, 0.4)
 		if _estaba_dentro:                        # te acabas de salir: chirria, se enfada y es un FALLO al momento
@@ -1088,6 +1100,7 @@ func _se_enfada() -> void:
 
 func _se_abre() -> void:
 	fase = "aparicion"
+	sfx_bien.stop()
 	bicho.cuerpo.rotation.z = 0.0
 	_girar_bola(0.0)
 	bicho.reproducir("idle_action", 1.0, 0.3)
@@ -1136,6 +1149,7 @@ func _capturar(delta: float) -> void:
 ## Un tiron brusco: se vuelve a cerrar en bola (pierde algo de lo que llevabas)
 func _asustado() -> void:
 	sustos += 1
+	sfx_bien.stop()
 	sfx_escaneo.stop()
 	sfx_fallo.play()
 	captura *= 0.5
@@ -1150,6 +1164,7 @@ func _asustado() -> void:
 
 func _escapa(por_fallos := false) -> void:
 	fase = "escapa"
+	sfx_bien.stop()
 	_pulsado = false
 	sfx_escaneo.stop()
 	_brillo(0.0)
