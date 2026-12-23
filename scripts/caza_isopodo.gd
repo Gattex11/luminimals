@@ -32,6 +32,7 @@ const TRAMOS := 3
 const T_TRAMO := 10.0                          # s dentro del carril para llenar un tramo; si te sales, se vacia
 const CARRIL_ANCHO := [120.0, 100.0, 80.0]     # alto del carril en px por tramo (camino fino)
 const FALLOS_MAX := 3                          # veces que te puedes salir del carril: a la tercera se va
+const GRACIA_FALLO := 2.0                      # s tras un fallo en los que salirse no cuenta (no caen 3 de golpe)
 const CARRIL_VEL := [0.75, 0.95, 1.2]          # velocidad de la onda por tramo
 var tramo := 0                                 # tramos completados
 const VEL_ISO := 0.2                           # m/s hacia la grieta
@@ -115,6 +116,12 @@ class Hud extends Control:
 	var tramo := 0
 	var fallos := 0
 	var dentro := false
+	var cursor_x := -1.0                       # x del raton: el carril se mide justo ahi
+	var gracia := 0.0                          # >0: recien fallado, el carril parpadea y no cuenta salirse
+	var forma_f := [1.0, 1.83, 3.1]            # forma del carril (frecuencias, fases y pesos)
+	var forma_p := [0.0, 1.3, 0.4]
+	var forma_a := [0.55, 0.3, 0.15]
+	var forma_esc := 0.0042
 	var piedra := Vector2(-999, -999)          # piedra apuntada
 	var piedra_r := 0.0
 	var t := 0.0
@@ -131,9 +138,19 @@ class Hud extends Control:
 
 	## Centro del carril (y en pantalla) en la columna x: una onda suave de varias sinusoides que avanza
 	func onda(x: float) -> float:
-		var u := carril_t + x * 0.0042
+		var u := carril_t + x * forma_esc
 		var a := size.y * 0.2
-		return size.y * 0.47 + a * (0.55 * sin(u * 1.0) + 0.3 * sin(u * 1.83 + 1.3) + 0.15 * sin(u * 3.1 + 0.4))
+		return size.y * 0.47 + a * (forma_a[0] * sin(u * forma_f[0] + forma_p[0]) \
+				+ forma_a[1] * sin(u * forma_f[1] + forma_p[1]) + forma_a[2] * sin(u * forma_f[2] + forma_p[2]))
+
+	## Una forma nueva al azar para el carril (cada vez que fallas): otras curvas, otro ritmo
+	func nueva_forma(rng: RandomNumberGenerator) -> void:
+		forma_f = [rng.randf_range(0.8, 1.2), rng.randf_range(1.6, 2.2), rng.randf_range(2.8, 3.6)]
+		forma_p = [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
+		var a0 := rng.randf_range(0.45, 0.65)
+		var a1 := rng.randf_range(0.2, 0.35)
+		forma_a = [a0, a1, maxf(0.05, 1.0 - a0 - a1)]
+		forma_esc = rng.randf_range(0.0034, 0.0052)
 
 	func _carril() -> void:
 		var arriba := PackedVector2Array()
@@ -145,6 +162,8 @@ class Hud extends Control:
 			abajo.append(Vector2(x, y + carril_ancho * 0.5))
 			x += 20.0
 		var col := Color(0.4, 1.0, 0.6) if dentro else LILA_UI
+		if gracia > 0.0:                          # recien fallado: el carril nuevo parpadea (aun no cuenta salirse)
+			col = Color(col, 0.35 + 0.65 * absf(sin(t * 12.0)))
 		var poli := arriba.duplicate()
 		var rev := abajo.duplicate()
 		rev.reverse()
@@ -152,19 +171,19 @@ class Hud extends Control:
 		draw_colored_polygon(poli, Color(col, 0.16))
 		draw_polyline(arriba, Color(col, 0.85), 4.0)
 		draw_polyline(abajo, Color(col, 0.85), 4.0)
-		var cx := size.x * 0.5                    # la linea donde tiene que estar el raton
+		var cx := cursor_x if cursor_x >= 0.0 else size.x * 0.5   # la linea: donde esta el raton (se mide ahi)
 		var cy := onda(cx)
 		draw_line(Vector2(cx, cy - carril_ancho * 0.5 - 30), Vector2(cx, cy + carril_ancho * 0.5 + 30), Color(1, 1, 1, 0.75), 3.0)
 		# tramos: tres puntos grandes (llenos = hechos)
 		for i in 3:
-			var pc := Vector2(cx - 70 + i * 70, 150)
+			var pc := Vector2(size.x * 0.5 - 70 + i * 70, 150)
 			if i < tramo:
 				draw_circle(pc, 22, Color(0.4, 1.0, 0.6))
 			else:
 				draw_arc(pc, 22, 0, TAU, 32, Color(LILA_UI, 0.9), 4)
 		# fallos: tres cruces pequenas debajo (rojas = gastadas); a la tercera se va
 		for i in 3:
-			var pf := Vector2(cx - 40 + i * 40, 200)
+			var pf := Vector2(size.x * 0.5 - 40 + i * 40, 200)
 			var cf := ROJO_UI if i < fallos else Color(1, 1, 1, 0.3)
 			draw_line(pf + Vector2(-9, -9), pf + Vector2(9, 9), cf, 4.0)
 			draw_line(pf + Vector2(-9, 9), pf + Vector2(9, -9), cf, 4.0)
@@ -1027,6 +1046,8 @@ func _empieza_calma() -> void:
 	fallos = 0
 	_estaba_dentro = true
 	hud.fallos = 0
+	hud.gracia = 0.0
+	hud.nueva_forma(_rng)
 	hud.carril_t = 0.0
 	_girar_bola(0.0)
 	var hacia_cam: Vector3 = cam.global_position - bicho.position
@@ -1043,8 +1064,11 @@ func _calma(delta: float) -> void:
 	hud.carril_t += delta * float(CARRIL_VEL[k])
 	hud.carril_ancho = float(CARRIL_ANCHO[k])
 	hud.tramo = tramo
-	var cy: float = hud.onda(hud.size.x * 0.5)
-	var dentro: bool = absf(get_viewport().get_mouse_position().y - cy) < float(hud.carril_ancho) * 0.5
+	var raton := get_viewport().get_mouse_position()
+	hud.cursor_x = clampf(raton.x, 0.0, hud.size.x)
+	var cy: float = hud.onda(hud.cursor_x)         # se mide el carril justo donde esta el cursor
+	var dentro: bool = absf(raton.y - cy) < float(hud.carril_ancho) * 0.5
+	hud.gracia = maxf(0.0, hud.gracia - delta)
 	if _auto:
 		dentro = true
 	hud.dentro = dentro
@@ -1058,7 +1082,7 @@ func _calma(delta: float) -> void:
 		sfx_bien.stop()                                         # fuera del carril: el tramo se VACIA y la bola tiembla
 		calma = 0.0
 		_temblor = maxf(_temblor, 0.4)
-		if _estaba_dentro:                        # te acabas de salir: chirria, se enfada y es un FALLO al momento
+		if _estaba_dentro and hud.gracia <= 0.0:  # te acabas de salir: chirria, se enfada y es un FALLO al momento
 			_se_enfada()
 			if fallos >= FALLOS_MAX:
 				_estaba_dentro = false
@@ -1092,6 +1116,8 @@ func _se_enfada() -> void:
 	bicho._sfx("bicho_chasquido", 0.0)            # el chirrido
 	bicho._sfx("sacudida", -2.0)
 	_temblor = 1.0                                # sacudida fuerte
+	hud.nueva_forma(_rng)                         # el carril vuelve a aparecer con otra forma
+	hud.gracia = GRACIA_FALLO                     # un respiro para volver a meterte dentro
 	bicho.reproducir("shield", 1.4, 0.05)
 	if fallos < FALLOS_MAX:
 		_decir("¡Se ha enfadado!", "Fallo %d / %d · el tramo vuelve a empezar" % [fallos, FALLOS_MAX])
