@@ -29,10 +29,9 @@ const T_MAREA := 70.0                          # segundos hasta que sube la mare
 ## hay que mantener el raton DENTRO del carril, en la linea central. Cada tramo lleno lo calma un poco; a los 3
 ## tramos se abre y se captura solo. Cada tramo el carril es mas estrecho y la onda va algo mas deprisa.
 const TRAMOS := 3
-const T_TRAMO := 6.0                           # s dentro del carril para completar un tramo (hay que aguantar mas)
+const T_TRAMO := 10.0                          # s dentro del carril para llenar un tramo; si te sales, se vacia
 const CARRIL_ANCHO := [120.0, 100.0, 80.0]     # alto del carril en px por tramo (camino fino)
 const FALLOS_MAX := 3                          # veces que te puedes salir del carril: a la tercera se va
-const T_FALLO := 0.25                          # s seguidos fuera del carril para que cuente como fallo (no un temblor)
 const CARRIL_VEL := [0.75, 0.95, 1.2]          # velocidad de la onda por tramo
 var tramo := 0                                 # tramos completados
 const VEL_ISO := 0.2                           # m/s hacia la grieta
@@ -57,7 +56,7 @@ var calma := 0.0
 var captura := 0.0
 var sustos := 0
 var fallos := 0                               # salidas del carril en esta calma
-var _fuera_t := 0.0                            # s seguidos fuera del carril
+var _estaba_dentro := true                     # para contar UNA vez cada salida del carril
 var grieta := Vector3.ZERO
 var _rueda := 0.0                              # giro de la bola al rodar (rad)
 var _rueda_h := 0.2                            # altura del centro de la bola
@@ -784,7 +783,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · BAJO LAS PIEDRAS\n\n[RATÓN]  Mueve el ratón para mirar las piedras.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Clic sobre una piedra para levantarla.\n\n[MAREA]  Si la marea llega arriba, el agua lo cambia de piedra."
 		"calma":
-			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra se llena mientras estés dentro; si te sales, baja. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Cada vez que te sales cuenta como fallo (las cruces). A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
+			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra tarda 10 segundos en llenarse mientras estés dentro; si te sales, se vacía. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Si te sales, chirría y se enfada: es un fallo (las cruces) y la barra se vacía. A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
@@ -1019,7 +1018,7 @@ func _empieza_calma() -> void:
 	calma = 0.0
 	tramo = 0
 	fallos = 0
-	_fuera_t = 0.0
+	_estaba_dentro = true
 	hud.fallos = 0
 	hud.carril_t = 0.0
 	_girar_bola(0.0)
@@ -1044,21 +1043,16 @@ func _calma(delta: float) -> void:
 	hud.dentro = dentro
 	if dentro:
 		calma += delta / T_TRAMO
-		_fuera_t = 0.0
-	else:                                         # fuera del carril: el tramo baja y la bola tiembla
-		calma = maxf(0.0, calma - delta * 0.5)
-		_temblor = 0.4
-		var antes := _fuera_t
-		_fuera_t += delta
-		if antes < T_FALLO and _fuera_t >= T_FALLO:   # una salida de verdad: cuenta como fallo
-			fallos += 1
-			hud.fallos = fallos
-			sfx_fallo.play()
+	else:                                         # fuera del carril: el tramo se VACIA y la bola tiembla
+		calma = 0.0
+		_temblor = maxf(_temblor, 0.4)
+		if _estaba_dentro:                        # te acabas de salir: chirria, se enfada y es un FALLO al momento
+			_se_enfada()
 			if fallos >= FALLOS_MAX:
+				_estaba_dentro = false
 				_escapa(true)
 				return
-			_decir("¡Te has salido del carril!", "Fallos: %d / %d" % [fallos, FALLOS_MAX])
-			_callar(1.5)
+	_estaba_dentro = dentro
 	if calma >= 1.0 and tramo < TRAMOS - 1:      # tramo completado: un poco mas tranquilo
 		tramo += 1
 		calma = 0.0
@@ -1076,6 +1070,20 @@ func _calma(delta: float) -> void:
 		tramo = TRAMOS
 		hud.tramo = tramo
 		_se_abre()
+
+
+## Te has salido del carril: la bola chirria y se sacude enfadada, y cuenta como un fallo
+func _se_enfada() -> void:
+	fallos += 1
+	hud.fallos = fallos
+	sfx_fallo.play()
+	bicho._sfx("bicho_chasquido", 0.0)            # el chirrido
+	bicho._sfx("sacudida", -2.0)
+	_temblor = 1.0                                # sacudida fuerte
+	bicho.reproducir("shield", 1.4, 0.05)
+	if fallos < FALLOS_MAX:
+		_decir("¡Se ha enfadado!", "Fallo %d / %d · el tramo vuelve a empezar" % [fallos, FALLOS_MAX])
+		_callar(1.5)
 
 
 func _se_abre() -> void:
