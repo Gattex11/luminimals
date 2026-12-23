@@ -26,6 +26,7 @@ var _guardia_desde := 0.0
 var guardia_aleteando := false          # cubriendose sigue con su animacion de vuelo (el Skylance)
 var _meciendo := false
 var regen := REGEN_BASE
+const REGEN_MULT := 1.6                # la energia se recarga x1,6 mas rapido (para todos los luchadores)
 var fuerza := 1.0                       # multiplica el dano de sus ataques (crece con la forma: DatosCombate.FORMAS)
 
 
@@ -515,7 +516,7 @@ func _process(delta: float) -> void:
 			energia = 0.0
 			guardia = false
 	elif not muerto:
-		energia = min(energia_max, energia + regen * delta)
+		energia = min(energia_max, energia + regen * REGEN_MULT * delta)
 	escudo.visible = escudo_activo()
 	# cubriendose no se queda de piedra: respira, se mece y se echa un poco atras
 	if guardia and not muerto:
