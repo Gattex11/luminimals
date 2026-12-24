@@ -1,11 +1,12 @@
-"""(PHARADRAX COLT) Endereza el modelo posado ANTES de espejarlo: el original esta en guardia (un puno arriba y otro
+"""(PHARADRAX COLT y MAX) Endereza el modelo posado ANTES de espejarlo: el original esta en guardia (un puno arriba y otro
 abajo, la cabeza girada 13 grados, el cuerpo 4 al reves y la cola enroscada hacia un lado).
   1. gira el cuerpo entero y lo centra
   2. gira la cabeza (con el casco, que es otra pieza) sobre el cuello
   3. DESENROSCA la cola: saca su linea central por distancia sobre la superficie desde la punta, y la extiende hacia
      atras conservando su largo y su altura (con los pinchos rigidos pegados a su tramo)
 Los brazos no se tocan: al espejar (phar_simetrica.py, lado +X) los dos quedan como el de abajo.
-Uso: python3 phar_colt_enderezar.py <colt.blend> <salida.blend>
+El Max ya viene de frente: solo se centra y se le desenrosca la cola.
+Uso: python3 phar_enderezar.py <colt.blend> <salida.blend> [colt|max]
 """
 import bpy, bmesh, sys, math
 import numpy as np
@@ -14,7 +15,8 @@ from scipy.sparse.csgraph import dijkstra, connected_components
 from scipy.spatial import cKDTree
 
 ent, sal = sys.argv[1:3]
-GIRO_CUERPO, GIRO_CABEZA, X0 = 4.1, -17.2, -.0405
+MAX = sys.argv[3:4] == ['max']
+GIRO_CUERPO, GIRO_CABEZA, X0, SUBE = (0, 0, -.005, .15) if MAX else (4.1, -17.2, -.0405, .11)
 bpy.ops.wm.open_mainfile(filepath=ent)
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 me = ob.data
@@ -37,6 +39,15 @@ def ss(a, b, x):
 # ---- 1. cuerpo
 P = giro(P, GIRO_CUERPO, np.array([X0, -.019, 0]))
 P[:, 0] -= X0
+if MAX:                                                     # esta algo vencido: el eje de la cabeza y el de la cadera no coinciden
+    P[:, 0] += X0
+    zz = P[:, 2]
+    eje = np.interp(zz, [.0, .2, .53, .70], [-.004, -.0063, -.0109, -.0045])
+    cabeza = -.0022 - (P[:, 1] + .137) * .0332 + (zz - .788) * .0227
+    k = ss(.66, .74, zz) * (abs(P[:, 0]) < .24)
+    P[:, 0] -= eje * (1 - k) + cabeza * k
+    alta = P[:, 2].argmax()                                  # la punta del casco, exactamente en el centro
+    P[:, 0] -= P[alta, 0] * ss(.90, 1., P[:, 2])
 
 # ---- piezas
 E = np.array([e.vertices[:] for e in me.edges])
@@ -73,7 +84,7 @@ print('[enderezar] cabeza: %d vertices, piezas sueltas %d' % ((w > .5).sum(), le
 x, y, z = P.T
 pel = np.where(cuerpo)[0][np.argmin(np.linalg.norm(P[cuerpo] - [0, -.10, .30], axis=1))]
 d0 = dijkstra(G, indices=pel)
-zona = cuerpo & (y > .02) & (z < .42)
+zona = cuerpo & (y > (.10 if MAX else .02)) & (z < .42)
 punta = np.where(zona)[0][np.argmax(np.where(np.isfinite(d0[zona]), d0[zona], -1))]
 dt = dijkstra(G, indices=punta)
 print('[enderezar] punta de la cola', P[punta].round(3), 'a', d0[punta].round(3))
@@ -101,7 +112,7 @@ lf = np.stack([np.interp(fino, s, lc[:, i]) for i in range(3)], 1)
 tan = np.gradient(lf, fino, axis=0)
 tan /= np.linalg.norm(tan, axis=1, keepdims=True)
 # destino: misma altura (con la punta algo levantada) y recta hacia atras
-zt = lf[:, 2] + .11 * ss(.45, 1, fino / s[-1]) ** 1.3
+zt = lf[:, 2] + SUBE * ss(.45, 1, fino / s[-1]) ** 1.3
 dz = np.clip(np.gradient(zt, fino), -.93, .93)
 dy = np.sqrt(1 - dz ** 2)
 yt = lf[0, 1] + np.r_[0, np.cumsum((dy[1:] + dy[:-1]) / 2 * np.diff(fino))]
@@ -152,6 +163,8 @@ for j in range(nc):                                         # pinchos: rigidos c
         nueva = llevar(P[v], np.full(len(v), kk))
         Q[v] = P[v] * (1 - pp) + nueva * pp
 P = Q
+fin = P[:, 1].argmax()                                      # y la punta de la cola tambien
+P[:, 0] -= P[fin, 0] * ss(P[fin, 1] - .12, P[fin, 1], P[:, 1])
 print('[enderezar] caja', P.min(0).round(3), P.max(0).round(3))
 me.vertices.foreach_set('co', P.astype(np.float32).ravel())
 me.update()

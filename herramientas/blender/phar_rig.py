@@ -6,8 +6,8 @@ aqui no se usa, "_sin_ragdoll" en su .rayos.json; su animacion ya acaba tumbado.
 Pesos: calor de Blender para el cuerpo; cabeza y casco RIGIDOS; mandibula por angulo alrededor de la comisura; y
 cada pieza suelta (ojos, dientes, pinchos) entera con el hueso que toca, para que no se estire. Al final se
 igualan los dos lados (la malla es simetrica: los pesos tambien).
-El Pup y el Colt llevan LOS MISMOS huesos, recolocados: asi comparten las animaciones (phar_anim.py).
-Uso: python3 phar_rig.py <simetrica.blend> <salida.blend> [pup|colt]     (con el modulo bpy)
+El Pup, el Colt y el Max llevan LOS MISMOS huesos, recolocados: asi comparten las animaciones (phar_anim.py).
+Uso: python3 phar_rig.py <simetrica.blend> <salida.blend> [pup|colt|max]     (con el modulo bpy)
 """
 import bpy, bmesh, sys, math
 import numpy as np
@@ -16,6 +16,7 @@ from mathutils.kdtree import KDTree
 
 ent, sal = sys.argv[1], sys.argv[2]
 COLT = len(sys.argv) > 3 and sys.argv[3] == 'colt'
+MAX = len(sys.argv) > 3 and sys.argv[3] == 'max'
 bpy.ops.wm.open_mainfile(filepath=ent)
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 me = ob.data
@@ -52,6 +53,23 @@ if COLT:                                                     # mas alto, piernas
         ('thigh.L', (.092, -.045, .325), (.166, -.098, .200), 'hips', True),
         ('shin.L', (.166, -.098, .200), (.194, -.036, .098), 'thigh.L', True),
         ('foot.L', (.194, -.036, .098), (.252, -.15, .02), 'shin.L', True),
+    ]
+if MAX:
+    COLA = [(.07, .29), (.17, .225), (.27, .178), (.37, .173), (.47, .19), (.572, .20)]
+    HUESOS = [
+        ('root', (0, 0, 0), (0, .08, 0), None, False),
+        ('cog', (0, 0, .35), (0, 0, .43), 'root', False),
+        ('hips', (0, 0, .335), (0, -.01, .43), 'cog', True),
+        ('spine', (0, -.01, .43), (0, .01, .635), 'hips', True),
+        ('neck', (0, .01, .635), (0, .01, .70), 'spine', True),
+        ('head', (0, .01, .70), (0, -.20, .76), 'neck', True),
+        ('jaw', (0, -.105, .775), (0, -.28, .675), 'head', True),
+        ('arm.L', (.135, .03, .665), (.225, .045, .50), 'spine', True),
+        ('forearm.L', (.225, .045, .50), (.258, -.02, .395), 'arm.L', True),
+        ('hand.L', (.258, -.02, .395), (.275, -.06, .32), 'forearm.L', True),
+        ('thigh.L', (.085, -.01, .355), (.138, -.025, .215), 'hips', True),
+        ('shin.L', (.138, -.025, .215), (.125, .045, .098), 'thigh.L', True),
+        ('foot.L', (.125, .045, .098), (.19, -.045, .015), 'shin.L', True),
     ]
 for i in range(5):
     a, b = COLA[i], COLA[i + 1]
@@ -138,11 +156,43 @@ for _ in range(200):
             W[i] = s / s.sum()
 
 
+def dorado(semillas, zona, u=.65):
+    """(Max) el casco y los brazaletes estan fundidos con el cuerpo: se siguen por el COLOR, de cara en cara, desde la
+    punta hasta que se acaba el dorado. Devuelve la mascara de vertices"""
+    im = [i for i in bpy.data.images if i.name.startswith('tripo_image') and i.name.endswith('_0')][0]
+    a, h = im.size
+    px = np.empty(a * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(h, a, 4)
+    uv = np.array([l.uv for l in me.uv_layers.active.data])
+    caras = [list(p.vertices) for p in me.polygons]
+    sat, lados = [], {}
+    for i, p in enumerate(me.polygons):
+        q = uv[list(p.loop_indices)]
+        q = np.vstack([q.mean(0), (q + q.mean(0)) / 2]) % 1
+        c = px[(q[:, 1] * (h - 1)).astype(int), (q[:, 0] * (a - 1)).astype(int), :3].mean(0)
+        sat.append(1 - c.min() / max(c.max(), 1e-3))
+        for e in p.edge_keys:
+            lados.setdefault(e, []).append(i)
+    pila = [i for i, f in enumerate(caras) if semillas[f].any()]
+    vis = set(pila)
+    while pila:
+        for e in me.polygons[pila.pop()].edge_keys:
+            for b in lados[e]:
+                if b not in vis and sat[b] > u and zona[caras[b]].all():
+                    vis.add(b)
+                    pila.append(b)
+    m = np.zeros(len(P), bool)
+    m[[v for f in vis for v in caras[f]]] = True
+    return m
+
+
 def ss(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
 
 
+rigidos = set()
 # ---- los cuernos y el casco no se mezclan con brazos ni columna: CABEZA rigida, y el cuello en un tramo corto
 x, y, z = P.T
 hombro = W[:, [ix['arm.L'], ix['arm.R'], ix['spine']]].sum(1) > W[:, [ix['head'], ix['neck'], ix['jaw']]].sum(1)
@@ -153,6 +203,21 @@ if COLT:
     hombro &= (abs(x) > .075) & (z < .645) & (y > -.12)
     cab = np.maximum(ss(.60, .655, z), ss(.560, .580, z) * ss(-.100, -.128, y)) * (abs(x) < .165)
 cab[hombro] = 0
+if MAX:
+    casco = dorado(z > .985, (z > .625) & (y > -.20) & ~((abs(x) > .125) & (z < .72)))
+    cab = np.maximum(ss(.655, .715, z) * (abs(x) < .11) * (1 - ss(.06, .11, y)), ((y > .10) & (z > .70) & (abs(x) < .14)) | ((z > .745) & (abs(x) < .14)) | (z > .785) | casco)
+    cab = np.maximum(cab, ss(-.112, -.135, y) * (z > .632) * (abs(x) < .13))
+    hombro = (cab == 0) & (z > .5)
+    print('[phar_rig] casco %d vertices, x %.3f, z %.3f' % (casco.sum(), abs(x[casco]).max(), z[casco].min()))
+    for s, l in ((1, 'L'), (-1, 'R')):
+        zona = (x * s > .20) & (y < .10) & (z > .29) & (z < .63)
+        alto = np.where(zona & (x * s > .25) & (y < .05), z, 0)
+        braz = dorado(alto > alto.max() - .004, zona)
+        print('[phar_rig] brazalete %s: %d vertices, punta %s, caja %s %s' % (l, braz.sum(), P[alto.argmax()].round(3), P[braz].min(0).round(3), P[braz].max(0).round(3)))
+        W[braz] = 0
+        W[braz, ix['forearm.' + l]] = 1
+        for i in np.where(braz)[0]:
+            rigidos.add(int(i))
 for i in cuerpo:
     if cab[i] > 0:
         W[i] *= (1 - cab[i]) / max(W[i].sum(), 1e-9)
@@ -160,9 +225,14 @@ for i in cuerpo:
     elif hombro[i]:
         W[i, [ix['head'], ix['neck'], ix['jaw']]] = 0
 # ---- mandibula: angulo por debajo de la comisura (y -.355, z .440), entre los dos labios
-BY, BZ = (-.085, .652) if COLT else (-.355, .440)
+BY, BZ = (-.108, .777) if MAX else (-.085, .652) if COLT else (-.355, .440)
 ang = np.degrees(np.arctan2(BZ - z, -(y - BY)))          # 0 = hacia el morro, 90 = hacia abajo
 mand = ss(22, 34, ang) * (1 - ss(58, 112, ang)) * ss(0, .03, np.hypot(z - BZ, y - BY)) * (z > (.56 if COLT else .325))
+if MAX:                                                     # hocico largo: el corte sigue la curva de los labios, entre los colmillos
+    r = np.hypot(z - BZ, y - BY)
+    corte = np.interp(r, [.05, .11, .18, .22], [32, 29.5, 23.2, 22.2])
+    mand = ss(corte - 1.5, corte + 1.5, ang) * (1 - ss(75, 125, ang)) * ss(0, .03, r) * (z > .60)
+    mand[(abs(x) > .078) & (y > -.105)] = 0                 # las carrilleras del casco
 mand[(y > BY + .055) | hombro | (abs(x) > .15)] = 0
 
 
@@ -186,7 +256,14 @@ for k in piezas[1:]:
     q = P[k]
     c = q.mean(0)
     W[k] = 0
-    if COLT and (len(k) > 150 or c[2] > .70):                   # casco (aqui es una pieza aparte) y sus pinchos
+    if MAX:
+        if len(k) > 100:                                     # la lengua: con la mandibula, el fondo quieto
+            f = ss(-.10, -.17, q[:, 1])
+            W[k, ix['jaw']] = f
+            W[k, ix['head']] = 1 - f
+        else:                                                # ojos
+            W[k, ix['head']] = 1
+    elif COLT and (len(k) > 150 or c[2] > .70):                   # casco (aqui es una pieza aparte) y sus pinchos
         W[k, ix['head']] = 1
     elif not COLT and len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
         f = ss(-.325, -.375, q[:, 1])
@@ -210,7 +287,7 @@ fijo = (W[:, ix['head']] + W[:, ix['jaw']]) > .98
 for _ in range(4):
     N = W.copy()
     for i in cuerpo:
-        if not fijo[i]:
+        if not fijo[i] and i not in rigidos:
             N[i] = .5 * W[i] + .5 * np.mean([W[j] for j in vecinos[i]], 0)
     W = N
 W[W < .02] = 0

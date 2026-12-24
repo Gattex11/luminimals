@@ -111,8 +111,35 @@ bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VE
 uv = bm.loops.layers.uv.active
 
 
+def ojos(bm):
+    """(Max) los ojos son dos discos sueltos dentro de un agujero de la cara: centro, normal y vertices de cada uno"""
+    if 'Max' not in NOMBRE:
+        return []
+    visto, out = set(), []
+    for v in bm.verts:
+        if v in visto:
+            continue
+        pila, k = [v], []
+        visto.add(v)
+        while pila:
+            a = pila.pop()
+            k.append(a)
+            for e in a.link_edges:
+                b = e.other_vert(a)
+                if b not in visto:
+                    visto.add(b)
+                    pila.append(b)
+        if len(k) <= 40:
+            c = sum((x.co for x in k), Vector()) / len(k)
+            nor = sum((f.normal * f.calc_area() for f in {f for x in k for f in x.link_faces}), Vector()).normalized()
+            out.append((c, nor if nor.y < 0 else -nor, set(k)))
+    return out
+
+
 def tapar(bm):
     n = 0
+    bm.normal_update()
+    globos = ojos(bm)
     for k in bucles(bm):
         vs = {v for e in k for v in e.verts}
         if any(v.co.x == 0.0 for v in vs) and MEDIO:
@@ -121,6 +148,20 @@ def tapar(bm):
         cara = max((e.link_faces[0] for e in k), key=lambda f: f.calc_area())
         base = sum((l[uv].uv for l in cara.loops), Vector((0, 0))) / len(cara.loops)
         mat = cara.material_index
+        med = sum((v.co for v in vs), Vector()) / len(vs)
+        for c, nor, suyos in globos:
+            if (med - c).length < .035 and not (vs & suyos):  # la cuenca del ojo: la tapa va por DETRAS del globo
+                ex = bmesh.ops.extrude_edge_only(bm, edges=[e for e in k if e.is_boundary])['geom']
+                for f in [g for g in ex if isinstance(g, bmesh.types.BMFace)]:
+                    f.material_index = mat
+                    f.smooth = True
+                    for j, l in enumerate(f.loops):
+                        l[uv].uv = base + Vector(((j == 1) * 4e-4, (j == 2) * 4e-4))
+                atras = [g for g in ex if isinstance(g, bmesh.types.BMVert)]
+                bmesh.ops.translate(bm, verts=atras, vec=-nor * .03)
+                k = [e for e in {e for v in atras for e in v.link_edges} if e.is_boundary]
+                print('[phar_simetrica] cuenca del ojo: tapa por detras')
+                break
         for intento in range(4):
             es = [e for e in k if e.is_valid and e.is_boundary]
             if not es:

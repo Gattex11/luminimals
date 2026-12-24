@@ -110,13 +110,13 @@ const LUCHADORES := {
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
 		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
-	# de momento llega a COLT (el Max esta en bocetos/pharadrax): no cuenta como Max
+	# sin forma oscura todavia (el dragon esta en bocetos/pharadrax): no sale en OSCUROS y la runa no se le puede dar
 	"pharadrax": {"ataques": ATAQUES_PHAR, "clave_fase": "fase_phar", "clave_captura": "pharadrax", "electrico": false, "tipo": "Tierra", "proyectil": "arena",
-		"escala_combate": [1.7, 1.9],                # de pie: el Pup mide 1,2 m y el Colt 1,9
+		"escala_combate": [1.7, 1.9, 2.7],           # de pie: el Pup mide 1,2 m, el Colt 1,9 y el Max 2,7
 		"camara_evo": {"alto": 0.85, "lejos": 1.4},     # va erguido: la camara de la evolucion, mas alta y mas lejos
 		"anim_terremoto": {"anim": "ataque_pisoton", "vel": 1.25},
-		"glb": ["criaturas/propias/pharadrax_pup.glb", "criaturas/propias/pharadrax_colt.glb"],
-		"nombre": ["Pharadrax", "Pharadrax Colt"], "forma": ["Pharadrax Pup", "Pharadrax Colt"]},
+		"glb": ["criaturas/propias/pharadrax_pup.glb", "criaturas/propias/pharadrax_colt.glb", "criaturas/propias/pharadrax_max.glb"],
+		"nombre": ["Pharadrax", "Pharadrax Colt", "Pharadrax Max"], "forma": ["Pharadrax Pup", "Pharadrax Colt", "Pharadrax Max"]},
 }
 
 const FORMA_MAX := 3
@@ -210,7 +210,7 @@ static func tiene(luchador: String, progreso: Dictionary) -> bool:
 static func max_disponibles(progreso: Dictionary) -> Array:
 	var r := []
 	for id in LUCHADORES:
-		if tiene(id, progreso) and fase_de(id, progreso) == FORMA_MAX:   # (no vale "la ultima que tiene": el Pharadrax solo tiene Pup)
+		if tiene(id, progreso) and fase_de(id, progreso) == FORMA_MAX:   # (no vale "la ultima que tiene": puede haber familias sin Max)
 			r.append(id)
 	return r
 

@@ -68,9 +68,9 @@ const FICHAS_PHAR := [
 	{"id": "phar_colt", "nombre": "Pharadrax Colt", "fase": "Fase 2", "glb": "criaturas/propias/pharadrax_colt.glb",
 	 "retrato": "retratos/pharadrax_colt.png", "tipo": "Tierra",
 	 "texto": "Ha dejado de gatear por la arena: camina erguido, con placas en la espalda y una pirámide de oro en cada puño. Pelea como un boxeador y saluda chocando los puños, un sonido que en Guiza se oye a kilómetros. El casco, por fin, le queda bien… casi siempre."},
-	{"id": "phar_max", "nombre": "Pharadrax Max", "fase": "Fase 3", "glb": "",
+	{"id": "phar_max", "nombre": "Pharadrax Max", "fase": "Fase 3", "glb": "criaturas/propias/pharadrax_max.glb",
 	 "retrato": "retratos/pharadrax_max.png", "tipo": "Tierra",
-	 "texto": "En la cámara más profunda de la Gran Pirámide hay tallado un gigante con el mismo casco."},
+	 "texto": "La forma definitiva: un gigante de hocico largo y puños de pirámide que los faraones tallaron en la cámara más profunda de Guiza. Cuando gira sobre la punta del casco levanta tormentas de arena que tapan el sol, y nadie ha conseguido moverlo de su sitio."},
 ]
 
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).

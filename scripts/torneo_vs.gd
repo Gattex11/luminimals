@@ -30,7 +30,7 @@ const AZUL := Color("#c9a6ff")                   # tu lado: lila
 const ROJO := Color("#ff8a1a")                   # el rival: naranja
 const ORO := Color("#ffc94a")
 ## Retratos que miran a la IZQUIERDA (el resto miran a la derecha): tu Luminimal debe mirar a la derecha y el rival a la izquierda
-const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png", "retratos/pharadrax_max.png"]
+const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png"]
 ## Musica de combate que puedes elegir (se oye aqui mientras eliges; el combate la usa): [archivo de musica/, nombre]
 const MUSICAS := [["jungla.mp3", "Jungle Battle"], ["combate.mp3", "Combate"], ["tactical_pulse.mp3", "Tactical Pulse"],
 	["beat_loop.mp3", "Beat Loop"]]
