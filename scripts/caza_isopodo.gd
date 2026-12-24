@@ -27,7 +27,7 @@ const N_PIEDRAS := 8
 const T_MAREA := 70.0                          # segundos hasta que sube la marea
 ## CALMA = CARRIL MUSICAL: mientras esta en bola pasa una onda suave (la intensidad de una musica tranquila) y
 ## hay que mantener el raton DENTRO del carril, en la linea central. Cada tramo lleno lo calma un poco; a los 3
-## tramos se abre y se captura solo. Cada tramo el carril es mas estrecho y la onda va algo mas deprisa.
+## tramos se abre y se captura solo. Cada tramo la onda va algo mas deprisa (el ancho no cambia).
 const TRAMOS := 3
 const T_TRAMO := 10.0                          # s dentro del carril para llenar un tramo; si te sales, se vacia
 const CARRIL_ANCHO := [120.0, 120.0, 120.0]    # alto del carril en px por tramo (fino y SIEMPRE igual: solo sube la velocidad)
