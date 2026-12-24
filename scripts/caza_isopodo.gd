@@ -30,7 +30,7 @@ const T_MAREA := 70.0                          # segundos hasta que sube la mare
 ## tramos se abre y se captura solo. Cada tramo el carril es mas estrecho y la onda va algo mas deprisa.
 const TRAMOS := 3
 const T_TRAMO := 10.0                          # s dentro del carril para llenar un tramo; si te sales, se vacia
-const CARRIL_ANCHO := [120.0, 100.0, 80.0]     # alto del carril en px por tramo (camino fino)
+const CARRIL_ANCHO := [120.0, 120.0, 120.0]    # alto del carril en px por tramo (fino y SIEMPRE igual: solo sube la velocidad)
 const FALLOS_MAX := 3                          # veces que te puedes salir del carril: a la tercera se va
 const CUENTA_ATRAS := 3.0                      # 3, 2, 1 antes de que cuente el carril (el raton se coloca dentro)
 const GRACIA_FALLO := 2.0                      # s tras un fallo en los que salirse no cuenta (no caen 3 de golpe)
@@ -841,7 +841,7 @@ func _ayuda_fase(f: String) -> void:
 		"rastreo":
 			t = "CÓMO SE HACE · BAJO LAS PIEDRAS\n\n[RATÓN]  Mueve el ratón para mirar las piedras.\n\n[SEÑAL]  Más barras y pitidos más rápidos = le estás apuntando.\n\n[CLIC]  Clic sobre una piedra para levantarla.\n\n[MAREA]  Si la marea llega arriba, el agua lo cambia de piedra."
 		"calma":
-			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra tarda 10 segundos en llenarse mientras estés dentro (oirás un zumbido tranquilo que sube de tono); si te sales, se vacía. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Si te sales, chirría y se enfada: es un fallo (las cruces) y la barra se vacía. A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril es más estrecho y va algo más deprisa."
+			t = "CÓMO SE HACE · CALMA\n\n[CARRIL]  Se ha cerrado en una bola. Pasa una onda suave, como una música tranquila: mantén el ratón DENTRO del carril, en la línea blanca.\n\n[TRAMOS]  La barra tarda 10 segundos en llenarse mientras estés dentro (oirás un zumbido tranquilo que sube de tono); si te sales, se vacía. Hay que llenarla 3 veces (los 3 puntos de arriba).\n\n[3 FALLOS]  Si te sales, chirría y se enfada: es un fallo (las cruces) y la barra se vacía. A la tercera, se va y hay que volver a buscarlo.\n\n[MÁS DIFÍCIL]  Cada tramo el carril va algo más deprisa (el ancho no cambia)."
 		"captura":
 			t = "CÓMO SE HACE · CAPTURA\n\n[SOLO]  No tienes que hacer nada: en cuanto queda abierto, se transforma en luz y ¡es tuyo!"
 	ayuda.text = t
