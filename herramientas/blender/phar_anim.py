@@ -1,4 +1,4 @@
-"""(PHARADRAX PUP) Las 12 animaciones del juego para un BIPEDO con cola, y el .glb.
+"""(PHARADRAX, Pup y Colt) Las 12 animaciones del juego para un BIPEDO con cola, y el .glb.
 
   idle · walk · attack0 (Mordisco del Nilo) · ataque_pisoton (Cabezazo piramidal) · ataque_latido (Tormenta de arena)
   ataque_sobrecarga (Peonza faraonica) · impact · shield · dodge · victory · defeat · idle_action
@@ -9,6 +9,8 @@ Cada animacion es una funcion pose(t) -> Pose. Los giros van en grados y en ejes
 Las PIERNAS no se animan: cada pie dice donde esta (sobre el suelo) y la rodilla se resuelve sola (IK de dos
 huesos). La COLA lleva inercia (muelle) detras del cuerpo. Al hornear, el punto mas bajo de la malla se apoya en
 z = 0 (mas "aire", la altura del salto), asi que ni flota ni se hunde.
+Las poses estan escritas para el tamano del Pup. En el Colt los GIROS son los mismos, y las distancias crecen con el:
+los saltos como su altura, y agacharse y las zancadas como sus piernas (que son mucho mas largas).
 Uso: python3 phar_anim.py <rig.blend> <salida.blend> <salida.glb> [carpeta para la hoja de fotogramas]
 """
 import bpy, sys, math, os
@@ -430,10 +432,26 @@ def inercia(ps, bucle):
                 p.g('tail%d' % k, *[(.10 + .05 * k) * a if e == eje else 0 for e in range(3)])
 
 
+ALTO = float(np.ptp(V[:, 2])) / .722
+PIERNA = float(CAB['thigh.L'][2] - CAB['foot.L'][2]) / .105
+PIERNA = 1. if abs(PIERNA - 1) < .02 else PIERNA * .88
+
+
+def a_su_tamano(p, nombre):
+    k = ALTO if nombre == 'dodge' else PIERNA                # el brinco atras es un desplazamiento, no una zancada
+    p.aire *= ALTO
+    p.pos = [p.pos[0] * k, p.pos[1] * k, p.pos[2] * PIERNA]
+    for l in 'LR':
+        a = p.pies[l]
+        p.pies[l] = [a[0] * k, a[1] * k, a[2] * k, a[3]]
+
+
 def hornear(nombre, fn, seg, bucle):
     n = int(round(seg * FPS))
     ps = [fn(f / FPS) for f in range(n if bucle else n + 1)]
     inercia(ps, bucle)
+    for p in ps:
+        a_su_tamano(p, nombre)
     if bucle:
         ps.append(ps[0])
     act = bpy.data.actions.new(nombre)
@@ -483,7 +501,7 @@ if hoja:
         arm.animation_data.action = acts[n]
         for i in range(8):
             scn.frame_set(1 + int(round(i * s * FPS / 7)))
-            ren.shot(c, (.8, -1, .25), '%s/%s_%d.png' % (hoja, n, i), (0, -.05, .42), 1.35)
+            ren.shot(c, (.8, -1, .25), '%s/%s_%d.png' % (hoja, n, i), (0, -.05 * ALTO, .42 * ALTO), 1.35 * ALTO)
 
 # ================================================================ exportar
 arm.animation_data.action = acts['idle']

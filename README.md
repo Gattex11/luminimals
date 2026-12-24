@@ -40,7 +40,7 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 ### 🔺 Pharadrax (Tierra)
 
-Una cría de cocodrilo del desierto con un casco dorado en forma de pirámide, y el primer Luminimal **a dos patas**. El **Pharadrax Pup** ya tiene *rig*, sus **12 animaciones** y ataques propios: Cabezazo piramidal, Tormenta de arena, Mordisco del Nilo y Peonza faraónica. Se captura en las **Pirámides de Guiza** (Egipto), que aparecen en el mapa **al ganar el primer torneo**, superando una prueba de memoria. El Colt, el Max y su forma oscura están en [`bocetos/pharadrax`](bocetos/pharadrax/).
+Una cría de cocodrilo del desierto con un casco dorado en forma de pirámide, y el primer Luminimal **a dos patas**. El **Pharadrax Pup** ya tiene *rig*, sus **12 animaciones** y ataques propios: Cabezazo piramidal, Tormenta de arena, Mordisco del Nilo y Peonza faraónica. Al ganar un combate evoluciona a **Pharadrax Colt**, con una pirámide de oro en cada puño. Se captura en las **Pirámides de Guiza** (Egipto), que aparecen en el mapa **al ganar el primer torneo**, superando una prueba de memoria. El Max y su forma oscura están en [`bocetos/pharadrax`](bocetos/pharadrax/).
 
 ### 🌑 Las formas oscuras
 

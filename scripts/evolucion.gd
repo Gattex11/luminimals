@@ -244,9 +244,22 @@ func _crear_burbujas() -> void:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.albedo_color = Color(0.55, 0.9, 1.0, 0.75)
 	sm.material = mat
+	if _es_tierra():                                   # Pharadrax: un remolino de arena dorada
+		b.amount = 420
+		b.gravity = Vector3.ZERO
+		b.spread = 60
+		b.initial_velocity_min = 0.5
+		b.initial_velocity_max = 1.4
+		sm.radius = 0.035; sm.height = 0.07; sm.radial_segments = 6; sm.rings = 3
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		mat.albedo_color = Color(1.0, 0.66, 0.2, 0.95)
 	b.mesh = sm
 	add_child(b)
 	_burbujas = b
+
+
+func _es_tierra() -> bool:
+	return String(datos.get("tipo", "")) == "Tierra"
 
 
 func _cargar(rel: String):
@@ -379,6 +392,10 @@ func _process(delta: float) -> void:
 				_sfx_una_vez("c1", "carga_idle", 0.0)
 				if k > 0.4: _sfx_una_vez("c2", "carga_electrica", 2.0)
 				if k > 0.75: _sfx_una_vez("c3", "cortocircuito_4", 2.0)
+			elif _es_tierra():
+				_sfx_una_vez("c1", "arena_rasca", 0.0)
+				if k > 0.3: _sfx_una_vez("c2", "aspira", 2.0)
+				if k > 0.7: _sfx_una_vez("c3", "tormenta", 2.0)
 			else:
 				_sfx_una_vez("c1", "burbujas", 0.0)
 				if k > 0.4: _sfx_una_vez("c2", "burbujas_carga", 2.0)
@@ -390,7 +407,7 @@ func _process(delta: float) -> void:
 				_t_destello = _t
 				blanco.color.a = 1.0
 				titulo.modulate.a = 0.0
-				bicho._sfx("trueno" if datos.electrico else "ola", 6.0)
+				bicho._sfx("trueno" if datos.electrico else ("golpe_arena" if _es_tierra() else "ola"), 6.0)
 				if _burbujas:
 					_burbujas.emitting = false
 				var p0: Vector3 = bicho.position

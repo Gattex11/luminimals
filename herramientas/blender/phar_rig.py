@@ -1,4 +1,4 @@
-"""(PHARADRAX PUP) Rig de BIPEDO con cola: el primero del juego (los demas van a cuatro patas, nadan o reptan).
+"""(PHARADRAX) Rig de BIPEDO con cola: el primero del juego (los demas van a cuatro patas, nadan o reptan).
 
 Los huesos se llaman como los del Lightdrog (cog, hips, spine, neck, head, jaw, arm/forearm/hand, thigh/shin/foot,
 tail1..5), para que funcione lo que busque huesos por su nombre. (El ragdoll de la derrota es de cuadrupedos:
@@ -6,7 +6,8 @@ aqui no se usa, "_sin_ragdoll" en su .rayos.json; su animacion ya acaba tumbado.
 Pesos: calor de Blender para el cuerpo; cabeza y casco RIGIDOS; mandibula por angulo alrededor de la comisura; y
 cada pieza suelta (ojos, dientes, pinchos) entera con el hueso que toca, para que no se estire. Al final se
 igualan los dos lados (la malla es simetrica: los pesos tambien).
-Uso: python3 phar_rig.py <simetrica.blend> <salida.blend>     (con el modulo bpy)
+El Pup y el Colt llevan LOS MISMOS huesos, recolocados: asi comparten las animaciones (phar_anim.py).
+Uso: python3 phar_rig.py <simetrica.blend> <salida.blend> [pup|colt]     (con el modulo bpy)
 """
 import bpy, bmesh, sys, math
 import numpy as np
@@ -14,6 +15,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 ent, sal = sys.argv[1], sys.argv[2]
+COLT = len(sys.argv) > 3 and sys.argv[3] == 'colt'
 bpy.ops.wm.open_mainfile(filepath=ent)
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 me = ob.data
@@ -34,6 +36,23 @@ HUESOS = [  # nombre, cabeza, punta, padre, deforma
     ('shin.L', (.114, -.272, .108), (.118, -.246, .045), 'thigh.L', True),
     ('foot.L', (.118, -.246, .045), (.128, -.312, .014), 'shin.L', True),
 ]
+if COLT:                                                     # mas alto, piernas largas y erguido; mismos huesos
+    COLA = [(.02, .275), (.14, .205), (.27, .153), (.40, .188), (.53, .207), (.655, .188)]
+    HUESOS = [
+        ('root', (0, 0, 0), (0, .08, 0), None, False),
+        ('cog', (0, -.05, .33), (0, -.05, .41), 'root', False),
+        ('hips', (0, -.05, .31), (0, -.05, .41), 'cog', True),
+        ('spine', (0, -.05, .41), (0, -.04, .575), 'hips', True),
+        ('neck', (0, -.04, .575), (0, -.045, .645), 'spine', True),
+        ('head', (0, -.045, .645), (0, -.20, .68), 'neck', True),
+        ('jaw', (0, -.085, .652), (0, -.17, .597), 'head', True),
+        ('arm.L', (.118, -.02, .575), (.232, .0, .47), 'spine', True),
+        ('forearm.L', (.232, .0, .47), (.283, -.125, .405), 'arm.L', True),
+        ('hand.L', (.283, -.125, .405), (.325, -.22, .345), 'forearm.L', True),
+        ('thigh.L', (.092, -.045, .325), (.166, -.098, .200), 'hips', True),
+        ('shin.L', (.166, -.098, .200), (.194, -.036, .098), 'thigh.L', True),
+        ('foot.L', (.194, -.036, .098), (.252, -.15, .02), 'shin.L', True),
+    ]
 for i in range(5):
     a, b = COLA[i], COLA[i + 1]
     HUESOS.append(('tail%d' % (i + 1), (0,) + a, (0,) + b, 'hips' if i == 0 else 'tail%d' % i, True))
@@ -129,6 +148,10 @@ x, y, z = P.T
 hombro = W[:, [ix['arm.L'], ix['arm.R'], ix['spine']]].sum(1) > W[:, [ix['head'], ix['neck'], ix['jaw']]].sum(1)
 hombro &= (abs(x) > .055) & (z < .402) & (y > -.33)
 cab = np.maximum(ss(.352, .398, z), ss(.318, .345, z) * ss(-.325, -.355, y))
+if COLT:
+    hombro = W[:, [ix['arm.L'], ix['arm.R'], ix['spine']]].sum(1) > W[:, [ix['head'], ix['neck'], ix['jaw']]].sum(1)
+    hombro &= (abs(x) > .075) & (z < .645) & (y > -.12)
+    cab = np.maximum(ss(.60, .655, z), ss(.560, .580, z) * ss(-.100, -.128, y)) * (abs(x) < .165)
 cab[hombro] = 0
 for i in cuerpo:
     if cab[i] > 0:
@@ -137,9 +160,10 @@ for i in cuerpo:
     elif hombro[i]:
         W[i, [ix['head'], ix['neck'], ix['jaw']]] = 0
 # ---- mandibula: angulo por debajo de la comisura (y -.355, z .440), entre los dos labios
-ang = np.degrees(np.arctan2(.440 - z, -(y + .355)))          # 0 = hacia el morro, 90 = hacia abajo
-mand = ss(22, 34, ang) * (1 - ss(58, 112, ang)) * ss(0, .03, np.hypot(z - .44, y + .355)) * (z > .325)
-mand[(y > -.30) | hombro] = 0
+BY, BZ = (-.085, .652) if COLT else (-.355, .440)
+ang = np.degrees(np.arctan2(BZ - z, -(y - BY)))          # 0 = hacia el morro, 90 = hacia abajo
+mand = ss(22, 34, ang) * (1 - ss(58, 112, ang)) * ss(0, .03, np.hypot(z - BZ, y - BY)) * (z > (.56 if COLT else .325))
+mand[(y > BY + .055) | hombro | (abs(x) > .15)] = 0
 
 
 def a_mandibula(i, k):
@@ -162,15 +186,17 @@ for k in piezas[1:]:
     q = P[k]
     c = q.mean(0)
     W[k] = 0
-    if len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
+    if COLT and (len(k) > 150 or c[2] > .70):                   # casco (aqui es una pieza aparte) y sus pinchos
+        W[k, ix['head']] = 1
+    elif not COLT and len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
         f = ss(-.325, -.375, q[:, 1])
         W[k, ix['jaw']] = f
         W[k, ix['head']] = 1 - f
-    elif c[1] < -.30 and c[2] < .435 and c[2] > .34:            # dientes: la punta dice de que labio cuelgan
+    elif (c[1] < -.10 and .59 < c[2] < .68 and abs(c[0]) < .08) if COLT else (c[1] < -.30 and c[2] < .435 and c[2] > .34):            # dientes: la punta dice de que labio cuelgan
         alto = q[q[:, 2] > np.median(q[:, 2])]
         bajo = q[q[:, 2] <= np.median(q[:, 2])]
         W[k, ix['head' if np.ptp(alto[:, 0]) + np.ptp(alto[:, 1]) > np.ptp(bajo[:, 0]) + np.ptp(bajo[:, 1]) else 'jaw']] = 1
-    elif c[2] > .40:                                            # ojos
+    elif c[2] > .40 and not COLT:                                            # ojos
         W[k, ix['head']] = 1
     else:                                                       # pinchos y rodilleras: el hueso de donde se apoyan
         cerca = sorted((kd.find(P[i])[2], kd.find(P[i])[1]) for i in k)[:max(4, len(k) // 3)]

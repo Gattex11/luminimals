@@ -110,11 +110,13 @@ const LUCHADORES := {
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
 		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
-	# de momento solo tiene forma PUP (el Colt y el Max estan en bocetos/pharadrax): no evoluciona ni cuenta como Max
+	# de momento llega a COLT (el Max esta en bocetos/pharadrax): no cuenta como Max
 	"pharadrax": {"ataques": ATAQUES_PHAR, "clave_fase": "fase_phar", "clave_captura": "pharadrax", "electrico": false, "tipo": "Tierra", "proyectil": "arena",
-		"escala_combate": [1.7],                     # de pie, algo mas alto que el Lightdrog Pup
+		"escala_combate": [1.7, 1.9],                # de pie: el Pup mide 1,2 m y el Colt 1,9
+		"camara_evo": {"alto": 0.85, "lejos": 1.4},     # va erguido: la camara de la evolucion, mas alta y mas lejos
 		"anim_terremoto": {"anim": "ataque_pisoton", "vel": 1.25},
-		"glb": ["criaturas/propias/pharadrax_pup.glb"], "nombre": ["Pharadrax"], "forma": ["Pharadrax Pup"]},
+		"glb": ["criaturas/propias/pharadrax_pup.glb", "criaturas/propias/pharadrax_colt.glb"],
+		"nombre": ["Pharadrax", "Pharadrax Colt"], "forma": ["Pharadrax Pup", "Pharadrax Colt"]},
 }
 
 const FORMA_MAX := 3
