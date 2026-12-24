@@ -405,6 +405,7 @@ func _ui() -> void:
 		var l = jugador if quien == "jugador" else rival
 		h.nombre = l.nombre
 		h.agua = not DatosCombate.LUCHADORES[luchador].electrico if quien == "jugador" 			else ronda >= 0 and not DatosCombate.LUCHADORES[DatosCombate.TORNEO.rivales[ronda].luchador].electrico
+		h.tierra = quien == "jugador" and String(DatosCombate.LUCHADORES[luchador].get("tipo", "")) == "Tierra"
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -1409,6 +1410,27 @@ func _pasos_ataque(l, atk: Dictionary) -> Array:
 			]
 		"isopod/distancia":                         # Chorro de marea: se alza sobre las patas de atras y escupe
 			return _disparo(0.12, Vector3(-0.45, 0, 0))
+		# ---------------- PHARADRAX: a dos patas, pesado y testarudo
+		"pharadrax/rapido":                         # Mordisco del Nilo: agazapado y zarpazo de cocodrilo, a ras de suelo
+			return [
+				{"d": 0.24, "zm": -0.12, "esc": Vector3(1.12, 0.84, 1.12), "curva": "out"},
+				{"d": 0.46, "z": 1.0, "zm": 0.0, "esc": Vector3(0.92, 0.98, 1.2), "arco": 0.16, "curva": "inout", "cz": "in"},
+			]
+		"pharadrax/basico":                         # Cabezazo: rasca el suelo como un toro, carga en dos zancadas y estrella el casco
+			return [
+				{"d": 0.55, "zm": -0.1, "esc": Vector3(1.06, 0.94, 1.06), "curva": "out"},
+				{"d": 0.3, "z": 0.45, "zm": 0.0, "esc": ESTIRA, "arco": 0.14, "curva": "inout", "cz": "lin"},
+				{"d": 0.3, "z": 0.85, "esc": Vector3.ONE, "arco": 0.12, "rot": Vector3(-0.12, 0, 0), "curva": "inout", "cz": "lin"},
+				{"d": 0.25, "z": 1.0, "esc": Vector3(1.08, 0.92, 1.08), "rot": Vector3(0.1, 0, 0), "curva": "in", "cz": "out"},
+			]
+		"pharadrax/fuerte":                         # Peonza faraonica: el salto y la vuelta los pone su animacion; aqui, el vuelo hasta el rival
+			return [
+				{"d": 0.65, "zm": -0.1, "esc": Vector3(1.1, 0.88, 1.1), "temblor": 0.012, "curva": "out"},
+				{"d": 0.75, "z": 0.45, "zm": 0.0, "esc": ESTIRA, "arco": 0.3, "curva": "inout", "cz": "lin"},
+				{"d": 0.5, "z": 1.0, "esc": Vector3.ONE, "temblor": 0.02, "curva": "in", "cz": "in"},
+			]
+		"pharadrax/distancia":                      # Tormenta de arena: brinco atras, aspira y el soplido le empuja
+			return _disparo(0.0, Vector3(-0.08, 0, 0))
 	return _zigzag(0.42, 0.5, Vector3(0.2, 0, 0))   # cualquier otra: saltos en zigzag
 
 
@@ -1437,7 +1459,7 @@ func _disparo(altura: float, apunta: Vector3) -> Array:
 	]
 
 
-var _id: Dictionary = {}          # luchador -> "lightdrog" / "skylance" / "isopod" (que coreografias baila)
+var _id: Dictionary = {}          # luchador -> "lightdrog" / "skylance" / "isopod" / "pharadrax" (que coreografias baila)
 var _pose: Dictionary = {}        # luchador -> {"pos", "rot", "esc"}: su pose de baile ahora mismo
 
 

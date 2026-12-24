@@ -17,8 +17,8 @@ const BarraStat := preload("res://scripts/barra_stat.gd")
 const Icono := preload("res://scripts/icono.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const L := 52                    # letra minima del juego (se lee con el filtro PSP)
-const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
-const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a")}
 ## ESCENARIO 3D: las dos criaturas EN MOVIMIENTO (su idle; de vez en cuando su idle action), grandes, cara a cara.
 ## Cada una se escala para caber en una caja de LARGO x ALTO (m) centrada en su peana.
 const LARGO := 2.55
@@ -30,7 +30,7 @@ const AZUL := Color("#c9a6ff")                   # tu lado: lila
 const ROJO := Color("#ff8a1a")                   # el rival: naranja
 const ORO := Color("#ffc94a")
 ## Retratos que miran a la IZQUIERDA (el resto miran a la derecha): tu Luminimal debe mirar a la derecha y el rival a la izquierda
-const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png"]
+const MIRAN_IZQ := ["retratos/lightdrog_pup.png", "retratos/lightdrog_colt.png", "retratos/lightdrog_max.png", "retratos/skylance_oscuro.png", "retratos/pharadrax_max.png"]
 ## Musica de combate que puedes elegir (se oye aqui mientras eliges; el combate la usa): [archivo de musica/, nombre]
 const MUSICAS := [["jungla.mp3", "Jungle Battle"], ["combate.mp3", "Combate"], ["tactical_pulse.mp3", "Tactical Pulse"],
 	["beat_loop.mp3", "Beat Loop"]]
@@ -173,6 +173,8 @@ func _retrato(tr: TextureRect, id: String, fase: int, oscuro: bool, a_la_derecha
 func _tipo(id: String, oscuro: bool) -> String:
 	if oscuro:
 		return String(DatosCombate.OSCUROS[id].tipo)
+	if DatosCombate.LUCHADORES[id].has("tipo"):
+		return String(DatosCombate.LUCHADORES[id].tipo)
 	return "Eléctrico" if bool(DatosCombate.LUCHADORES[id].get("electrico", false)) else "Agua"
 
 

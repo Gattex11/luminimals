@@ -2,13 +2,14 @@ extends RefCounted
 ## EFECTOS DE ATAQUE DEL DUELO (combate.gd):
 ##   crear(estilo, escala)                -> Node3D que vuela del atacante al rival (ataques a distancia)
 ##   impacto(padre, pos, estilo, escala)  -> estallido donde conecta un ataque (golpes fisicos y proyectiles)
-## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "burbujas" (Isopod),
+## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "burbujas" (Isopod), "arena" (Pharadrax),
 ## "golpe" (solo impacto: chispazo blanco de un ataque cuerpo a cuerpo).
 
 const COLORES := {
 	"rayo": Color(0.55, 0.95, 1.0),
 	"chorro": Color(0.45, 0.8, 1.0),
 	"burbujas": Color(0.6, 0.9, 1.0),
+	"arena": Color(0.95, 0.72, 0.36),
 	"golpe": Color(1.0, 0.92, 0.6),
 }
 
@@ -105,6 +106,15 @@ static func crear(estilo: String, escala: float) -> Node3D:
 			var est := _estela(0.06 * escala, col, 40, 0.7, 0.6 * escala)
 			n.add_child(est)
 			n.set_meta("gira", n)
+		"arena":                                   # remolino de arena: nube opaca con granos dorados
+			var nube := _estela(0.1 * escala, Color(0.86, 0.66, 0.38), 90, 0.55, 0.3 * escala, false)
+			nube.emission_sphere_radius = 0.2 * escala
+			nube.initial_velocity_max = 1.0 * escala
+			n.add_child(nube)
+			var granos := _estela(0.022 * escala, Color(1.0, 0.85, 0.5), 80, 0.45, -1.5 * escala)
+			granos.emission_sphere_radius = 0.26 * escala
+			granos.initial_velocity_max = 1.6 * escala
+			n.add_child(granos)
 	return n
 
 
@@ -133,7 +143,7 @@ static func soltar(n: Node3D) -> void:
 
 static func impacto(padre: Node, pos: Vector3, estilo: String, escala: float) -> void:
 	var col := color(estilo)
-	var agua := estilo == "chorro" or estilo == "burbujas"
+	var agua := estilo in ["chorro", "burbujas", "arena"]        # salpica y cae (no son chispas de luz)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95

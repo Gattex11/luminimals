@@ -446,6 +446,8 @@ func aturdido() -> bool:
 func _ragdoll_on() -> void:
 	if skel == null:
 		return
+	if rayos and bool(rayos.data.get("_sin_ragdoll", false)):   # los de dos patas ya acaban tumbados en su animacion
+		return
 	if ragdoll == null:
 		ragdoll = Ragdoll.new()
 		add_child(ragdoll)

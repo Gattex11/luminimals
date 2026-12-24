@@ -14,8 +14,8 @@ const BarraStat := preload("res://scripts/barra_stat.gd")
 const Icono := preload("res://scripts/icono.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const L := 52                    # letra minima del juego (se lee con el filtro PSP)
-const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra"}
-const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff")}
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a")}
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#ffe23a")                 # tema de consola: amarillo (como el catalogo y el mapa)
 const NARANJA := Color("#ff8a1a")
@@ -60,12 +60,26 @@ const FICHAS_ISO := [
 	 "texto": "La forma definitiva: un gigante de las profundidades, largo como un ciempiés, con catorce patas y dos garras. Las manchas rosas de su coraza brillan en la oscuridad del fondo marino. Si se enrolla, es una rueda acorazada imparable."},
 ]
 
+## El Colt y el Max aun no tienen modelo ("glb" vacio): salen como siluetas, con el dibujo de su boceto
+const FICHAS_PHAR := [
+	{"id": "phar_pup", "nombre": "Pharadrax Pup", "fase": "Fase 1", "glb": "criaturas/propias/pharadrax_pup.glb",
+	 "retrato": "retratos/pharadrax_pup.png", "retrato_escala": 0.85, "tipo": "Tierra",
+	 "texto": "Una cría de cocodrilo que duerme bajo la arena de Guiza con un casco dorado en forma de pirámide. Es testaruda y orgullosa: solo sigue a quien supera la prueba de los faraones. El casco le queda un poco grande y se lo recoloca cada dos por tres."},
+	{"id": "phar_colt", "nombre": "Pharadrax Colt", "fase": "Fase 2", "glb": "",
+	 "retrato": "retratos/pharadrax_colt.png", "tipo": "Tierra",
+	 "texto": "Los jeroglíficos hablan de una forma mayor, con puños de pirámide. Nadie la ha visto… todavía."},
+	{"id": "phar_max", "nombre": "Pharadrax Max", "fase": "Fase 3", "glb": "",
+	 "retrato": "retratos/pharadrax_max.png", "tipo": "Tierra",
+	 "texto": "En la cámara más profunda de la Gran Pirámide hay tallado un gigante con el mismo casco."},
+]
+
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).
 ##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
 const LINEAS := [
 	{"id": "lightdrog", "tab": (Ic.RAYO + "  Lightdrog"), "fichas": FICHAS, "col": Color("#ffe23a"), "lugar": "", "giro": 0.0},
 	{"id": "skylance", "tab": (Ic.OLAS + "  Skylance"), "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
 	{"id": "isopod", "tab": (Ic.CONCHA + "  Isopod"), "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
+	{"id": "pharadrax", "tab": (Ic.ROMBO + "  Pharadrax"), "fichas": FICHAS_PHAR, "col": Color("#f0b04a"), "lugar": "las pirámides de Guiza", "giro": 0.45},
 ]
 
 var base_dir := ""

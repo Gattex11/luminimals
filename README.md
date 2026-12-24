@@ -38,6 +38,10 @@ Cada fase tiene su modelo 3D rigeado, **12 animaciones** (andar, 4 ataques, escu
 
 Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skylance Colt** y el **Skylance Max** ya tienen *rig* con alas y aletas, sus **12 animaciones** en versión voladora (embestida con el pico, coletazo, chorro de agua, ola...) y sonidos de agua (el Colt, además, con el interior de la boca rehecho). El Pup **se captura en el capítulo 2** (Arrecife de Belice) y luego **combate** con sus propios ataques de agua.
 
+### 🔺 Pharadrax (Tierra)
+
+Una cría de cocodrilo del desierto con un casco dorado en forma de pirámide, y el primer Luminimal **a dos patas**. El **Pharadrax Pup** ya tiene *rig*, sus **12 animaciones** y ataques propios: Cabezazo piramidal, Tormenta de arena, Mordisco del Nilo y Peonza faraónica. Se captura en las **Pirámides de Guiza** (Egipto), que aparecen en el mapa **al ganar el primer torneo**, superando una prueba de memoria. El Colt, el Max y su forma oscura están en [`bocetos/pharadrax`](bocetos/pharadrax/).
+
 ### 🌑 Las formas oscuras
 
 Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max**, tu **Skylance Max** o tu **Isopod Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.

@@ -78,10 +78,22 @@ const ATAQUES_ISO := [
 	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
 ]
 
+## El Pharadrax: cocodrilo de arena con casco de piramide (mismas teclas y numeros, ataques de Tierra)
+const ATAQUES_PHAR := [
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Cabezazo piramidal", "golpe": "aplastante", "desc": "Rasca el suelo, coge impulso y estrella la punta del casco. El más barato.",
+	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Tormenta de arena", "golpe": "viento", "desc": "Se llena los pulmones y sopla una nube de arena ardiente. Lento, pero rinde mucho.",
+	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Mordisco del Nilo", "golpe": "mordisco", "desc": "Se agazapa y salta con la boca abierta, como un cocodrilo desde la orilla. Pega como el segundo ataque, pero casi sin preparación.",
+	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Peonza faraónica", "golpe": "tierra", "desc": "Salta, se pone boca abajo y cae girando sobre la punta del casco. Devastador, pero agota.",
+	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
+]
+
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).
 ##   clave_fase: donde guarda user://progreso.json su forma actual (1 Pup, 2 Colt, 3 Max); evoluciona al ganar
 ##   clave_captura: la clave del progreso que dice si ya la tienes (se consigue en su caza del mapa)
-##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas)
+##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas, arena)
 ##   glb: sus formas que ya existen (evoluciona hasta la ultima de la lista)
 const LUCHADORES := {
 	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true, "proyectil": "rayo",
@@ -98,7 +110,14 @@ const LUCHADORES := {
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
 		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
+	# de momento solo tiene forma PUP (el Colt y el Max estan en bocetos/pharadrax): no evoluciona ni cuenta como Max
+	"pharadrax": {"ataques": ATAQUES_PHAR, "clave_fase": "fase_phar", "clave_captura": "pharadrax", "electrico": false, "tipo": "Tierra", "proyectil": "arena",
+		"escala_combate": [1.7],                     # de pie, algo mas alto que el Lightdrog Pup
+		"anim_terremoto": {"anim": "ataque_pisoton", "vel": 1.25},
+		"glb": ["criaturas/propias/pharadrax_pup.glb"], "nombre": ["Pharadrax"], "forma": ["Pharadrax Pup"]},
 }
+
+const FORMA_MAX := 3
 
 
 ## Forma actual (1..3) de una criatura segun el progreso guardado
@@ -153,7 +172,7 @@ static func revisar_runa(progreso: Dictionary) -> bool:
 
 ## Puede volverse oscura: la tienes, esta en forma Max y tiene forma oscura
 static func puede_oscuro(id: String, progreso: Dictionary) -> bool:
-	return OSCUROS.has(id) and tiene(id, progreso) and fase_de(id, progreso) == LUCHADORES[id].glb.size()
+	return OSCUROS.has(id) and tiene(id, progreso) and fase_de(id, progreso) == FORMA_MAX
 
 
 ## Esta en forma oscura ahora mismo
@@ -189,7 +208,7 @@ static func tiene(luchador: String, progreso: Dictionary) -> bool:
 static func max_disponibles(progreso: Dictionary) -> Array:
 	var r := []
 	for id in LUCHADORES:
-		if tiene(id, progreso) and fase_de(id, progreso) == LUCHADORES[id].glb.size():
+		if tiene(id, progreso) and fase_de(id, progreso) == FORMA_MAX:   # (no vale "la ultima que tiene": el Pharadrax solo tiene Pup)
 			r.append(id)
 	return r
 

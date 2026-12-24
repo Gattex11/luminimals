@@ -1,0 +1,213 @@
+"""(PHARADRAX PUP) Rig de BIPEDO con cola: el primero del juego (los demas van a cuatro patas, nadan o reptan).
+
+Los huesos se llaman como los del Lightdrog (cog, hips, spine, neck, head, jaw, arm/forearm/hand, thigh/shin/foot,
+tail1..5), para que funcione lo que busque huesos por su nombre. (El ragdoll de la derrota es de cuadrupedos:
+aqui no se usa, "_sin_ragdoll" en su .rayos.json; su animacion ya acaba tumbado.)
+Pesos: calor de Blender para el cuerpo; cabeza y casco RIGIDOS; mandibula por angulo alrededor de la comisura; y
+cada pieza suelta (ojos, dientes, pinchos) entera con el hueso que toca, para que no se estire. Al final se
+igualan los dos lados (la malla es simetrica: los pesos tambien).
+Uso: python3 phar_rig.py <simetrica.blend> <salida.blend>     (con el modulo bpy)
+"""
+import bpy, bmesh, sys, math
+import numpy as np
+from mathutils import Vector
+from mathutils.kdtree import KDTree
+
+ent, sal = sys.argv[1], sys.argv[2]
+bpy.ops.wm.open_mainfile(filepath=ent)
+ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
+me = ob.data
+
+COLA = [(-.19, .125), (-.05, .085), (.08, .067), (.20, .072), (.31, .105), (.50, .152)]
+HUESOS = [  # nombre, cabeza, punta, padre, deforma
+    ('root', (0, 0, 0), (0, .08, 0), None, False),
+    ('cog', (0, -.225, .17), (0, -.225, .23), 'root', False),
+    ('hips', (0, -.222, .155), (0, -.235, .225), 'cog', True),
+    ('spine', (0, -.235, .225), (0, -.245, .335), 'hips', True),
+    ('neck', (0, -.245, .335), (0, -.262, .395), 'spine', True),
+    ('head', (0, -.262, .395), (0, -.47, .43), 'neck', True),
+    ('jaw', (0, -.345, .435), (0, -.45, .37), 'head', True),
+    ('arm.L', (.085, -.232, .328), (.137, -.236, .264), 'spine', True),
+    ('forearm.L', (.137, -.236, .264), (.172, -.268, .208), 'arm.L', True),
+    ('hand.L', (.172, -.268, .208), (.195, -.290, .140), 'forearm.L', True),
+    ('thigh.L', (.082, -.222, .150), (.114, -.272, .108), 'hips', True),
+    ('shin.L', (.114, -.272, .108), (.118, -.246, .045), 'thigh.L', True),
+    ('foot.L', (.118, -.246, .045), (.128, -.312, .014), 'shin.L', True),
+]
+for i in range(5):
+    a, b = COLA[i], COLA[i + 1]
+    HUESOS.append(('tail%d' % (i + 1), (0,) + a, (0,) + b, 'hips' if i == 0 else 'tail%d' % i, True))
+for h in [h for h in HUESOS if h[0].endswith('.L')]:
+    m = lambda p: (-p[0], p[1], p[2])
+    HUESOS.append((h[0][:-1] + 'R', m(h[1]), m(h[2]), h[3][:-1] + 'R' if h[3].endswith('.L') else h[3], True))
+
+arm = bpy.data.objects.new('Pharadrax_rig', bpy.data.armatures.new('Pharadrax_rig'))
+bpy.context.scene.collection.objects.link(arm)
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+for n, a, b, padre, defo in HUESOS:
+    e = arm.data.edit_bones.new(n)
+    e.head, e.tail, e.use_deform = a, b, defo
+    if padre:
+        e.parent = arm.data.edit_bones[padre]
+bpy.ops.object.mode_set(mode='OBJECT')
+nombres = [h[0] for h in HUESOS if h[4]]
+ix = {n: i for i, n in enumerate(nombres)}
+
+# ---- piezas sueltas de la malla
+bm = bmesh.new()
+bm.from_mesh(me)
+bm.verts.ensure_lookup_table()
+visto, piezas = set(), []
+for v in bm.verts:
+    if v.index in visto:
+        continue
+    pila, k = [v], []
+    visto.add(v.index)
+    while pila:
+        a = pila.pop()
+        k.append(a.index)
+        for e in a.link_edges:
+            b = e.other_vert(a)
+            if b.index not in visto:
+                visto.add(b.index)
+                pila.append(b)
+    piezas.append(k)
+vecinos = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
+bm.free()
+piezas.sort(key=len, reverse=True)
+cuerpo = piezas[0]
+P = np.array([v.co for v in me.vertices])
+
+# ---- calor SOLO en el cuerpo principal
+tmp = ob.copy()
+tmp.data = me.copy()
+bpy.context.scene.collection.objects.link(tmp)
+bm = bmesh.new()
+bm.from_mesh(tmp.data)
+bm.verts.ensure_lookup_table()
+capa = bm.verts.layers.int.new('orig')
+for v in bm.verts:
+    v[capa] = v.index
+dentro = set(cuerpo)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in dentro], context='VERTS')
+bm.to_mesh(tmp.data)
+bm.free()
+bpy.ops.object.select_all(action='DESELECT')
+tmp.select_set(True)
+arm.select_set(True)
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+W = np.zeros((len(P), len(nombres)))
+grupo = {g.index: g.name for g in tmp.vertex_groups}
+orig = [d.value for d in tmp.data.attributes['orig'].data]
+for v in tmp.data.vertices:
+    for g in v.groups:
+        if grupo[g.group] in ix:
+            W[orig[v.index], ix[grupo[g.group]]] = g.weight
+vacios = [i for i in cuerpo if W[i].sum() < .01]
+print('[phar_rig] %d piezas; cuerpo %d vertices; sin calor %d' % (len(piezas), len(cuerpo), len(vacios)))
+bpy.data.objects.remove(tmp, do_unlink=True)
+# los que se quedaron sin calor lo copian de sus vecinos
+for _ in range(200):
+    falta = [i for i in vacios if W[i].sum() < .01]
+    if not falta:
+        break
+    for i in falta:
+        s = sum((W[j] for j in vecinos[i]), np.zeros(len(nombres)))
+        if s.sum() > .01:
+            W[i] = s / s.sum()
+
+
+def ss(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---- los cuernos y el casco no se mezclan con brazos ni columna: CABEZA rigida, y el cuello en un tramo corto
+x, y, z = P.T
+hombro = W[:, [ix['arm.L'], ix['arm.R'], ix['spine']]].sum(1) > W[:, [ix['head'], ix['neck'], ix['jaw']]].sum(1)
+hombro &= (abs(x) > .055) & (z < .402) & (y > -.33)
+cab = np.maximum(ss(.352, .398, z), ss(.318, .345, z) * ss(-.325, -.355, y))
+cab[hombro] = 0
+for i in cuerpo:
+    if cab[i] > 0:
+        W[i] *= (1 - cab[i]) / max(W[i].sum(), 1e-9)
+        W[i, ix['head']] += cab[i]
+    elif hombro[i]:
+        W[i, [ix['head'], ix['neck'], ix['jaw']]] = 0
+# ---- mandibula: angulo por debajo de la comisura (y -.355, z .440), entre los dos labios
+ang = np.degrees(np.arctan2(.440 - z, -(y + .355)))          # 0 = hacia el morro, 90 = hacia abajo
+mand = ss(22, 34, ang) * (1 - ss(58, 112, ang)) * ss(0, .03, np.hypot(z - .44, y + .355)) * (z > .325)
+mand[(y > -.30) | hombro] = 0
+
+
+def a_mandibula(i, k):
+    t = W[i, ix['head']] * k
+    W[i, ix['head']] -= t
+    W[i, ix['jaw']] += t
+
+
+for i in cuerpo:
+    W[i, ix['head']] += W[i, ix['jaw']]
+    W[i, ix['jaw']] = 0
+    a_mandibula(i, mand[i])
+
+# ---- piezas sueltas: enteras a un hueso
+kd = KDTree(len(cuerpo))
+for i in cuerpo:
+    kd.insert(P[i], i)
+kd.balance()
+for k in piezas[1:]:
+    q = P[k]
+    c = q.mean(0)
+    W[k] = 0
+    if len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
+        f = ss(-.325, -.375, q[:, 1])
+        W[k, ix['jaw']] = f
+        W[k, ix['head']] = 1 - f
+    elif c[1] < -.30 and c[2] < .435 and c[2] > .34:            # dientes: la punta dice de que labio cuelgan
+        alto = q[q[:, 2] > np.median(q[:, 2])]
+        bajo = q[q[:, 2] <= np.median(q[:, 2])]
+        W[k, ix['head' if np.ptp(alto[:, 0]) + np.ptp(alto[:, 1]) > np.ptp(bajo[:, 0]) + np.ptp(bajo[:, 1]) else 'jaw']] = 1
+    elif c[2] > .40:                                            # ojos
+        W[k, ix['head']] = 1
+    else:                                                       # pinchos y rodilleras: el hueso de donde se apoyan
+        cerca = sorted((kd.find(P[i])[2], kd.find(P[i])[1]) for i in k)[:max(4, len(k) // 3)]
+        s = sum(W[j] for _, j in cerca)
+        if c[0] == 0 or abs(c[0]) < .02:
+            s[[ix[n] for n in nombres if n[-2:] in ('.L', '.R')]] = 0
+        W[k] = s / s.sum()
+
+# ---- suavizado (menos la cabeza) y simetria
+fijo = (W[:, ix['head']] + W[:, ix['jaw']]) > .98
+for _ in range(4):
+    N = W.copy()
+    for i in cuerpo:
+        if not fijo[i]:
+            N[i] = .5 * W[i] + .5 * np.mean([W[j] for j in vecinos[i]], 0)
+    W = N
+W[W < .02] = 0
+espejo = [ix[n[:-1] + ('R' if n.endswith('.L') else 'L')] if n[-2:] in ('.L', '.R') else ix[n] for n in nombres]
+kd = KDTree(len(P))
+for i, p in enumerate(P):
+    kd.insert(p, i)
+kd.balance()
+par = [kd.find(Vector((-p[0], p[1], p[2])))[1] for p in P]
+W = (W + W[par][:, espejo]) / 2
+# como mucho 4 huesos por vertice (lo que exporta el glb)
+orden = np.argsort(W, 1)[:, :-4]
+np.put_along_axis(W, orden, 0, 1)
+W /= W.sum(1, keepdims=True)
+
+for g in list(ob.vertex_groups):
+    ob.vertex_groups.remove(g)
+for j, n in enumerate(nombres):
+    g = ob.vertex_groups.new(name=n)
+    for i in np.nonzero(W[:, j])[0]:
+        g.add([int(i)], float(W[i, j]), 'REPLACE')
+ob.parent = arm
+mod = ob.modifiers.new('rig', 'ARMATURE')
+mod.object = arm
+print('[phar_rig]', {n: int((W[:, j] > .5).sum()) for n, j in ix.items()})
+bpy.ops.wm.save_as_mainfile(filepath=sal)

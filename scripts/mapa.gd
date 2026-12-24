@@ -47,6 +47,9 @@ const LUGARES := [
 	{"id": "coliseo", "nombre": "Coliseo de Roma", "tipo": "historia", "cap": "Capítulo 3 · El primer torneo",
 	 "lat": 41.9, "lon": 12.5, "escena": "res://bestiario.tscn", "req": "skylance", "hecho": "torneo1", "torneo": true,
 	 "texto": "Los cazadores más fuertes se reúnen entre las ruinas del Coliseo de Roma. Para seguir adelante tendrás que vencer a tres criaturas en su forma Max, una detrás de otra: Isopod Max, Skylance Max y Lightdrog Max. Si pierdes un combate quedas eliminado y tendrás que empezar el torneo desde el principio."},
+	{"id": "guiza", "nombre": "Pirámides de Guiza", "tipo": "caza", "cap": "El casco dorado",
+	 "lat": 29.98, "lon": 31.13, "escena": "res://caza_pharadrax.tscn", "req": "torneo1", "hecho": "pharadrax",
+	 "texto": "Tu victoria en el Coliseo ha llegado hasta Egipto. En las arenas de Guiza asoman pequeñas pirámides doradas que ayer no estaban… y una de ellas respira. Dicen que su dueño solo sigue a los campeones que superan la prueba de los faraones."},
 	{"id": "dunas", "nombre": "Desierto del Sáhara", "tipo": "historia", "cap": "Capítulo 4",
 	 "lat": 23.5, "lon": 12.0, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Un mar de dunas en pleno Sáhara que brilla de noche. La siguiente señal viene de algún lugar bajo la arena…"},
@@ -791,7 +794,7 @@ func _seleccionar(i: int) -> void:
 			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		"bloqueado":
-			p_estado.text = (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 2") if l.req == "skylance" else (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 1")   # antes, ese capitulo
+			p_estado.text = (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 2") if l.req == "skylance" else (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.COPA) if l.req == "torneo1" else (Ic.CANDADO + "  " + Ic.SIGUIENTE + "  " + Ic.LIBRO + " 1")   # antes, ese capitulo
 			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		"hecho":
