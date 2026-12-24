@@ -957,6 +957,7 @@ func _process(delta: float) -> void:
 	# temblor de camara
 	_temblor = max(0.0, _temblor - delta)
 	var k := _temblor * 0.12
+	_camara_viva(delta)
 	cam.transform = _cam_base
 	if k > 0.0:
 		cam.position += Vector3(_rng.randf_range(-k, k), _rng.randf_range(-k, k), 0)
@@ -1223,7 +1224,7 @@ func _altura(l) -> float:
 
 
 ## Coloca a los luchadores segun su tamano (los grandes se echan atras para no atravesarse), agranda la arena
-## para que quepan enteros y aleja la camara hasta que se les ve el cuerpo entero
+## para que quepan enteros y coloca la camara (_camara_viva)
 func _colocar() -> void:
 	var ej := _extension_z(jugador)
 	var er := _extension_z(rival)
@@ -1241,23 +1242,72 @@ func _colocar() -> void:
 	_alto = {jugador: _altura(jugador), rival: _altura(rival)}
 	if OS.get_cmdline_user_args().has("--cam_rival"):
 		return
-	# camara DE LADO: los dos a la misma distancia (tu a la derecha, el rival a la izquierda, como sus paneles),
-	# algo desde arriba, y lo bastante lejos para que quepan enteros de cola a cola
-	var cola_j: float = jugador.position.z + ej.x
-	var cola_r: float = rival.position.z - er.x
-	var largo := cola_r - cola_j
-	var alto: float = maxf(_alto[jugador], _alto[rival])
+	_atras = {jugador: -ej.x, rival: -er.x}
+	_cam_viva = {}
+	_camara_viva(0.0)
+	print("[duelo] colocados: jugador z %.2f  rival z %.2f  arena %.2f  camara a %.2f m" % [jugador.position.z, rival.position.z, radio, float(_cam_viva.dist)])
+
+
+## CAMARA VIVA, de lado (tu a la derecha, el rival a la izquierda, como sus paneles): va pegada a la accion.
+## Encuadra los CUERPOS, no las colas (las de los Max se salen un poco por los bordes), y cada fotograma se acerca o se
+## aleja con ellos: cuando uno embiste y llega al rival, la camara entra con el. Se aleja mas deprisa de lo que se
+## acerca, para que nadie se salga de cuadro en un salto.
+const CAM_ELEV := 10.0            # grados sobre el suelo: baja, a la altura de los luchadores
+const CAM_COLA := 0.35            # cuanto se ve por detras de cada uno (fraccion de lo que mide de la cadera a la cola)
+const CAM_ANCHO := 0.90           # parte del ancho de la pantalla que llenan entre los dos
+const CAM_ALTO := 0.56            # parte del alto (arriba esta el marcador y abajo los ataques)
+var _atras: Dictionary = {}       # luchador -> metros desde su sitio hasta la punta de la cola
+var _huesos_cam: Dictionary = {}  # luchador -> [[esqueleto, hueso], ...]
+var _cam_viva: Dictionary = {}    # {"mira": Vector3, "dist": float} suavizados
+
+
+## Hasta donde sube AHORA el cuerpo (los saltos que van dentro de la animacion): el hueso mas alto, sin contar la cola
+func _altura_huesos(l) -> float:
+	if not _huesos_cam.has(l):
+		var lista: Array = []
+		for e in l.model.find_children("*", "Skeleton3D", true, false):
+			for i in (e as Skeleton3D).get_bone_count():
+				if not String((e as Skeleton3D).get_bone_name(i)).to_lower().contains("tail"):
+					lista.append([e, i])
+		_huesos_cam[l] = lista
+	var y := 0.0
+	for h in _huesos_cam[l]:
+		if is_instance_valid(h[0]):
+			var e: Skeleton3D = h[0]
+			y = maxf(y, (e.global_transform * e.get_bone_global_pose(h[1])).origin.y)
+	return minf(y + 0.12 * float(_alto[l]), float(_alto[l]) * 2.4)
+
+
+func _camara_viva(delta: float) -> void:
+	if not _atras.has(jugador) or not is_instance_valid(jugador) or not is_instance_valid(rival):
+		return
+	var z0 := INF
+	var z1 := -INF
+	var techo := 0.0
+	for l in [jugador, rival]:
+		var c: Vector3 = l.cuerpo.global_position
+		var s := _sentido(l)
+		var morro: float = c.z + s * float(_frente[l])
+		var cola: float = c.z - s * float(_atras[l]) * CAM_COLA
+		z0 = minf(z0, minf(morro, cola))
+		z1 = maxf(z1, maxf(morro, cola))
+		techo = maxf(techo, maxf(maxf(c.y, 0.0) + float(_alto[l]), _altura_huesos(l)))
 	var pant := get_viewport().get_visible_rect().size
 	var tan_v := tan(deg_to_rad(cam.fov * 0.5))
 	var tan_h := tan_v * pant.x / maxf(pant.y, 1.0)
-	var dist := maxf(largo * 0.5 / (0.86 * tan_h), alto / (0.42 * tan_v))
-	var elev := deg_to_rad(18.0)
-	var mira := Vector3(0, alto * 0.4, (cola_j + cola_r) * 0.5)
-	cam.position = mira + Vector3(cos(elev), sin(elev), 0) * dist
-	cam.look_at(mira)
-	cam.far = maxf(cam.far, dist * 4.0)
-	_cam_base = cam.transform
-	print("[duelo] colocados: jugador z %.2f  rival z %.2f  arena %.2f  camara a %.2f m" % [jugador.position.z, rival.position.z, radio, dist])
+	var dist := maxf((z1 - z0) * 0.5 / (CAM_ANCHO * tan_h), techo * 0.5 / (CAM_ALTO * tan_v)) + 0.4
+	var mira := Vector3(0, techo * 0.46, (z0 + z1) * 0.5)
+	if _cam_viva.is_empty():
+		_cam_viva = {"mira": mira, "dist": dist}
+	else:
+		var d0: float = _cam_viva.dist
+		_cam_viva.dist = lerpf(d0, dist, 1.0 - exp(-delta * (6.5 if dist > d0 else 2.8)))
+		_cam_viva.mira = (_cam_viva.mira as Vector3).lerp(mira, 1.0 - exp(-delta * 4.5))
+	var elev := deg_to_rad(CAM_ELEV)
+	var en: Vector3 = _cam_viva.mira
+	var t := Transform3D(Basis.IDENTITY, en + Vector3(cos(elev), sin(elev), 0) * float(_cam_viva.dist))
+	_cam_base = t.looking_at(en)
+	cam.transform = _cam_base
 
 
 # ------------------------------------------------------ ataques que llegan ----
