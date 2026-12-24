@@ -78,7 +78,7 @@ var _ia_meta: Dictionary = {}      # el ataque gordo para el que esta ahorrando 
 const ESQUIVA_BASE := 0.2         # probabilidad de esquiva perfecta ante un ataque nuevo
 const ESQUIVA_POR_REPETICION := 0.15  # +15 % por cada vez seguida que repites el mismo ataque
 const ESQUIVA_MAX := 0.75         # tope: nunca lo esquiva siempre
-const BLOQUEO_PROB := 0.4         # probabilidad de cubrirse con el escudo si no esquiva
+const BLOQUEO_PROB := 0.7         # probabilidad de cubrirse con el escudo si no esquiva (bloquea mucho)
 var _ultimo_ataque_jugador := ""
 var _repeticiones := 0            # veces SEGUIDAS que el jugador ha usado el mismo ataque (0 = primera vez)
 var _ia_basicos := 0               # basicos seguidos (como mucho 2 y vuelve a ahorrar)
@@ -834,9 +834,9 @@ func _ia_reacciona(atk: Dictionary) -> void:
 			if estado == "lucha" and not rival.ocupado and rival.esquiva_perfecta():
 				_texto_flotante(rival, "Esquiva perfecta", Color("#bfe8ff")))
 	elif dado < p_esquiva + BLOQUEO_PROB and rival.energia > 16.0 \
-			and (float(atk.dano) >= 20.0 or rival.energia >= 0.4 * rival.energia_max):
+			and (float(atk.dano) >= 20.0 or rival.energia >= 0.25 * rival.energia_max):
 		# el escudo (16 de energia como minimo): siempre vale para golpes gordos; para los flojos, si le
-		# queda al menos un 40 % de energia
+		# queda al menos un 25 % de energia
 		# el escudo tarda en salir (ESCUDO_ARRANQUE): se pone en pose con tiempo
 		get_tree().create_timer(max(0.05, t_golpe - 0.45 - rival.ESCUDO_ARRANQUE)).timeout.connect(func():
 			_ia_guardia_hasta = _reloj + 0.7 + rival.ESCUDO_ARRANQUE)
