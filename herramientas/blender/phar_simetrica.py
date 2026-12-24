@@ -191,6 +191,10 @@ bmesh.ops.reverse_faces(bm, faces=[g for g in dup['geom'] if isinstance(g, bmesh
 bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.co.x == 0.0], dist=1e-5)
 MEDIO = False
 n2 = tapar(bm)
+if 'Oscuro' in NOMBRE and abiertas(bm):                      # rendijas de una placa del hombro: se sueldan sus bordes y se cierran
+    bmesh.ops.remove_doubles(bm, verts=list({v for e in abiertas(bm) for v in e.verts}), dist=.0045)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    n2 += tapar(bm)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 bm.normal_update()
 print('[phar_simetrica] %d vertices y %d agujeros -> %d vertices, %d agujeros (%d + %d caras de tapa), %d aristas malas' % (

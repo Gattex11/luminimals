@@ -1,12 +1,12 @@
-"""(PHARADRAX COLT y MAX) Endereza el modelo posado ANTES de espejarlo: el original esta en guardia (un puno arriba y otro
+"""(PHARADRAX COLT, MAX y OSCURO) Endereza el modelo posado ANTES de espejarlo: el original esta en guardia (un puno arriba y otro
 abajo, la cabeza girada 13 grados, el cuerpo 4 al reves y la cola enroscada hacia un lado).
   1. gira el cuerpo entero y lo centra
   2. gira la cabeza (con el casco, que es otra pieza) sobre el cuello
   3. DESENROSCA la cola: saca su linea central por distancia sobre la superficie desde la punta, y la extiende hacia
      atras conservando su largo y su altura (con los pinchos rigidos pegados a su tramo)
 Los brazos no se tocan: al espejar (phar_simetrica.py, lado +X) los dos quedan como el de abajo.
-El Max ya viene de frente: solo se centra y se le desenrosca la cola.
-Uso: python3 phar_enderezar.py <colt.blend> <salida.blend> [colt|max]
+El Max ya viene de frente: solo se centra y se le desenrosca la cola. El Oscuro (dragon) solo tiene torcida la cola.
+Uso: python3 phar_enderezar.py <colt.blend> <salida.blend> [colt|max|dark]
 """
 import bpy, bmesh, sys, math
 import numpy as np
@@ -16,7 +16,9 @@ from scipy.spatial import cKDTree
 
 ent, sal = sys.argv[1:3]
 MAX = sys.argv[3:4] == ['max']
-GIRO_CUERPO, GIRO_CABEZA, X0, SUBE = (0, 0, -.005, .15) if MAX else (4.1, -17.2, -.0405, .11)
+DARK = sys.argv[3:4] == ['dark']
+GIRO_CUERPO, GIRO_CABEZA, X0, SUBE = (0, 0, 0, .05) if DARK else (0, 0, -.005, .15) if MAX else (4.1, -17.2, -.0405, .11)
+BASE = -.10 if DARK else .045                             # y donde la cola se une a la cadera
 bpy.ops.wm.open_mainfile(filepath=ent)
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 me = ob.data
@@ -82,9 +84,9 @@ print('[enderezar] cabeza: %d vertices, piezas sueltas %d' % ((w > .5).sum(), le
 
 # ---- 3. cola: la punta es el vertice mas lejano (sobre la superficie) de la cadera
 x, y, z = P.T
-pel = np.where(cuerpo)[0][np.argmin(np.linalg.norm(P[cuerpo] - [0, -.10, .30], axis=1))]
+pel = np.where(cuerpo)[0][np.argmin(np.linalg.norm(P[cuerpo] - ([0, -.22, .21] if DARK else [0, -.10, .30]), axis=1))]
 d0 = dijkstra(G, indices=pel)
-zona = cuerpo & (y > (.10 if MAX else .02)) & (z < .42)
+zona = cuerpo & (y > (.10 if MAX or DARK else .02)) & (z < .42)
 punta = np.where(zona)[0][np.argmax(np.where(np.isfinite(d0[zona]), d0[zona], -1))]
 dt = dijkstra(G, indices=punta)
 print('[enderezar] punta de la cola', P[punta].round(3), 'a', d0[punta].round(3))
@@ -96,7 +98,7 @@ for a in np.arange(paso, 1.2, paso):
         continue
     q = P[m]
     c = (q.min(0) + q.max(0)) / 2
-    if c[1] < .045 or np.ptp(q[:, 0]) > .30:                # llego a la cadera
+    if c[1] < BASE or np.ptp(q[:, 0]) > .30:                # llego a la cadera
         break
     lineas.append(c)
     ds.append(a)
@@ -144,7 +146,7 @@ def llevar(q, k):
 
 
 Q = P.copy()
-m = cuerpo & (dt < s[-1] + .10) & (y > .0)
+m = cuerpo & (dt < s[-1] + .10) & (y > min(.0, BASE - .03))
 i = np.where(m)[0]
 k = param(P[i], dt[i])
 peso = ss(s[-1] + .04, s[-1] - .10, dt[i])
@@ -155,7 +157,7 @@ for j in range(nc):                                         # pinchos: rigidos c
     if cuerpo[v[0]]:
         continue
     c = P[v].mean(0)
-    if c[1] > .0 and c[2] < .43:
+    if c[1] > min(.0, BASE - .03) and c[2] < (.26 if DARK else .43) and (not DARK or abs(c[0]) < .16):
         d, cerca = arb.query(P[v])
         o = cerca[np.argsort(d)[:max(4, len(v) // 3)]]
         kk = int(round(k[o].mean()))

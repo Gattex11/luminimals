@@ -1,4 +1,4 @@
-"""(PHARADRAX, Pup y Colt) Las 12 animaciones del juego para un BIPEDO con cola, y el .glb.
+"""(PHARADRAX: Pup, Colt, Max y Oscuro) Las 12 animaciones del juego para un BIPEDO con cola, y el .glb.
 
   idle · walk · attack0 (Mordisco del Nilo) · ataque_pisoton (Cabezazo piramidal) · ataque_latido (Tormenta de arena)
   ataque_sobrecarga (Peonza faraonica) · impact · shield · dodge · victory · defeat · idle_action
@@ -24,6 +24,12 @@ bpy.ops.wm.open_mainfile(filepath=ent)
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 scn = bpy.context.scene
+_n = arm.data.bones['neck']
+DRAGON = _n.head_local.y - _n.tail_local.y > .08             # el Oscuro (cuello largo)
+if DRAGON:                                                   # con esa cola, el modelo venia centrado en la cadera: los pies, al origen
+    M = Matrix.Translation((0, .17, 0))
+    ob.data.transform(M)
+    arm.data.transform(M)
 scn.render.fps = FPS
 sin, cos, pi = math.sin, math.cos, math.pi
 
@@ -437,7 +443,18 @@ PIERNA = float(CAB['thigh.L'][2] - CAB['foot.L'][2]) / .105
 PIERNA = 1. if abs(PIERNA - 1) < .02 else PIERNA * .88
 
 
+# (el Oscuro ya trae la boca muy abierta: en el las aperturas se cuentan desde mas cerrada)
+
+
 def a_su_tamano(p, nombre):
+    if DRAGON:
+        a = p.get('jaw', (0, 0, 0))
+        p['jaw'] = (max(-23., a[0] * .7 - 11), a[1], a[2])
+        if nombre == 'ataque_sobrecarga':                    # sin casco que clavar: gira como un taladro, morro abajo y cola arriba
+            v = min(1., p.get('cog', (0, 0, 0))[0] / 180)
+            p.g('neck', -34 * v).g('head', -32 * v).g('jaw', -8 * v)
+            for k in range(1, 6):
+                p.g('tail%d' % k, -34 * v, 0, -9 * v)
     k = ALTO if nombre == 'dodge' else PIERNA                # el brinco atras es un desplazamiento, no una zancada
     p.aire *= ALTO
     p.pos = [p.pos[0] * k, p.pos[1] * k, p.pos[2] * PIERNA]
@@ -515,7 +532,12 @@ for i in bpy.data.images:                                   # texturas a 2048 (e
             i.pixels.foreach_get(px)
             c = px.reshape(-1, 4)[:, :3]
             g = c.mean(1, keepdims=True)
+            ojo = c.copy()
             c[:] = np.clip((g + (c - g) * 1.06) * .97, 0, 1) ** 1.38
+            if DRAGON:                                       # piel y placas casi blancas: mas hondas, para que no se quemen; el ojo pintado, igual
+                c[:] = c ** 1.45 * .92
+                q = c.reshape(t, t, 3)
+                q[171:329, 488:647] = ojo.reshape(t, t, 3)[171:329, 488:647] ** 1.15
             i.pixels.foreach_set(px)
             i.update()
         i.pack()

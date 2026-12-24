@@ -110,7 +110,6 @@ const LUCHADORES := {
 		"anim_terremoto": {"anim": "ataque_sobrecarga", "vel": 1.03},   # no pisa: salta en bola y se estrella (dura lo que el temblor)
 		"glb": ["criaturas/propias/isopod_pup.glb", "criaturas/propias/isopod_colt.glb", "criaturas/propias/isopod_max.glb"],
 		"nombre": ["Isopod", "Isopod Colt", "Isopod Max"], "forma": ["Isopod Pup", "Isopod Colt", "Isopod Max"]},
-	# sin forma oscura todavia (el dragon esta en bocetos/pharadrax): no sale en OSCUROS y la runa no se le puede dar
 	"pharadrax": {"ataques": ATAQUES_PHAR, "clave_fase": "fase_phar", "clave_captura": "pharadrax", "electrico": false, "tipo": "Tierra", "proyectil": "arena",
 		"escala_combate": [1.7, 1.9, 2.7],           # de pie: el Pup mide 1,2 m, el Colt 1,9 y el Max 2,7
 		"camara_evo": {"alto": 0.85, "lejos": 1.4},     # va erguido: la camara de la evolucion, mas alta y mas lejos
@@ -132,7 +131,7 @@ static func fase_de(luchador: String, progreso: Dictionary) -> int:
 ## FORMA OSCURA: una criatura en forma Max puede volverse OSCURA en el bestiario usando una RUNA OSCURA
 ## (premio de ganar el primer torneo por primera vez; se gasta). Es PARA SIEMPRE: no se vuelve a la luz.
 ## Cambia su modelo (con energia azul que fluye: "_flujos" en su .rayos.json) y su nombre; ataques y stats, los del Max.
-##   clave: lo que se guarda en el progreso (true = esta en forma oscura)
+##   clave: lo que se guarda en el progreso (true = esta en forma oscura) · escala: su tamano en la arena, si no es el del Max
 const OSCUROS := {
 	"lightdrog": {"glb": "criaturas/propias/lightdrog_dark.glb", "nombre": "Lightdrog Oscuro", "clave": "lightdrog_oscuro",
 		"retrato": "retratos/lightdrog_oscuro.png", "tipo": "Eléctrico · Sombra",
@@ -146,6 +145,11 @@ const OSCUROS := {
 		"retrato": "retratos/isopod_oscuro.png", "tipo": "Agua · Sombra",
 		"texto": "Un Isopod Max que se enterró en el fondo más negro del mar. Salió convertido en un escorpión de armadura azul con rayas de oro, dos pinzas como guadañas y un hacha doble en la punta de la cola.",
 		"efecto": "se cubrirá de una armadura de pinzas y cuchillas"},
+	"pharadrax": {"glb": "criaturas/propias/pharadrax_dark.glb", "nombre": "Pharadrax Oscuro", "clave": "pharadrax_oscuro",
+		"retrato": "retratos/pharadrax_oscuro.png", "tipo": "Tierra · Sombra",
+		"escala": 4.4,                               # va encorvado y con una cola larguisima: otra escala que el Max (2,2 m de alto, 4,7 de largo)
+		"texto": "Un Pharadrax Max que rompió el sello de su propia pirámide. El casco estalló en cientos de púas de cristal dorado que le crecen por todo el cuerpo, y debajo ya no había un cocodrilo: había un dragón.",
+		"efecto": "romperá su casco y se convertirá en dragón"},
 }
 
 

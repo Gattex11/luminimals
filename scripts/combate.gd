@@ -182,6 +182,8 @@ func _ready() -> void:
 	jugador.colorear(DatosCombate.color_de(luchador, _progreso))     # su color propio (el rival, el de siempre)
 	if datos.has("escala_combate"):                     # el pez es muy largo: tamano fijo por forma en la arena
 		jugador.escala = float(datos.escala_combate[forma - 1])
+		if DatosCombate.es_oscuro(luchador, _progreso):
+			jugador.escala = float(DatosCombate.OSCUROS[luchador].get("escala", jugador.escala))
 		jugador.cuerpo.scale = Vector3.ONE * jugador.escala
 	if datos_rival.has("escala_combate"):
 		rival.escala = float(datos_rival.escala_combate[-1])
@@ -1714,7 +1716,7 @@ func _torneo_resultado(gano: bool) -> void:
 				get_tree().create_timer(0.6 + 0.05 * i).timeout.connect(
 					_volar_al_contador.bind(centro + Vector2(randf_range(-90, 90), randf_range(-30, 30)), int(t.premio) / 25))
 			subcartel.text = (Ic.CHISPA + " +%d    " + Ic.RUNA + " +1") % int(t.premio)          # premio: chispas y una Runa Oscura
-			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a uno de tus Max (Lightdrog, Skylance o Isopod)
+			# ...y la RUNA OSCURA: en el bestiario vuelve oscuro (para siempre) a uno de tus Max
 			_progreso[DatosCombate.RUNA] = int(_progreso.get(DatosCombate.RUNA, 0)) + 1
 			_progreso[DatosCombate.RUNA_DADA] = true
 			get_tree().create_timer(2.4).timeout.connect(_mostrar_runa)
@@ -1761,7 +1763,7 @@ func _mostrar_runa() -> void:
 	d.add_theme_font_size_override("font_size", 52)
 	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	v.add_child(d)
-	var da := FiltroPsp.texto_ayuda("Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance o Isopod): se volverá oscuro para siempre. Cada torneo que ganes te da otra.", 16)
+	var da := FiltroPsp.texto_ayuda("Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance, Isopod o Pharadrax): se volverá oscuro para siempre. Cada torneo que ganes te da otra.", 16)
 	da.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	da.custom_minimum_size.x = 390
 	v.add_child(da)

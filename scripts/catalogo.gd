@@ -477,7 +477,7 @@ func _vista_3d(d: Dictionary) -> Control:
 	var lu: Dictionary = DatosCombate.LUCHADORES[id]
 	if lu.has("escala_combate"):                      # su TAMANO REAL: el de la arena (sin ajustes a mano)
 		var ec: Array = lu.escala_combate
-		b.escala = float(ec[-1] if d.oscuro else ec[int(d.ficha)])
+		b.escala = float(DatosCombate.OSCUROS[id].get("escala", ec[-1]) if d.oscuro else ec[int(d.ficha)])
 		b.cuerpo.scale = Vector3.ONE * b.escala
 	var bb_ = b
 	b.ap.animation_finished.connect(func(n):          # tras su idle action vuelve al idle

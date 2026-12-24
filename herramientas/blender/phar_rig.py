@@ -6,8 +6,8 @@ aqui no se usa, "_sin_ragdoll" en su .rayos.json; su animacion ya acaba tumbado.
 Pesos: calor de Blender para el cuerpo; cabeza y casco RIGIDOS; mandibula por angulo alrededor de la comisura; y
 cada pieza suelta (ojos, dientes, pinchos) entera con el hueso que toca, para que no se estire. Al final se
 igualan los dos lados (la malla es simetrica: los pesos tambien).
-El Pup, el Colt y el Max llevan LOS MISMOS huesos, recolocados: asi comparten las animaciones (phar_anim.py).
-Uso: python3 phar_rig.py <simetrica.blend> <salida.blend> [pup|colt|max]     (con el modulo bpy)
+El Pup, el Colt, el Max y el Oscuro llevan LOS MISMOS huesos, recolocados: asi comparten las animaciones (phar_anim.py).
+Uso: python3 phar_rig.py <simetrica.blend> <salida.blend> [pup|colt|max|dark]     (con el modulo bpy)
 """
 import bpy, bmesh, sys, math
 import numpy as np
@@ -17,6 +17,7 @@ from mathutils.kdtree import KDTree
 ent, sal = sys.argv[1], sys.argv[2]
 COLT = len(sys.argv) > 3 and sys.argv[3] == 'colt'
 MAX = len(sys.argv) > 3 and sys.argv[3] == 'max'
+DARK = len(sys.argv) > 3 and sys.argv[3] == 'dark'
 bpy.ops.wm.open_mainfile(filepath=ent)
 ob = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 me = ob.data
@@ -70,6 +71,23 @@ if MAX:
         ('thigh.L', (.085, -.01, .355), (.138, -.025, .215), 'hips', True),
         ('shin.L', (.138, -.025, .215), (.125, .045, .098), 'thigh.L', True),
         ('foot.L', (.125, .045, .098), (.19, -.045, .015), 'shin.L', True),
+    ]
+if DARK:                                                     # dragon: cuello largo hacia delante y cola muy larga
+    COLA = [(-.11, .165), (.0, .12), (.13, .102), (.27, .136), (.41, .155), (.56, .106)]
+    HUESOS = [
+        ('root', (0, 0, 0), (0, .08, 0), None, False),
+        ('cog', (0, -.185, .19), (0, -.185, .25), 'root', False),
+        ('hips', (0, -.18, .18), (0, -.195, .24), 'cog', True),
+        ('spine', (0, -.195, .24), (0, -.225, .335), 'hips', True),
+        ('neck', (0, -.225, .335), (0, -.335, .39), 'spine', True),
+        ('head', (0, -.335, .39), (0, -.49, .37), 'neck', True),
+        ('jaw', (0, -.378, .382), (0, -.47, .325), 'head', True),
+        ('arm.L', (.095, -.235, .325), (.165, -.235, .275), 'spine', True),
+        ('forearm.L', (.165, -.235, .275), (.195, -.283, .205), 'arm.L', True),
+        ('hand.L', (.195, -.283, .205), (.195, -.305, .145), 'forearm.L', True),
+        ('thigh.L', (.06, -.19, .195), (.105, -.225, .125), 'hips', True),
+        ('shin.L', (.105, -.225, .125), (.118, -.19, .052), 'thigh.L', True),
+        ('foot.L', (.118, -.19, .052), (.165, -.235, .01), 'shin.L', True),
     ]
 for i in range(5):
     a, b = COLA[i], COLA[i + 1]
@@ -218,6 +236,11 @@ if MAX:
         W[braz, ix['forearm.' + l]] = 1
         for i in np.where(braz)[0]:
             rigidos.add(int(i))
+if DARK:
+    cab = ss(-.305, -.355, y) * (z > .325) * (abs(x) < .13)
+    cab[(y < -.30) & (z > .447)] = 1                         # los cuernos, rigidos
+    cab[(y < -.32) & (z > .43)] = 1
+    hombro = np.zeros(len(P), bool)
 for i in cuerpo:
     if cab[i] > 0:
         W[i] *= (1 - cab[i]) / max(W[i].sum(), 1e-9)
@@ -234,6 +257,13 @@ if MAX:                                                     # hocico largo: el c
     mand = ss(corte - 1.5, corte + 1.5, ang) * (1 - ss(75, 125, ang)) * ss(0, .03, r) * (z > .60)
     mand[(abs(x) > .078) & (y > -.105)] = 0                 # las carrilleras del casco
 mand[(y > BY + .055) | hombro | (abs(x) > .15)] = 0
+
+
+if DARK:                                                    # entre los dientes de arriba y los de abajo; detras de la comisura, las placas
+    ang = np.degrees(np.arctan2(.376 - z, -(y + .395)))
+    mand = np.where(y < -.395, ss(22, 26, ang), (z < .384) * ss(-.345, -.39, y))
+    mand[(y >= -.395) & (y < -.352) & (z < .384) & (abs(x) > .043)] = 1
+    mand[z < .28] = 0
 
 
 def a_mandibula(i, k):
@@ -256,7 +286,16 @@ for k in piezas[1:]:
     q = P[k]
     c = q.mean(0)
     W[k] = 0
-    if MAX:
+    if DARK and c[1] < -.355 and c[2] > .30:
+        dentro = abs(c[0]) < .03 and c[2] < .374 and c[1] < -.40
+        if len(k) > 70 and dentro:                           # lengua
+            W[k, ix['jaw']] = ss(-.392, -.415, q[:, 1])
+            W[k, ix['head']] = 1 - W[k, ix['jaw']]
+        elif dentro:                                         # colmillos: con la mandibula los de abajo
+            W[k, ix['jaw' if math.degrees(math.atan2(.376 - c[2], -(c[1] + .395))) > 24 else 'head']] = 1
+        else:                                                # el boton de la carrillera; lo demas, cabeza
+            W[k, ix['jaw' if c[2] < .375 else 'head']] = 1
+    elif MAX:
         if len(k) > 100:                                     # la lengua: con la mandibula, el fondo quieto
             f = ss(-.10, -.17, q[:, 1])
             W[k, ix['jaw']] = f
@@ -265,15 +304,15 @@ for k in piezas[1:]:
             W[k, ix['head']] = 1
     elif COLT and (len(k) > 150 or c[2] > .70):                   # casco (aqui es una pieza aparte) y sus pinchos
         W[k, ix['head']] = 1
-    elif not COLT and len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
+    elif not COLT and not DARK and len(k) > 100 and abs(c[0]) < .03 and c[2] < .45:         # lengua y suelo de la boca: con la mandibula, el fondo quieto
         f = ss(-.325, -.375, q[:, 1])
         W[k, ix['jaw']] = f
         W[k, ix['head']] = 1 - f
-    elif (c[1] < -.10 and .59 < c[2] < .68 and abs(c[0]) < .08) if COLT else (c[1] < -.30 and c[2] < .435 and c[2] > .34):            # dientes: la punta dice de que labio cuelgan
+    elif (c[1] < -.10 and .59 < c[2] < .68 and abs(c[0]) < .08) if COLT else (not DARK and c[1] < -.30 and c[2] < .435 and c[2] > .34):            # dientes: la punta dice de que labio cuelgan
         alto = q[q[:, 2] > np.median(q[:, 2])]
         bajo = q[q[:, 2] <= np.median(q[:, 2])]
         W[k, ix['head' if np.ptp(alto[:, 0]) + np.ptp(alto[:, 1]) > np.ptp(bajo[:, 0]) + np.ptp(bajo[:, 1]) else 'jaw']] = 1
-    elif c[2] > .40 and not COLT:                                            # ojos
+    elif c[2] > .40 and not COLT and not DARK:                                            # ojos
         W[k, ix['head']] = 1
     else:                                                       # pinchos y rodilleras: el hueso de donde se apoyan
         cerca = sorted((kd.find(P[i])[2], kd.find(P[i])[1]) for i in k)[:max(4, len(k) // 3)]
@@ -282,6 +321,12 @@ for k in piezas[1:]:
             s[[ix[n] for n in nombres if n[-2:] in ('.L', '.R')]] = 0
         W[k] = s / s.sum()
 
+if DARK:                                                    # el peto se queda en el pecho cuando el cuello se mueve
+    for k in piezas:
+        zz = P[k][:, 2] if len(k) > 1000 else np.full(len(k), P[k][:, 2].mean())
+        t = W[k, ix['neck']] * (1 - ss(.285, .335, zz))
+        W[k, ix['neck']] -= t
+        W[k, ix['spine']] += t
 # ---- suavizado (menos la cabeza) y simetria
 fijo = (W[:, ix['head']] + W[:, ix['jaw']]) > .98
 for _ in range(4):
