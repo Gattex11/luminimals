@@ -1104,7 +1104,7 @@ func _arranca_cuenta() -> void:
 	sfx_bien.stop()
 	if not _auto:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN         # se ve el cursor propio de la calma
-		var x := hud.size.x * 0.5
+		var x: float = hud.size.x * 0.5
 		get_viewport().warp_mouse(Vector2(x, hud.onda(x)))
 	sfx_beep.play()
 
