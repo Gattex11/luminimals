@@ -32,6 +32,7 @@ const TRAMOS := 3
 const T_TRAMO := 10.0                          # s dentro del carril para llenar un tramo; si te sales, se vacia
 const CARRIL_ANCHO := [120.0, 100.0, 80.0]     # alto del carril en px por tramo (camino fino)
 const FALLOS_MAX := 3                          # veces que te puedes salir del carril: a la tercera se va
+const CUENTA_ATRAS := 3.0                      # 3, 2, 1 antes de que cuente el carril (el raton se coloca dentro)
 const GRACIA_FALLO := 2.0                      # s tras un fallo en los que salirse no cuenta (no caen 3 de golpe)
 const CARRIL_VEL := [0.75, 0.85, 0.95]         # velocidad de la onda por tramo (el 3 va como iba antes el 2)
 var tramo := 0                                 # tramos completados
@@ -57,6 +58,7 @@ var calma := 0.0
 var captura := 0.0
 var sustos := 0
 var fallos := 0                               # salidas del carril en esta calma
+var _cuenta := 0.0                             # >0: cuenta atras antes de empezar la calma
 var _estaba_dentro := true                     # para contar UNA vez cada salida del carril
 var grieta := Vector3.ZERO
 var _rueda := 0.0                              # giro de la bola al rodar (rad)
@@ -117,6 +119,8 @@ class Hud extends Control:
 	var fallos := 0
 	var dentro := false
 	var cursor_x := -1.0                       # x del raton: el carril se mide justo ahi
+	var cursor := Vector2(-999, -999)          # raton en pantalla (se dibuja un cursor propio en la calma)
+	var cuenta := 0.0                          # cuenta atras 3, 2, 1 (0 = ya cuenta)
 	var gracia := 0.0                          # >0: recien fallado, el carril parpadea y no cuenta salirse
 	var forma_f := [1.0, 1.83, 3.1]            # forma del carril (frecuencias, fases y pesos)
 	var forma_p := [0.0, 1.3, 0.4]
@@ -187,6 +191,34 @@ class Hud extends Control:
 			var cf := ROJO_UI if i < fallos else Color(1, 1, 1, 0.3)
 			draw_line(pf + Vector2(-9, -9), pf + Vector2(9, 9), cf, 4.0)
 			draw_line(pf + Vector2(-9, 9), pf + Vector2(9, -9), cf, 4.0)
+		# cuenta atras 3, 2, 1 en grande
+		if cuenta > 0.0:
+			var n := ceili(cuenta)
+			var fr := cuenta - floorf(cuenta)          # 1 -> 0 dentro de cada numero: crece y se desvanece
+			var tam := int(150 + 60 * (1.0 - fr))
+			var fuente := get_theme_default_font()
+			var txt := str(n)
+			var ancho_t := fuente.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+			draw_string(fuente, Vector2(size.x * 0.5 - ancho_t * 0.5, size.y * 0.32), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(1, 1, 1, 0.35 + 0.65 * fr))
+			draw_string(fuente, Vector2(size.x * 0.5 - 190, size.y * 0.32 + 60), "Pon el cursor en el carril", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(LILA_UI, 0.9))
+		_cursor_calma()
+
+	## Cursor propio de la calma: un "caparazon" de luz con 3 placas que giran;
+	## verde y tranquilo dentro del carril, rojo y nervioso fuera, blanco en la cuenta atras
+	func _cursor_calma() -> void:
+		if cursor.x < -500.0:
+			return
+		var c := Color(0.4, 1.0, 0.6) if dentro else ROJO_UI
+		if cuenta > 0.0:
+			c = Color(1, 1, 1)
+		var vel := 1.6 if dentro else 6.0
+		var r := 22.0 + (2.0 * sin(t * 4.0) if dentro else 4.0 * sin(t * 18.0))
+		draw_circle(cursor, r + 14.0, Color(c, 0.12))             # halo
+		for i in 3:                                               # tres placas en arco, girando
+			var a0 := t * vel + i * TAU / 3.0
+			draw_arc(cursor, r, a0, a0 + TAU / 3.0 - 0.5, 12, Color(c, 0.95), 5.0, true)
+		draw_circle(cursor, 5.0, c)                              # el punto que cuenta
+		draw_arc(cursor, 9.0, 0, TAU, 20, Color(c, 0.6), 2.0, true)
 
 	func _draw() -> void:
 		var sz := size
@@ -852,6 +884,10 @@ func _centro_iso() -> Vector3:
 # ===================================================================== bucle ====
 func _process(delta: float) -> void:
 	_t += delta
+	if fase != "calma":
+		hud.cursor = Vector2(-999, -999)
+		if Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.t = _t
 	agua_mat.set_shader_parameter("tiempo", _t)
 	for c in get_children():
@@ -1049,6 +1085,7 @@ func _empieza_calma() -> void:
 	hud.gracia = 0.0
 	hud.nueva_forma(_rng)
 	hud.carril_t = 0.0
+	_arranca_cuenta()
 	_girar_bola(0.0)
 	var hacia_cam: Vector3 = cam.global_position - bicho.position
 	bicho.rotation.y = atan2(hacia_cam.x, hacia_cam.z)
@@ -1059,12 +1096,42 @@ func _empieza_calma() -> void:
 	_leer("calma", func(): pass)
 
 
+## 3, 2, 1: el carril se queda quieto, el raton se coloca en el centro del carril y aun no cuenta nada
+func _arranca_cuenta() -> void:
+	_cuenta = CUENTA_ATRAS
+	hud.cuenta = _cuenta
+	_estaba_dentro = true
+	sfx_bien.stop()
+	if not _auto:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN         # se ve el cursor propio de la calma
+		var x := hud.size.x * 0.5
+		get_viewport().warp_mouse(Vector2(x, hud.onda(x)))
+	sfx_beep.play()
+
+
 func _calma(delta: float) -> void:
+	if _cuenta > 0.0:                                     # cuenta atras: el carril esta quieto y nada cuenta
+		var antes := ceili(_cuenta)
+		_cuenta = maxf(0.0, _cuenta - delta)
+		hud.cuenta = _cuenta
+		var r0 := get_viewport().get_mouse_position()
+		hud.cursor = r0
+		hud.cursor_x = clampf(r0.x, 0.0, hud.size.x)
+		hud.dentro = absf(r0.y - hud.onda(hud.cursor_x)) < float(hud.carril_ancho) * 0.5
+		if ceili(_cuenta) != antes:
+			if _cuenta > 0.0:
+				sfx_beep.play()
+			else:                                         # ¡ya!: medio segundo de margen por si estabas en el borde
+				hud.gracia = 0.5
+				_estaba_dentro = hud.dentro
+				sfx_captura.play()
+		return
 	var k := mini(tramo, TRAMOS - 1)
 	hud.carril_t += delta * float(CARRIL_VEL[k])
 	hud.carril_ancho = float(CARRIL_ANCHO[k])
 	hud.tramo = tramo
 	var raton := get_viewport().get_mouse_position()
+	hud.cursor = raton
 	hud.cursor_x = clampf(raton.x, 0.0, hud.size.x)
 	var cy: float = hud.onda(hud.cursor_x)         # se mide el carril justo donde esta el cursor
 	var dentro: bool = absf(raton.y - cy) < float(hud.carril_ancho) * 0.5
@@ -1184,6 +1251,7 @@ func _asustado() -> void:
 	_callar(2.0)
 	fase = "calma"
 	calma = 0.0
+	_arranca_cuenta()
 	bicho.reproducir("shield", 1.4, 0.08)
 	bicho._sfx("sacudida", -2.0)
 
