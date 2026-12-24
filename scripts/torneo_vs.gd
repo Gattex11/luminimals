@@ -438,7 +438,7 @@ func _ficha(v: VBoxContainer, etiqueta: String, col: Color, nombre: String, fase
 	# stats en barras con el numero grande: tu ficha y la del rival se comparan de un vistazo
 	v.add_child(BarraStat.crear("vida", "%d" % int(st.vida), BarraStat.parte("vida", st.vida), Color("#ff7a8a"), "Vida", 44.0))
 	v.add_child(BarraStat.crear("energia", "%d" % int(st.energia), BarraStat.parte("energia", st.energia),
-		Color("#7ad7ff"), "Energía (+%s/s)" % String.num(float(st.regen), 1).replace(".", ","), 44.0))
+		Color("#7ad7ff"), "Energía (+%s/s)" % String.num(float(st.regen) * DatosCombate.REGEN_MULT, 2).replace(".", ","), 44.0))
 	v.add_child(BarraStat.crear("fuerza", "×%s" % String.num(float(st.fuerza), 1).replace(".", ","),
 		BarraStat.parte("fuerza", st.fuerza), Color("#ffd27a"), "Fuerza", 44.0))
 	# los 4 ataques: solo su DANO real, en 2 x 2 (el nombre y la energia, en la ayuda del raton)

@@ -1172,7 +1172,7 @@ func _ficha_combate(visible_: bool) -> void:
 	# STATS: icono, barra y numero grande (letra minima 52); que es cada una, en la ayuda (F1)
 	ficha_caja.add_child(BarraStat.crear("vida", "%d" % int(st.vida), BarraStat.parte("vida", st.vida), Color("#ff7a8a"), "Vida"))
 	ficha_caja.add_child(BarraStat.crear("energia", "%d" % int(st.energia), BarraStat.parte("energia", st.energia),
-		Color("#7fe8ff"), "Energía máxima (se recarga %s por segundo)" % String.num(float(st.regen), 1).replace(".", ",")))
+		Color("#7fe8ff"), "Energía máxima (se recarga %s por segundo)" % String.num(float(st.regen) * DatosCombate.REGEN_MULT, 2).replace(".", ",")))
 	ficha_caja.add_child(BarraStat.crear("fuerza", "×%s" % String.num(float(st.fuerza), 1).replace(".", ","),
 		BarraStat.parte("fuerza", st.fuerza), Color("#ffd24d"), "Fuerza: multiplica el daño de los ataques"))
 	ficha_caja.add_child(HSeparator.new())

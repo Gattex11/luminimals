@@ -214,10 +214,12 @@ const VIDA_BASE := 100.0
 ## la MISMA forma siempre hacen falta 6 fuertes (vida / (50 x fuerza) = 5,6), sea Pup contra Pup o Max contra Max;
 ## entre formas distintas la diferencia se dispara: un Max tumba a un Pup en 3 y el Pup necesita 13 para el Max.
 const CRECE := 1.5
+## RECARGA DE ENERGIA: igual para todas las formas (3,5/s de base) y multiplicada por esto en el combate
+const REGEN_MULT := 1.5
 const FORMAS := [
 	{"vida": 280.0, "fuerza": 1.0, "energia": 135.0, "regen": 3.5},     # Pup
-	{"vida": 420.0, "fuerza": 1.5, "energia": 140.0, "regen": 4.0},     # Colt: x1,5
-	{"vida": 630.0, "fuerza": 2.25, "energia": 145.0, "regen": 4.5},    # Max:  x1,5 x1,5
+	{"vida": 420.0, "fuerza": 1.5, "energia": 140.0, "regen": 3.5},     # Colt: x1,5
+	{"vida": 630.0, "fuerza": 2.25, "energia": 145.0, "regen": 3.5},    # Max:  x1,5 x1,5
 ]
 
 
@@ -226,8 +228,8 @@ static func stats(forma: int) -> Dictionary:
 
 
 ## BONUS OSCURO: una criatura que uso la Runa Oscura es mas fuerte que su Max normal
-##   vida x1,2 · fuerza x1,2 · +10 de energia maxima · +0,5/s de recarga
-const BONUS_OSCURO := {"vida": 1.2, "fuerza": 1.2, "energia": 10.0, "regen": 0.5}
+##   vida x1,2 · fuerza x1,2 · +10 de energia maxima (la recarga no cambia: es igual para todas las formas)
+const BONUS_OSCURO := {"vida": 1.2, "fuerza": 1.2, "energia": 10.0, "regen": 0.0}   # la recarga es igual para todas las formas
 
 
 ## Stats de una forma, con el bonus si es la forma oscura
