@@ -193,6 +193,8 @@ func _ready() -> void:
 	rival.guardia_aleteando = bool(datos_rival.get("guardia_aleteando", false))
 	_id[rival] = String(DatosCombate.TORNEO.rivales[ronda].luchador) if ronda >= 0 else "lightdrog"
 	_estilo_proy[jugador] = String(datos.get("proyectil", "rayo"))
+	if DatosCombate.es_oscuro(luchador, _progreso):
+		_estilo_proy[jugador] = String(DatosCombate.OSCUROS[luchador].get("proyectil", _estilo_proy[jugador]))
 	_estilo_proy[rival] = String(datos_rival.get("proyectil", "rayo"))
 	_colocar()
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
@@ -408,6 +410,7 @@ func _ui() -> void:
 		h.nombre = l.nombre
 		h.agua = not DatosCombate.LUCHADORES[luchador].electrico if quien == "jugador" 			else ronda >= 0 and not DatosCombate.LUCHADORES[DatosCombate.TORNEO.rivales[ronda].luchador].electrico
 		h.tierra = quien == "jugador" and String(DatosCombate.LUCHADORES[luchador].get("tipo", "")) == "Tierra"
+		h.fuego = quien == "jugador" and String(DatosCombate.LUCHADORES[luchador].get("tipo", "")) == "Fuego"
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -1483,6 +1486,27 @@ func _pasos_ataque(l, atk: Dictionary) -> Array:
 			]
 		"pharadrax/distancia":                      # Tormenta de arena: brinco atras, aspira y el soplido le empuja
 			return _disparo(0.0, Vector3(-0.08, 0, 0))
+		# ---------------- PHANTIRE: cazador rastrero, pegado al suelo hasta que salta
+		"phantire/rapido":                          # Mordisco ardiente: se agazapa culebreando y sale disparado a ras de suelo
+			return [
+				{"d": 0.2, "zm": -0.14, "esc": Vector3(1.1, 0.82, 1.1), "rot": Vector3(0, 0.12, 0), "curva": "out"},
+				{"d": 0.5, "z": 1.0, "zm": 0.0, "esc": Vector3(0.94, 0.96, 1.18), "rot": V, "arco": 0.1, "curva": "inout", "cz": "in"},
+			]
+		"phantire/basico":                          # Zarpazo volcanico: culebrea a los dos lados y se alza justo delante
+			return [
+				{"d": 0.2, "esc": Vector3(1.08, 0.88, 1.08), "curva": "out"},
+				{"d": 0.35, "z": 0.45, "pos": Vector3(0.32, 0, 0), "rot": Vector3(0, 0.35, 0), "esc": Vector3.ONE, "curva": "inout", "cz": "lin"},
+				{"d": 0.35, "z": 0.8, "pos": Vector3(-0.2, 0, 0), "rot": Vector3(0, -0.25, 0), "curva": "inout", "cz": "lin"},
+				{"d": 0.5, "z": 1.0, "pos": V, "rot": V, "esc": Vector3(1.04, 0.97, 1.04), "curva": "inout", "cz": "out"},
+			]
+		"phantire/fuerte":                          # Meteoro: el salto y la voltereta los pone su animacion; aqui, el vuelo hasta el rival
+			return [
+				{"d": 0.7, "zm": -0.12, "esc": Vector3(1.12, 0.86, 1.12), "temblor": 0.015, "curva": "out"},
+				{"d": 0.7, "z": 0.5, "zm": 0.0, "esc": ESTIRA, "arco": 0.15, "curva": "inout", "cz": "lin"},
+				{"d": 0.5, "z": 1.0, "esc": Vector3.ONE, "curva": "in", "cz": "in"},
+			]
+		"phantire/distancia":                       # Aliento de fuego: brinco atras, coge aire y la llamarada le empuja
+			return _disparo(0.0, Vector3(-0.06, 0, 0))
 	return _zigzag(0.42, 0.5, Vector3(0.2, 0, 0))   # cualquier otra: saltos en zigzag
 
 
@@ -1511,7 +1535,7 @@ func _disparo(altura: float, apunta: Vector3) -> Array:
 	]
 
 
-var _id: Dictionary = {}          # luchador -> "lightdrog" / "skylance" / "isopod" / "pharadrax" (que coreografias baila)
+var _id: Dictionary = {}          # luchador -> "lightdrog" / "skylance" / "isopod" / "pharadrax" / "phantire" (que coreografias baila)
 var _pose: Dictionary = {}        # luchador -> {"pos", "rot", "esc"}: su pose de baile ahora mismo
 
 
@@ -1682,7 +1706,7 @@ func _efecto_golpe(quien, objetivo, atk: Dictionary, resultado: String) -> void:
 	if atk.tipo == "distancia":
 		_quitar_proyectil(quien, true)
 	elif resultado != "esquiva":
-		Proyectil.impacto(self, _punto_impacto(quien, objetivo, 0.45), "golpe", _tamano(quien))
+		Proyectil.impacto(self, _punto_impacto(quien, objetivo, 0.45), String(_estilo_proy.get(quien, "fuego")) if String(atk.get("golpe", "")) == "fuego" else "golpe", _tamano(quien))
 	_volver(quien, 0.6 if atk.anim == "ataque_mazazo" else 0.12)     # el mazazo: deja la maza en el suelo un momento
 
 
@@ -1813,7 +1837,7 @@ func _mostrar_runa() -> void:
 	d.add_theme_font_size_override("font_size", 52)
 	d.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	v.add_child(d)
-	var da := FiltroPsp.texto_ayuda("Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance, Isopod o Pharadrax): se volverá oscuro para siempre. Cada torneo que ganes te da otra.", 16)
+	var da := FiltroPsp.texto_ayuda("Úsala en el bestiario con uno de tus Max (Lightdrog, Skylance, Isopod, Pharadrax o Phantire): se volverá oscuro para siempre. Cada torneo que ganes te da otra.", 16)
 	da.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	da.custom_minimum_size.x = 390
 	v.add_child(da)

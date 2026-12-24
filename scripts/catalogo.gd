@@ -16,13 +16,13 @@ const Icono := preload("res://scripts/icono.gd")
 const BarraStat := preload("res://scripts/barra_stat.gd")
 const Luchador := preload("res://scripts/luchador.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
-const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra"}
-const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a")}
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra", "Fuego": "fuego"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a"), "Fuego": Color("#ff6a3a")}
 const FondoHud := preload("res://scripts/fondo_hud.gd")
 const PROGRESO := "user://progreso.json"
-const COLUMNAS := 4
+const COLUMNAS := 5
 const FILAS := 3
-const CELDA := Vector2(300, 180)
+const CELDA := Vector2(248, 180)
 const PAGINAS := ["LUMINIMALS", "OSCUROS"]
 ## Retratos que salen demasiado grandes en su casilla (los muy rechonchos llenan toda la altura): su escala
 const ESCALA_RETRATO := {"retratos/isopod_pup.png": 0.74}

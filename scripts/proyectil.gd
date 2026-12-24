@@ -3,6 +3,7 @@ extends RefCounted
 ##   crear(estilo, escala)                -> Node3D que vuela del atacante al rival (ataques a distancia)
 ##   impacto(padre, pos, estilo, escala)  -> estallido donde conecta un ataque (golpes fisicos y proyectiles)
 ## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "burbujas" (Isopod), "arena" (Pharadrax),
+## "fuego" (Phantire: bola de fuego), "fuego_oscuro" (Phantire Oscuro: morada),
 ## "golpe" (solo impacto: chispazo blanco de un ataque cuerpo a cuerpo).
 
 const COLORES := {
@@ -10,6 +11,8 @@ const COLORES := {
 	"chorro": Color(0.45, 0.8, 1.0),
 	"burbujas": Color(0.6, 0.9, 1.0),
 	"arena": Color(0.95, 0.72, 0.36),
+	"fuego": Color(1.0, 0.42, 0.1),
+	"fuego_oscuro": Color(0.62, 0.22, 1.0),
 	"golpe": Color(1.0, 0.92, 0.6),
 }
 
@@ -115,6 +118,25 @@ static func crear(estilo: String, escala: float) -> Node3D:
 			granos.emission_sphere_radius = 0.26 * escala
 			granos.initial_velocity_max = 1.6 * escala
 			n.add_child(granos)
+		"fuego", "fuego_oscuro":                                   # bola de lava con las llamas hacia atras y brasas que caen
+			var bola := MeshInstance3D.new()
+			bola.mesh = _esfera(0.13 * escala, Color(1.0, 0.85, 0.45) if estilo == "fuego" else Color(1.0, 0.75, 1.0))
+			n.add_child(bola)
+			var halo := MeshInstance3D.new()
+			halo.mesh = _esfera(0.24 * escala, Color(col, 0.5))
+			n.add_child(halo)
+			var llamas := _estela(0.12 * escala, Color(1.0, 0.36, 0.06) if estilo == "fuego" else Color(0.45, 0.10, 1.0), 80, 0.42, 1.4 * escala)
+			llamas.initial_velocity_max = 0.7 * escala
+			n.add_child(llamas)
+			var humo := _estela(0.1 * escala, Color(0.16, 0.09, 0.08), 26, 0.8, 1.2 * escala, false)
+			humo.color_ramp.set_color(0, Color(0.16, 0.09, 0.08, 0.45))
+			n.add_child(humo)
+			var brasas := _estela(0.02 * escala, Color(1.0, 0.8, 0.35) if estilo == "fuego" else Color(1.0, 0.5, 0.95), 50, 0.6, -2.5 * escala)
+			brasas.initial_velocity_max = 1.4 * escala
+			n.add_child(brasas)
+			luz.light_energy = 4.0
+			luz.omni_range = 2.4 * escala
+			n.set_meta("gira", halo)
 	return n
 
 
@@ -163,6 +185,20 @@ static func impacto(padre: Node, pos: Vector3, estilo: String, escala: float) ->
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(col, 0.0))
 	p.color_ramp = g
+	if estilo.begins_with("fuego"):                # llamarada: bolas de fuego que suben y se apagan
+		p.amount = 60
+		p.lifetime = 0.65
+		p.mesh = _esfera(0.09 * escala, Color.WHITE)
+		p.gravity = Vector3(0, 2.5 * escala, 0)
+		p.initial_velocity_max = 2.6 * escala
+		p.damping_min = 2.0
+		p.damping_max = 4.0
+		p.scale_amount_min = 0.3
+		g.set_color(0, Color(1.0, 0.75, 0.3))
+		g.set_color(1, Color(0.8, 0.08, 0.0, 0.0))
+		if estilo == "fuego_oscuro":
+			g.set_color(0, Color(0.85, 0.5, 1.0))
+			g.set_color(1, Color(0.25, 0.0, 0.7, 0.0))
 	padre.add_child(p)
 	p.global_position = pos
 	p.emitting = true

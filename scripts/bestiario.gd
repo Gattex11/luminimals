@@ -14,8 +14,8 @@ const BarraStat := preload("res://scripts/barra_stat.gd")
 const Icono := preload("res://scripts/icono.gd")
 const FiltroPsp := preload("res://scripts/filtro_psp.gd")
 const L := 52                    # letra minima del juego (se lee con el filtro PSP)
-const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra"}
-const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a")}
+const TIPO_ICONO := {"Eléctrico": "energia", "Agua": "agua", "Sombra": "sombra", "Tierra": "tierra", "Fuego": "fuego"}
+const TIPO_COLOR := {"Eléctrico": Color("#ffe23a"), "Agua": Color("#5ab8ff"), "Sombra": Color("#b58cff"), "Tierra": Color("#f0b04a"), "Fuego": Color("#ff6a3a")}
 const PROGRESO := "user://progreso.json"
 const ACCENT := Color("#ffe23a")                 # tema de consola: amarillo (como el catalogo y el mapa)
 const NARANJA := Color("#ff8a1a")
@@ -73,6 +73,18 @@ const FICHAS_PHAR := [
 	 "texto": "La forma definitiva: un gigante de hocico largo y puños de pirámide que los faraones tallaron en la cámara más profunda de Guiza. Cuando gira sobre la punta del casco levanta tormentas de arena que tapan el sol, y nadie ha conseguido moverlo de su sitio."},
 ]
 
+const FICHAS_PHAN := [
+	{"id": "phan_pup", "nombre": "Phantire Pup", "fase": "Fase 1", "glb": "criaturas/propias/phantire_pup.glb",
+	 "retrato": "retratos/phantire_pup.png", "retrato_escala": 0.85, "tipo": "Fuego",
+	 "texto": "Una cría de lagarto que nada en la lava como si fuera una bañera. Lleva grietas de magma por todo el cuerpo, que brillan más cuanto más contento está. Muerde todo lo que encuentra para saber si quema… y casi siempre es él quien quema."},
+	{"id": "phan_colt", "nombre": "Phantire Colt", "fase": "Fase 2", "glb": "criaturas/propias/phantire_colt.glb",
+	 "retrato": "retratos/phantire_colt.png", "tipo": "Fuego",
+	 "texto": "Ha cambiado la bañera de lava por la caza. Se acerca agazapado, sin hacer ruido, con esa sonrisa de colmillos que nunca se le borra. Cuando se enfada, las grietas de su piel se encienden y deja las huellas marcadas en la roca."},
+	{"id": "phan_max", "nombre": "Phantire Max", "fase": "Fase 3", "glb": "criaturas/propias/phantire_max.glb",
+	 "retrato": "retratos/phantire_max.png", "tipo": "Fuego",
+	 "texto": "La forma definitiva: un depredador largo y musculoso con un volcán entero por dentro. Sus grietas nunca se apagan. Dicen que las erupciones del Erta Ale no las provoca la montaña, sino él, cuando salta y cae como un meteoro."},
+]
+
 ## Pestañas del bestiario: una por linea de criatura (id = clave de DatosCombate.LUCHADORES).
 ##   lugar: donde se caza (se le dice al jugador mientras no la tengas) · giro: el modelo, de 3/4 en el pedestal
 const LINEAS := [
@@ -80,6 +92,7 @@ const LINEAS := [
 	{"id": "skylance", "tab": (Ic.OLAS + "  Skylance"), "fichas": FICHAS_SKY, "col": Color("#7ec8ff"), "lugar": "el Arrecife de Belice", "giro": 0.75},
 	{"id": "isopod", "tab": (Ic.CONCHA + "  Isopod"), "fichas": FICHAS_ISO, "col": Color("#c9a6ff"), "lugar": "la costa de Bretaña", "giro": 0.6},
 	{"id": "pharadrax", "tab": (Ic.ROMBO + "  Pharadrax"), "fichas": FICHAS_PHAR, "col": Color("#f0b04a"), "lugar": "las pirámides de Guiza", "giro": 0.45},
+	{"id": "phantire", "tab": (Ic.FUEGO + "  Phantire"), "fichas": FICHAS_PHAN, "col": Color("#ff6a3a"), "lugar": "el volcán Erta Ale", "giro": -0.75},
 ]
 
 var base_dir := ""
@@ -361,6 +374,8 @@ func _poner_criatura(i: int) -> void:
 			var negro := StandardMaterial3D.new()
 			negro.albedo_color = Color(0.02, 0.02, 0.04)
 			negro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			if "fuego" in String(mi.name).to_lower():         # la silueta, sin la crin de llamas (son laminas)
+				mi.visible = false
 			(mi as MeshInstance3D).material_override = negro
 		bicho.rayos.process_mode = Node.PROCESS_MODE_DISABLED
 		bicho.rayos.clear()

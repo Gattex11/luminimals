@@ -1,7 +1,7 @@
 extends Control
 ## ICONOS DIBUJADOS (sin emojis ni fuentes): se ven grandes y nitidos, tambien con el filtro PSP.
 ## Uso: Icono.crear("dano", Color.ORANGE, 44)  ·  tipos: dano, raton, tecla, duelo, chispa, candado, ok,
-##      vida, energia, fuerza, tiempo, historia, caza, copa, regalo, agua, sombra, tierra, lupa, ojo, casa, mapa
+##      vida, energia, fuerza, tiempo, historia, caza, copa, regalo, agua, sombra, tierra, fuego, lupa, ojo, casa, mapa
 ## "tecla" dibuja una tecla con la letra de `texto`.
 
 var tipo := "dano"
@@ -67,6 +67,14 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([pi, c + Vector2(s * 0.46, s * 0.22), c + Vector2(s * 0.1, s * 0.36)]), col.darkened(0.35))
 			for k in [0.38, 0.7]:
 				draw_line(pi.lerp(c + Vector2(-s * 0.46, s * 0.3), k), pi.lerp(c + Vector2(s * 0.1, s * 0.36), k), col.darkened(0.45), g * 0.5)
+		"fuego":                                          # llama con su corazon mas oscuro
+			var ll := PackedVector2Array()
+			for q in [[0.03, -0.47], [0.14, -0.28], [0.18, -0.15], [0.27, -0.25], [0.35, -0.03], [0.33, 0.18], [0.21, 0.36], [0, 0.44],
+					[-0.21, 0.36], [-0.33, 0.18], [-0.31, -0.03], [-0.17, -0.22], [-0.04, -0.33]]:
+				ll.append(c + Vector2(q[0], q[1]) * s)
+			draw_colored_polygon(ll, col)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.02, -s * 0.06), c + Vector2(s * 0.17, s * 0.18), c + Vector2(s * 0.09, s * 0.35),
+				c + Vector2(-s * 0.09, s * 0.35), c + Vector2(-s * 0.17, s * 0.18)]), col.darkened(0.4))
 		"vida":                                           # corazon
 			draw_circle(c + Vector2(-s * 0.17, -s * 0.1), s * 0.2, col)
 			draw_circle(c + Vector2(s * 0.17, -s * 0.1), s * 0.2, col)

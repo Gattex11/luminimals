@@ -6,6 +6,7 @@ extends Control
 var nombre := "Lightdrog"
 var color := Color("#4fb3ff")
 var derecha := false
+var fuego := false             # emblema: llama (tipo Fuego)
 var tierra := false            # emblema: piramide (tipo Tierra)
 var agua := false              # emblema: gota (tipo Agua) en lugar del rayo (tipo Electrico)
 var vida := 100.0
@@ -86,9 +87,15 @@ func _draw() -> void:
 			rayo.append(ec + Vector2(0, 6) + Vector2(cos(a), sin(a)) * 14.0)
 	if tierra:
 		rayo = PackedVector2Array([ec + Vector2(0, -23), ec + Vector2(25, 16), ec + Vector2(-25, 16)])
+	if fuego:                                          # llama: punta ladeada, lengua a un lado y panza
+		rayo = PackedVector2Array()
+		for q in [[2, -27], [8, -16], [10, -9], [15, -14], [19, -2], [18, 9], [12, 19], [0, 24], [-12, 19], [-18, 9], [-17, -2], [-9, -12], [-2, -18]]:
+			rayo.append(ec + Vector2(q[0], q[1]))
 	draw_colored_polygon(rayo, Color(color.lightened(0.4), 0.9 if not _golpe > 0 else 1.0))
 	if tierra:                                         # la arista y la cara en sombra
 		draw_colored_polygon(PackedVector2Array([ec + Vector2(0, -23), ec + Vector2(25, 16), ec + Vector2(6, 16)]), Color(0, 0, 0, 0.35))
+	if fuego:
+		draw_colored_polygon(PackedVector2Array([ec + Vector2(1, -4), ec + Vector2(9, 9), ec + Vector2(5, 18), ec + Vector2(-5, 18), ec + Vector2(-9, 9)]), Color(0, 0, 0, 0.35))
 	if _golpe > 0.0:
 		draw_colored_polygon(hx, Color(1, 1, 1, _golpe * 0.35))
 

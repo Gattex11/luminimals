@@ -42,9 +42,13 @@ Un pez volador con pico de lanza y alas gigantes. El **Skylance Pup**, el **Skyl
 
 Una cría de cocodrilo del desierto con un casco dorado en forma de pirámide, y el primer Luminimal **a dos patas**. El **Pharadrax Pup** ya tiene *rig*, sus **12 animaciones** y ataques propios: Cabezazo piramidal, Tormenta de arena, Mordisco del Nilo y Peonza faraónica. Al ganar un combate evoluciona a **Pharadrax Colt**, con una pirámide de oro en cada puño, y después a **Pharadrax Max**, un gigante de hocico largo. Se captura en las **Pirámides de Guiza** (Egipto), que aparecen en el mapa **al ganar el primer torneo**, superando una prueba de memoria. Con la Runa Oscura rompe el casco y se convierte en **Pharadrax Oscuro**, un dragón de púas doradas. Los bocetos están en [`bocetos/pharadrax`](bocetos/pharadrax/).
 
+### 🔥 Phantire (Fuego)
+
+Un lagarto de lava con una **crin de llamas animada** que le recorre el lomo y la cola. **Phantire Pup**, **Phantire Colt** y **Phantire Max** tienen *rig*, sus **12 animaciones**, grietas de magma que se encienden al atacar y ataques propios: Zarpazo volcánico, Aliento de fuego, Mordisco ardiente y Meteoro. Se captura **dentro del volcán Erta Ale** (Etiopía), que aparece en el mapa **al capturar al Pharadrax**: con él sobre una plataforma en mitad del lago de lava, hay que esquivar tres oleadas de rocas volcánicas. Con la Runa Oscura se convierte en **Phantire Oscuro**, cubierto de cristales y con llamas moradas. Los bocetos están en [`bocetos/phantire`](bocetos/phantire/).
+
 ### 🌑 Las formas oscuras
 
-Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max**, tu **Skylance Max** o tu **Isopod Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.
+Al ganar el **primer torneo** consigues la **Runa Oscura**. En el bestiario puedes usarla con tu **Lightdrog Max**, tu **Skylance Max**, tu **Isopod Max**, tu **Pharadrax Max** o tu **Phantire Max**: la runa baja sobre él, se clava, y la criatura se transforma en su forma oscura. **Es para siempre.** Cada vez que vuelves a ganar el torneo te llevas otra runa, así que puedes oscurecer a todos tus Max.
 
 Los oscuros son **más fuertes** (+20 % de vida y de daño, más energía y más recarga) y tienen modelo, texturas y efectos propios:
 

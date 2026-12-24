@@ -80,9 +80,10 @@ func cargar(path: String) -> bool:
 	var st := GLTFState.new()
 	if doc.append_from_file(path, st) != OK:
 		return false
-	model = doc.generate_scene(st)
+	# (sin quitar las pistas quietas: si le daban en pleno salto, el "impact" no traia la altura y se quedaba flotando)
+	model = doc.generate_scene(st, 30, false, false)
 	cuerpo.add_child(model)
-	_mate(model)
+	_mate(model, _con_pbr(path.get_basename() + ".rayos.json"))
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	skel = sks[0] if sks.size() > 0 else null
 	var aps := model.find_children("*", "AnimationPlayer", true, false)
@@ -108,8 +109,15 @@ func cargar(path: String) -> bool:
 	return true
 
 
+## "_pbr" en su .rayos.json: conserva el metal, la rugosidad y los reflejos que trae pintados (Phantire). El numero es lo claro
+## que sale su color (0 o sin el: mate, como los demas)
+func _con_pbr(ruta: String) -> float:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(ruta)) if FileAccess.file_exists(ruta) else null
+	return float(d.get("_pbr", 0.0)) if d is Dictionary else 0.0
+
+
 ## Sin especular ni Fresnel (igual que en el visor), y con mipmaps
-func _mate(root: Node) -> void:
+func _mate(root: Node, pbr := 0.0) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m: Mesh = (mi as MeshInstance3D).mesh
 		if m == null:
@@ -129,6 +137,10 @@ func _mate(root: Node) -> void:
 					img.generate_mipmaps()
 					mat.albedo_texture = ImageTexture.create_from_image(img)
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if pbr > 0.0:                                         # reflejos si, pero sin que las luces fuertes le blanqueen el color
+				mat.metallic_specular = 0.22
+				mat.albedo_color = Color(pbr, pbr * 0.92, pbr * 0.92)
+				continue
 			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 			mat.metallic = 0.0
 			mat.roughness = 1.0

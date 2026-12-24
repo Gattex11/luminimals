@@ -90,10 +90,22 @@ const ATAQUES_PHAR := [
 	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
 ]
 
+## El Phantire: lagarto de lava (mismas teclas y numeros, ataques de Fuego)
+const ATAQUES_PHAN := [
+	{"tecla": KEY_1, "tipo": "basico", "nombre": "Zarpazo volcánico", "golpe": "cortante", "desc": "Corre, se alza sobre las patas de atrás y descarga las dos garras. El más barato.",
+	 "anim": "ataque_pisoton", "dano": 8.0, "cd": 0.0, "pips": 1},
+	{"tecla": KEY_2, "tipo": "distancia", "nombre": "Aliento de fuego", "golpe": "fuego", "desc": "Coge aire hasta que le brilla la garganta y escupe una bola de fuego. Lento, pero rinde mucho.",
+	 "anim": "ataque_latido", "dano": 20.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_3, "tipo": "rapido", "nombre": "Mordisco ardiente", "golpe": "mordisco", "desc": "Se lanza a ras de suelo con las fauces al rojo. Pega como el segundo ataque, pero casi sin preparación.",
+	 "anim": "attack0", "dano": 20.0, "cd": 0.0, "pips": 2},
+	{"tecla": KEY_4, "tipo": "fuerte", "nombre": "Meteoro", "golpe": "fuego", "desc": "Salta altísimo, da la vuelta en el aire y cae envuelto en llamas. Devastador, pero agota.",
+	 "anim": "ataque_sobrecarga", "dano": 50.0, "cd": 0.0, "pips": 4},
+]
+
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).
 ##   clave_fase: donde guarda user://progreso.json su forma actual (1 Pup, 2 Colt, 3 Max); evoluciona al ganar
 ##   clave_captura: la clave del progreso que dice si ya la tienes (se consigue en su caza del mapa)
-##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas, arena)
+##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas, arena, fuego)
 ##   glb: sus formas que ya existen (evoluciona hasta la ultima de la lista)
 const LUCHADORES := {
 	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true, "proyectil": "rayo",
@@ -116,6 +128,10 @@ const LUCHADORES := {
 		"anim_terremoto": {"anim": "ataque_pisoton", "vel": 1.25},
 		"glb": ["criaturas/propias/pharadrax_pup.glb", "criaturas/propias/pharadrax_colt.glb", "criaturas/propias/pharadrax_max.glb"],
 		"nombre": ["Pharadrax", "Pharadrax Colt", "Pharadrax Max"], "forma": ["Pharadrax Pup", "Pharadrax Colt", "Pharadrax Max"]},
+	"phantire": {"ataques": ATAQUES_PHAN, "clave_fase": "fase_phan", "clave_captura": "phantire", "electrico": false, "tipo": "Fuego", "proyectil": "fuego",
+		"escala_combate": [1.8, 2.5, 3.3],           # el Max, tan largo como el Lightdrog Max (3,9 m)
+		"glb": ["criaturas/propias/phantire_pup.glb", "criaturas/propias/phantire_colt.glb", "criaturas/propias/phantire_max.glb"],
+		"nombre": ["Phantire", "Phantire Colt", "Phantire Max"], "forma": ["Phantire Pup", "Phantire Colt", "Phantire Max"]},
 }
 
 const FORMA_MAX := 3
@@ -150,6 +166,10 @@ const OSCUROS := {
 		"escala": 4.4,                               # va encorvado y con una cola larguisima: otra escala que el Max (2,2 m de alto, 4,7 de largo)
 		"texto": "Un Pharadrax Max que rompió el sello de su propia pirámide. El casco estalló en cientos de púas de cristal dorado que le crecen por todo el cuerpo, y debajo ya no había un cocodrilo: había un dragón.",
 		"efecto": "romperá su casco y se convertirá en dragón"},
+	"phantire": {"glb": "criaturas/propias/phantire_dark.glb", "nombre": "Phantire Oscuro", "clave": "phantire_oscuro",
+		"retrato": "retratos/phantire_oscuro.png", "tipo": "Fuego · Sombra", "proyectil": "fuego_oscuro",
+		"texto": "Un Phantire Max que bajó hasta el fondo del volcán, donde la lava ya no da luz. Volvió cubierto de cristales afilados, con los ojos rosas y una crin de llamas moradas que no calienta: donde arde, todo se queda en silencio.",
+		"efecto": "arderá con llamas moradas y se cubrirá de cristales"},
 }
 
 

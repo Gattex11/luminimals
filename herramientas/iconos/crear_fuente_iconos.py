@@ -182,6 +182,8 @@ ICONOS = {
     "ESPACIO":    ("tecla Espacio", lambda: linea((12, 48), (12, 72), (88, 72), (88, 48))),
     "CHEVRON_IZQ": ("pestana anterior", lambda: linea((62, 18), (34, 50), (62, 82), w=13)),
     "CHEVRON_DER": ("pestana siguiente", lambda: linea((38, 18), (66, 50), (38, 82), w=13)),
+    "FUEGO": ("fuego (Phantire)", lambda: D(poly((53, 4), (64, 22), (68, 35), (77, 25), (85, 47), (83, 68), (71, 86), (50, 94), (29, 86), (17, 68), (19, 47), (33, 28), (46, 17)),
+                                                poly((52, 44), (66, 68), (59, 84), (41, 84), (34, 68)))),
 }
 
 

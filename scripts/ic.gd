@@ -51,3 +51,4 @@ const INTRO := "\uE02C"         # tecla Intro
 const ESPACIO := "\uE02D"       # tecla Espacio
 const CHEVRON_IZQ := "\uE02E"   # pestana anterior
 const CHEVRON_DER := "\uE02F"   # pestana siguiente
+const FUEGO := "\uE030"         # fuego (Phantire)

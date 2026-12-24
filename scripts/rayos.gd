@@ -97,6 +97,113 @@ func _set_energia(m: Material, x: float) -> void:
 		m.emission_energy_multiplier = x
 
 
+## CRIN DE FUEGO (Phantire): llama de dibujo animado, con bordes nitidos y tres colores (corazon amarillo, naranja, puntas
+## rojas). Va sobre laminas que siguen al lomo y a la cola: UV.x = metros a lo largo del cuerpo, UV.y = 1 en la piel, 0 arriba.
+## "energia" (la curva "brillo" de cada animacion) la hace crecer en los ataques y casi apagarse al caer.
+static var _sh_crin: Shader
+
+func _shader_crin() -> Shader:
+	if _sh_crin:
+		return _sh_crin
+	_sh_crin = Shader.new()
+	_sh_crin.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform float energia = 1.0;
+uniform float semilla = 0.0;
+uniform vec3 c0 = vec3(1.0, 0.85, 0.42);      // corazon
+uniform vec3 c1 = vec3(1.0, 0.60, 0.16);
+uniform vec3 c2 = vec3(1.0, 0.36, 0.06);
+uniform vec3 c3 = vec3(1.0, 0.13, 0.03);      // punta
+varying float alto;
+varying float hoja;
+float h2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float ruido(vec2 x) {
+	vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() {
+	alto = COLOR.r;
+	hoja = COLOR.g * 23.0 + semilla;
+	float v = 1.0 - UV.y;                  // (el .glb guarda la v del reves)
+	VERTEX += NORMAL * sin(TIME * 6.0 + UV.x * 14.0 + hoja) * 0.022 * v * v;      // ondea
+}
+void fragment() {
+	float u = UV.x * 9.0 + hoja;
+	float v = 1.0 - UV.y;                  // (el .glb guarda la v del reves)
+	float t = TIME * 1.55;
+	// lenguas: picos que corren hacia atras y se afilan hacia arriba
+	float dob = (ruido(vec2(u * 0.8, v * 2.0 - t * 2.0)) - 0.5) * 1.1 * v;
+	float x = u + dob - 1.25 * pow(v, 1.5) - t * 0.7;        // la punta se va hacia atras: lengua curva
+	float celda = floor(x);
+	float f = fract(x);
+	float alt = 0.0;
+	for (int k = -1; k <= 1; k++) {
+		float c = celda + float(k);
+		float a = h2(vec2(c, 3.7 + floor(hoja)));
+		float cima = (0.34 + 0.66 * a * a) * (0.82 + 0.18 * sin(TIME * (5.0 + 4.0 * a) + a * 40.0));
+		float d = f - float(k) - 0.35 - 0.25 * a;
+		float ancho = d > 0.0 ? 0.95 : 0.6;                    // el lomo de la lengua cae mas tendido: queda peinada hacia atras
+		alt = max(alt, cima * pow(max(0.0, 1.0 - abs(d) / ancho), 1.7));
+	}
+	float n = ruido(vec2(u * 2.1 - t, v * 3.0 - t * 2.6));
+	alt = 0.2 + alt * (0.86 + 0.3 * (n - 0.5));
+	alt *= clamp(0.35 + 0.65 * energia, 0.3, 1.0) ;
+	float q = v / max(alt, 0.01);                              // 0 en la piel, 1 en el borde de la llama
+	// trocitos sueltos que se desprenden de las puntas
+	float suelto = step(0.86, ruido(vec2(u * 2.6 - t * 1.2, v * 6.0 - t * 4.2))) * step(q, 1.7) * step(v, 0.95) * step(0.35, v);
+	if (q > 1.0 && suelto < 0.5) discard;
+	if (alto < 0.02) discard;
+	float c = q + (n - 0.5) * 0.35;
+	vec3 col = c3;
+	col = mix(col, c2, step(c, 0.80));
+	col = mix(col, c1, step(c, 0.56));
+	col = mix(col, c0, step(c, 0.32));
+	if (q > 1.0) col = c2;
+	ALBEDO = col * (1.0 + 0.12 * clamp(energia - 1.0, 0.0, 4.0));
+}
+"""
+	return _sh_crin
+
+
+## Brasas sueltas que deja la crin al moverse
+func _brasas_crin(m: MeshInstance3D, tonos: Array) -> void:
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.amount = 16
+	p.lifetime = 0.9
+	var q := QuadMesh.new()
+	q.size = Vector2(0.016, 0.03)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mt.billboard_keep_scale = true
+	mt.vertex_color_use_as_albedo = true
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	q.material = mt
+	p.mesh = q
+	var caja := m.mesh.get_aabb()
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.05, caja.size.y * 0.22, caja.size.z * 0.45)
+	p.position = caja.get_center()
+	p.direction = Vector3(0, 1, -0.5)
+	p.spread = 30.0
+	p.gravity = Vector3(0, 0.5, 0)
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.6
+	p.angle_min = -60.0
+	p.angle_max = 60.0
+	p.scale_amount_min = 0.5
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.75, 0.25))
+	g.set_color(1, Color(1.0, 0.15, 0.02, 0.0))
+	if tonos.size() == 4:
+		g.set_color(0, Color(tonos[1][0], tonos[1][1], tonos[1][2]))
+		g.set_color(1, Color(tonos[3][0], tonos[3][1], tonos[3][2], 0.0))
+	p.color_ramp = g
+	m.get_parent().add_child(p)
+
+
 var _sh_flujo: Shader
 func _shader_flujo() -> Shader:
 	if _sh_flujo == null:
@@ -303,7 +410,18 @@ func setup(path: String, model: Node, skeleton: Skeleton3D) -> void:
 			if mat == null:
 				continue
 			var nombre := mat.resource_name
-			if "ojo" in nombre:
+			if "phantire_fuego" in nombre:              # la crin de llamas (herramientas/blender/phan_fuego.py)
+				var cr := ShaderMaterial.new()
+				cr.shader = _shader_crin()
+				cr.set_shader_parameter("semilla", randf() * 50.0)
+				var tonos: Array = data.get("_crin", [])          # otros colores de llama, del corazon a la punta (Phantire Oscuro: morada)
+				for k in tonos.size():
+					cr.set_shader_parameter("c%d" % k, Vector3(tonos[k][0], tonos[k][1], tonos[k][2]))
+				m.set_surface_override_material(s, cr)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mats.append([cr, 1.0])
+				_brasas_crin(m, tonos)
+			elif "ojo" in nombre:
 				var so := ShaderMaterial.new()
 				so.shader = _shader_ojo()
 				so.set_shader_parameter("tex", mat.albedo_texture)
