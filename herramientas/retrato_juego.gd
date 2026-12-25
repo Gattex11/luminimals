@@ -54,6 +54,8 @@ func _process(_d: float) -> bool:
 		_l.ap.speed_scale = 0.0
 		for q in _l.find_children("*", "CPUParticles3D", true, false):     # sin brasas sueltas: el recorte, justo
 			q.visible = false
+		if _l.rayos:                                   # ni rayos
+			_l.rayos.set_process(false)
 	if _f == 14:
 		_vp.get_texture().get_image().save_png(_a[3])
 		return true
