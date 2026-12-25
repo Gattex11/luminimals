@@ -361,7 +361,7 @@ def iso(p, an):
     # patas: las que pisaban, siguen pisando donde pisaban
     for i in range(1, 8):
         for l in '.L', '.R':
-            if f'pie{i}{l}' in NOM:
+            if f'pie{i}{l}' in NOM and len(PIEL[NOM[f'pie{i}{l}']]):
                 c = punta_pie(f'pie{i}{l}')
                 j = NOM[f'pie{i}{l}']
                 pun = lambda P, R, j=j, c=c: P[j] + R[j] @ c
