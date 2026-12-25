@@ -96,7 +96,7 @@ func _ready() -> void:
 		elif a.begins_with("--captura="):
 			for x in a.get_slice("=", 1).split(","):
 				_capturas.append(float(x))
-	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
+	ronda = clampi(ronda, -1, DatosCombate.torneo_actual().rivales.size() - 1)
 	Engine.set_meta("torneo", ronda)
 	for id in DatosCombate.LUCHADORES:
 		if DatosCombate.tiene(id, progreso):
@@ -219,11 +219,13 @@ void fragment() {
 """
 	var m := ShaderMaterial.new()
 	m.shader = sh
+	if ronda >= 0 and bool(DatosCombate.torneo_actual().get("sombrio", false)):      # torneo oscuro: el lado del rival, en sombra
+		sh.code = sh.code.replace("vec3(0.44, 0.18, 0.05)", "vec3(0.05, 0.01, 0.09)").replace("vec3(1.0, 0.85, 0.5)", "vec3(0.72, 0.4, 1.0)")
 	fondo.material = m
 	fondo.z_index = -2
 	add_child(fondo)
 
-	var t: Dictionary = DatosCombate.TORNEO
+	var t: Dictionary = DatosCombate.torneo_actual()
 	var duelo := ronda < 0                      # duelo suelto: el Lightdrog salvaje (un Pup), como en combate.gd
 	var rv: Dictionary = {"luchador": "lightdrog"} if duelo else t.rivales[ronda]
 	# ---- cabecera: torneo, ronda y el camino de rivales
@@ -286,11 +288,11 @@ void fragment() {
 	pr.visible = false
 	_paneles_ficha.append(pr)
 	var fase_r := 1 if duelo else 3
-	var glbs: Array = DatosCombate.LUCHADORES[rv.luchador].glb
-	_rival_bicho = _bicho("rival_%s_%d" % [rv.luchador, fase_r], glbs[fase_r - 1], {}, _peana_rival)
-	var st_r: Dictionary = DatosCombate.stats(fase_r)          # combate estandar: los stats normales de su forma
-	_ficha(r_ficha, "RIVAL", ROJO, "Lightdrog salvaje" if duelo else DatosCombate.LUCHADORES[rv.luchador].nombre[-1],
-		fase_r, _tipo(rv.luchador, false), st_r, DatosCombate.ataques_de(rv.luchador, fase_r), false)
+	var osc_r := bool(rv.get("oscuro", false))
+	var quien: Dictionary = {"glb": DatosCombate.LUCHADORES.lightdrog.glb[0], "nombre": "Lightdrog salvaje", "stats": DatosCombate.stats(1),
+		"ataques": DatosCombate.ataques_de("lightdrog", 1)} if duelo else DatosCombate.rival_de(rv)
+	_rival_bicho = _bicho("rival_%s_%d%s" % [rv.luchador, fase_r, "_osc" if osc_r else ""], quien.glb, {}, _peana_rival)
+	_ficha(r_ficha, "RIVAL", ROJO, quien.nombre, fase_r, _tipo(rv.luchador, osc_r), quien.stats, quien.ataques, osc_r)
 
 	# ---- abajo a la izquierda: tus Luminimals
 	var abajo := HBoxContainer.new()
@@ -629,7 +631,7 @@ func _a_luchar() -> void:
 func _abandonar() -> void:
 	if _saliendo:
 		return
-	for k in ["torneo", "torneo_especial", "torneo_musica"]:
+	for k in ["torneo", "torneo_especial", "torneo_musica", "torneo_id"]:
 		if Engine.has_meta(k):
 			Engine.remove_meta(k)
 	var v := String(Engine.get_meta("volver_a", "res://mapa.tscn"))

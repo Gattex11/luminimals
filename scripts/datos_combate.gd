@@ -251,6 +251,37 @@ const TORNEO := {"id": "torneo1", "nombre": "Coliseo de Roma", "premio": 150, "r
 	{"luchador": "lightdrog", "musica": "combate.mp3"},
 ]}
 
+## TORNEO OSCURO (Castillo de Bran, Transilvania; se abre al ganar el del Coliseo): las CINCO formas oscuras, una detras de otra,
+## con su bonus (BONUS_OSCURO). Mismas reglas que el primero. "oscuro": el rival es su forma oscura · "sombrio": la arena se vuelve de noche.
+const TORNEO_OSCURO := {"id": "torneo_oscuro", "nombre": "Torneo Oscuro", "premio": 500, "sombrio": true, "rivales": [
+	{"luchador": "isopod", "oscuro": true, "musica": "tactical_pulse.mp3"},
+	{"luchador": "pharadrax", "oscuro": true, "musica": "combate.mp3"},
+	{"luchador": "skylance", "oscuro": true, "musica": "tactical_pulse.mp3"},
+	{"luchador": "phantire", "oscuro": true, "musica": "combate.mp3"},
+	{"luchador": "lightdrog", "oscuro": true, "musica": "jungla.mp3"},
+]}
+const TORNEOS := {"torneo1": TORNEO, "torneo_oscuro": TORNEO_OSCURO}
+
+
+## El torneo que se esta jugando (Engine meta "torneo_id", la pone el mapa; pruebas: --torneo_id=torneo_oscuro)
+static func torneo_actual() -> Dictionary:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--torneo_id="):
+			return TORNEOS.get(a.get_slice("=", 1), TORNEO)
+	return TORNEOS.get(String(Engine.get_meta("torneo_id", "torneo1")), TORNEO)
+
+
+## Todo lo que hay que saber del rival de una ronda: su Max, o su forma oscura con el bonus
+static func rival_de(rv: Dictionary) -> Dictionary:
+	var id := String(rv.luchador)
+	var l: Dictionary = LUCHADORES[id]
+	var osc := bool(rv.get("oscuro", false))
+	var o: Dictionary = OSCUROS[id] if osc else {}
+	return {"id": id, "oscuro": osc, "glb": o.get("glb", l.glb[-1]), "nombre": o.get("nombre", l.nombre[-1]),
+		"stats": stats_de(FORMA_MAX, osc), "ataques": ataques_de(id, FORMA_MAX),
+		"proyectil": String(o.get("proyectil", l.get("proyectil", "rayo"))),
+		"escala": float(o.get("escala", l.escala_combate[-1] if l.has("escala_combate") else 0.0))}   # 0 = la del propio modelo
+
 const VIDA_BASE := 100.0
 ## STATS POR FORMA (1 Pup, 2 Colt, 3 Max). "fuerza" multiplica el dano de los ataques (y del especial).
 ## ENERGIA: la barra llena da para 3 fuertes seguidos (3 x 45 = 135) y te quedas seco; recarga a 3,5-4,5/s

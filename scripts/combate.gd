@@ -6,7 +6,7 @@ extends Node3D
 ##   T            TERREMOTO (ataque especial comprado en la tienda, uno por duelo): mueve el raton arriba y
 ##                abajo para sacudir la arena; el rival espera a que acabes
 ##   R            revancha      ·   Esc   salir
-## TORNEO (Engine meta "torneo" = ronda 0..2; pruebas: --torneo=N): el rival es una forma Max (DatosCombate.TORNEO).
+## TORNEO (Engine meta "torneo" = ronda; pruebas: --torneo=N): el rival es una forma Max o una Oscura. Cual de los torneos: DatosCombate.torneo_actual().
 ## Antes de cada ronda, la pantalla TU VS RIVAL (torneo_vs.tscn) elige tu luchador ("luchador") y el especial que
 ## llevas ("torneo_especial", "" = ninguno). Al ganar se vuelve a ella con la siguiente; ganar la ultima completa el capitulo.
 
@@ -55,6 +55,7 @@ const ROJO := Color("#ff6b5a")
 const PANEL_BG := Color(0.17, 0.07, 0.36, 0.86)
 
 const DatosCombate := preload("res://scripts/datos_combate.gd")
+var torneo: Dictionary = DatosCombate.TORNEO     # el que se esta jugando (si ronda >= 0)
 var ataques_rival: Array = DatosCombate.ATAQUES   # los del rival (un Lightdrog salvaje, o el del torneo)
 var ronda := -1
 var _inicio_lucha := 0.0       # _reloj cuando acaba la cuenta atras (para medir lo que dura un duelo)                # ronda del torneo (0..2); -1 = duelo normal
@@ -152,7 +153,10 @@ func _ready() -> void:
 			luchador = a.get_slice("=", 1)
 		elif a.begins_with("--torneo="):                 # pruebas: --torneo=0 (ronda)
 			ronda = int(a.get_slice("=", 1))
-	ronda = clampi(ronda, -1, DatosCombate.TORNEO.rivales.size() - 1)
+	torneo = DatosCombate.torneo_actual()
+	ronda = clampi(ronda, -1, torneo.rivales.size() - 1)
+	if ronda >= 0 and bool(torneo.get("sombrio", false)):
+		_arena_sombria()
 	if not DatosCombate.LUCHADORES.has(luchador):
 		luchador = "lightdrog"
 	var datos: Dictionary = DatosCombate.LUCHADORES[luchador]
@@ -167,13 +171,14 @@ func _ready() -> void:
 	rival.nombre = "Lightdrog salvaje"
 	rival.poner_forma(DatosCombate.stats(1))              # el salvaje es un Pup
 	var datos_rival: Dictionary = {}
+	var rv: Dictionary = {}
 	if ronda >= 0:                                      # torneo: una forma Max con sus propios ataques
-		var rv: Dictionary = DatosCombate.TORNEO.rivales[ronda]
-		datos_rival = DatosCombate.LUCHADORES[rv.luchador]
-		path = base_dir.path_join(datos_rival.glb[-1])
-		rival.nombre = datos_rival.nombre[-1]
-		rival.poner_forma(DatosCombate.stats(3))
-		ataques_rival = DatosCombate.ataques_de(rv.luchador, 3)
+		rv = DatosCombate.rival_de(torneo.rivales[ronda])
+		datos_rival = DatosCombate.LUCHADORES[rv.id]
+		path = base_dir.path_join(rv.glb)
+		rival.nombre = rv.nombre
+		rival.poner_forma(rv.stats)
+		ataques_rival = rv.ataques
 	rival.position = Vector3(0, 0, 1.75)
 	rival.rotation_degrees.y = 180.0
 	rival.gain_db = -10.0
@@ -186,17 +191,17 @@ func _ready() -> void:
 		if DatosCombate.es_oscuro(luchador, _progreso):
 			jugador.escala = float(DatosCombate.OSCUROS[luchador].get("escala", jugador.escala))
 		jugador.cuerpo.scale = Vector3.ONE * jugador.escala
-	if datos_rival.has("escala_combate"):
-		rival.escala = float(datos_rival.escala_combate[-1])
+	if float(rv.get("escala", 0.0)) > 0.0:
+		rival.escala = rv.escala
 		rival.cuerpo.scale = Vector3.ONE * rival.escala
 	_id[jugador] = luchador
 	jugador.guardia_aleteando = bool(datos.get("guardia_aleteando", false))
 	rival.guardia_aleteando = bool(datos_rival.get("guardia_aleteando", false))
-	_id[rival] = String(DatosCombate.TORNEO.rivales[ronda].luchador) if ronda >= 0 else "lightdrog"
+	_id[rival] = String(rv.get("id", "lightdrog"))
 	_estilo_proy[jugador] = String(datos.get("proyectil", "rayo"))
 	if DatosCombate.es_oscuro(luchador, _progreso):
 		_estilo_proy[jugador] = String(DatosCombate.OSCUROS[luchador].get("proyectil", _estilo_proy[jugador]))
-	_estilo_proy[rival] = String(datos_rival.get("proyectil", "rayo"))
+	_estilo_proy[rival] = String(rv.get("proyectil", "rayo"))
 	_colocar()
 	jugador.rayos.objetivo = rival      # los rayos del cielo caen encima del rival
 	rival.rayos.objetivo = jugador
@@ -319,6 +324,53 @@ void fragment() {
 	_cam_base = cam.transform
 
 
+## TORNEO OSCURO: la misma arena, de noche y bajo un eclipse: cielo negro y morado, circuito violeta y contraluz lila
+func _arena_sombria() -> void:
+	for n in get_children():
+		if n is WorldEnvironment:
+			var e: Environment = n.environment
+			var sm: ProceduralSkyMaterial = e.sky.sky_material
+			sm.sky_top_color = Color("#050208")
+			sm.sky_horizon_color = Color("#1c0a30")
+			sm.ground_bottom_color = Color("#030105")
+			sm.ground_horizon_color = Color("#1c0a30")
+			e.fog_light_color = Color("#1c0a30")
+			e.ambient_light_color = Color("#cdbfe0")
+			e.glow_intensity = 0.5
+		elif n is DirectionalLight3D and not n.shadow_enabled:      # el contraluz
+			n.light_color = Color("#a86bff")
+			n.light_energy = 1.1
+	_suelo_mat.set_shader_parameter("base_col", Color("#120a1c"))
+	_suelo_mat.set_shader_parameter("linea_col", Color("#8a4dff"))
+	# el eclipse: un disco negro con la corona encendida, al fondo
+	var luna := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 34.0
+	luna.mesh = q
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, fog_disabled, blend_add, shadows_disabled, depth_draw_never;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.0;
+	float r = length(p), a = atan(p.y, p.x);
+	float rayos = 0.75 + 0.25 * sin(a * 9.0 + TIME * 0.2) * sin(a * 5.0 - TIME * 0.13);
+	float corona = smoothstep(0.31, 0.33, r) * exp(-(r - 0.33) * 7.5) * rayos;
+	float filo = smoothstep(0.31, 0.325, r) * smoothstep(0.36, 0.33, r);
+	ALBEDO = (vec3(0.42, 0.16, 0.95) * corona + vec3(0.95, 0.80, 1.0) * filo * 0.9) * smoothstep(1.0, 0.7, r);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	luna.material_override = m
+	luna.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	luna.position = Vector3(-48, 5.5, 0)              # la camara mira desde +X
+	add_child(luna)
+
+
 func _aro(l: Node3D, col: Color) -> void:
 	var mi := MeshInstance3D.new()
 	var t := TorusMesh.new()
@@ -409,9 +461,10 @@ func _ui() -> void:
 		var h = Hud.new()
 		var l = jugador if quien == "jugador" else rival
 		h.nombre = l.nombre
-		h.agua = not DatosCombate.LUCHADORES[luchador].electrico if quien == "jugador" 			else ronda >= 0 and not DatosCombate.LUCHADORES[DatosCombate.TORNEO.rivales[ronda].luchador].electrico
-		h.tierra = quien == "jugador" and String(DatosCombate.LUCHADORES[luchador].get("tipo", "")) == "Tierra"
-		h.fuego = quien == "jugador" and String(DatosCombate.LUCHADORES[luchador].get("tipo", "")) == "Fuego"
+		var dl: Dictionary = DatosCombate.LUCHADORES[String(_id[l])]     # el emblema de su tipo
+		h.agua = not dl.electrico
+		h.tierra = String(dl.get("tipo", "")) == "Tierra"
+		h.fuego = String(dl.get("tipo", "")) == "Fuego"
 		h.color = AZUL if quien == "jugador" else ROJO
 		h.derecha = quien == "jugador"
 		if h.derecha:
@@ -700,7 +753,7 @@ func _empezar() -> void:
 	_esp_usado = false
 	_esp_panel.visible = false
 	if ronda >= 0:
-		subcartel.text = (Ic.DUELO + "  %d / %d") % [ronda + 1, DatosCombate.TORNEO.rivales.size()]   # la ronda del torneo
+		subcartel.text = (Ic.DUELO + "  %d / %d") % [ronda + 1, torneo.rivales.size()]   # la ronda del torneo
 
 
 func _texto_flotante(l: Node3D, texto: String, col: Color, grande := false) -> void:
@@ -1067,7 +1120,7 @@ func _musica() -> void:
 	if Engine.has_meta("musica_combate"):              # el lugar del mapa pide su tema (el Puerto de Nueva York: el del menu)
 		tema = String(Engine.get_meta("musica_combate"))
 	if ronda >= 0:                                       # torneo: cada ronda con su tema
-		tema = String(DatosCombate.TORNEO.rivales[ronda].get("musica", tema))
+		tema = String(torneo.rivales[ronda].get("musica", tema))
 	if TEMA_UNICO != "":                                 # de momento: todas las batallas con el tema principal
 		tema = TEMA_UNICO
 	if Engine.has_meta("torneo_musica"):                 # la que elegiste en la pantalla VS (torneo o duelo del mapa)
@@ -1800,7 +1853,7 @@ func _tick_ataques(delta: float) -> void:
 ## TORNEO: tras cada combate. Ganas -> siguiente ronda (la escena se recarga con el siguiente rival); ganas
 ## la ultima -> campeon: se completa el capitulo (y el premio, solo la primera vez). Pierdes -> eliminado.
 func _torneo_resultado(gano: bool) -> void:
-	var t: Dictionary = DatosCombate.TORNEO
+	var t: Dictionary = torneo
 	_fin_reloj = -1.0                                   # sin revancha automatica: el torneo sigue su camino
 	var ultima: bool = ronda >= t.rivales.size() - 1
 	var cab := cartel
@@ -1816,12 +1869,11 @@ func _torneo_resultado(gano: bool) -> void:
 	elif not ultima:
 		cab.text = "¡RONDA %d SUPERADA!" % (ronda + 1)
 		cab.add_theme_color_override("font_color", ACCENT)
-		var sig: Dictionary = DatosCombate.LUCHADORES[t.rivales[ronda + 1].luchador]
-		subcartel.text = (Ic.SIGUIENTE + "  %s") % sig.nombre[-1]                  # el siguiente rival
+		subcartel.text = (Ic.SIGUIENTE + "  %s") % DatosCombate.rival_de(t.rivales[ronda + 1]).nombre                  # el siguiente rival
 		_guardar_progreso()
 		get_tree().create_timer(6.5).timeout.connect(_siguiente_ronda)
 	else:
-		cab.text = "¡CAMPEÓN DEL TORNEO!"
+		cab.text = "¡SEÑOR DE LAS SOMBRAS!" if t.id == "torneo_oscuro" else "¡CAMPEÓN DEL TORNEO!"
 		cab.add_theme_color_override("font_color", Color("#ffc94a"))
 		var espera := 9.0
 		if bool(_progreso.get(t.id, false)):
@@ -1935,7 +1987,7 @@ func _volver_base() -> void:
 	_guardar_progreso()
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")                    # salir (o acabar) deja el torneo
-	for k in ["torneo_especial", "torneo_musica"]:
+	for k in ["torneo_especial", "torneo_musica", "torneo_id"]:
 		if Engine.has_meta(k):
 			Engine.remove_meta(k)
 	var negro := ColorRect.new()

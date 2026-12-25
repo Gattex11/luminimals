@@ -45,7 +45,7 @@ const LUGARES := [
 	 "lat": 28.0, "lon": 86.9, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "La montaña más alta del mundo, donde la tormenta nunca se calma. Dicen que allí entrenan los cazadores más fuertes."},
 	{"id": "coliseo", "nombre": "Coliseo de Roma", "tipo": "historia", "cap": "Capítulo 3 · El primer torneo",
-	 "lat": 41.9, "lon": 12.5, "escena": "res://bestiario.tscn", "req": "skylance", "hecho": "torneo1", "torneo": true,
+	 "lat": 41.9, "lon": 12.5, "escena": "res://bestiario.tscn", "req": "skylance", "hecho": "torneo1", "torneo": "torneo1",
 	 "texto": "Los cazadores más fuertes se reúnen entre las ruinas del Coliseo de Roma. Para seguir adelante tendrás que vencer a tres criaturas en su forma Max, una detrás de otra: Isopod Max, Skylance Max y Lightdrog Max. Si pierdes un combate quedas eliminado y tendrás que empezar el torneo desde el principio."},
 	{"id": "guiza", "nombre": "Pirámides de Guiza", "tipo": "caza", "cap": "El casco dorado",
 	 "lat": 29.98, "lon": 31.13, "escena": "res://caza_pharadrax.tscn", "req": "torneo1", "hecho": "pharadrax",
@@ -53,6 +53,10 @@ const LUGARES := [
 	{"id": "volcan", "nombre": "Volcán Erta Ale", "tipo": "caza", "cap": "Corazón de lava",
 	 "lat": 13.6, "lon": 40.67, "escena": "res://caza_phantire.tscn", "req": "pharadrax", "hecho": "phantire",
 	 "texto": "En Etiopía hay un volcán con un lago de lava que lleva más de un siglo encendido. El visor marca algo nadando ahí dentro. Entra con tu Pharadrax, aguanta la lluvia de rocas sobre la plataforma… y quizá su dueño salga a ver quién es tan valiente."},
+	{"id": "bran", "nombre": "Castillo de Bran", "tipo": "combate", "cap": "Torneo Oscuro",
+	 "lat": 45.5, "lon": 25.4, "escena": "res://torneo_vs.tscn", "req": "torneo1", "hecho": "torneo_oscuro", "torneo": "torneo_oscuro",
+	 "color": Color("#a86bff"),
+	 "texto": "En lo alto de Transilvania, bajo un eclipse que no termina, los cazadores que abrazaron la oscuridad celebran su propio torneo. Cinco rivales, los cinco en su forma Oscura, uno detrás de otro: Isopod, Pharadrax, Skylance, Phantire y Lightdrog. Si pierdes un combate quedas eliminado y tendrás que empezar desde el principio."},
 	{"id": "dunas", "nombre": "Desierto del Sáhara", "tipo": "historia", "cap": "Capítulo 4",
 	 "lat": 23.5, "lon": 12.0, "escena": "", "req": "pronto", "hecho": "",
 	 "texto": "Un mar de dunas en pleno Sáhara que brilla de noche. La siguiente señal viene de algún lugar bajo la arena…"},
@@ -115,6 +119,8 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PROGRESO))
 		if d is Dictionary:
 			progreso = d
+	if Engine.has_meta("torneo_id"):
+		Engine.remove_meta("torneo_id")
 	if Engine.has_meta("torneo"):
 		Engine.remove_meta("torneo")              # un torneo a medias no sigue fuera del coliseo
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -348,7 +354,7 @@ func _mat(col: Color, emite: float) -> StandardMaterial3D:
 func _destinos() -> void:
 	for l in LUGARES:
 		var est := _estado(l)
-		var col: Color = {"historia": ORO, "caza": CIAN}.get(l.tipo, NARANJA)
+		var col: Color = l.get("color", {"historia": ORO, "caza": CIAN}.get(l.tipo, NARANJA))
 		if est in ["bloqueado", "pronto"]:
 			col = GRIS
 		var d := _dir(l.lat, l.lon)
@@ -694,7 +700,7 @@ func _revelar_siguiente() -> void:
 	_seleccionar(i)
 	panel.visible = false                               # la caja ya cuenta lo mismo que la ficha
 	var col: Color = pins[i].col
-	var que: String = {"historia": Ic.LIBRO, "caza": Ic.DIANA}.get(l.tipo, Ic.DUELO)
+	var que: String = {"historia": Ic.LIBRO, "caza": Ic.DIANA}.get(l.tipo, Ic.COPA if l.has("torneo") else Ic.DUELO)
 	_cn_tag.text = "¡NUEVO!  %s   %d/%d" % [que, _revelando + 1, _nuevos.size()]
 	_cn_tag.add_theme_color_override("font_color", col)
 	_cn_nombre.text = l.nombre
@@ -743,6 +749,7 @@ func _ir_al_torneo() -> void:
 	for k in ["luchador", "torneo_especial", "torneo_musica"]:          # cada torneo empieza con la eleccion por defecto
 		if Engine.has_meta(k):
 			Engine.remove_meta(k)
+	Engine.set_meta("torneo_id", String(pins[sel].lugar.torneo))
 	Engine.set_meta("torneo", 0)                         # empieza por la primera ronda
 	Engine.set_meta("volver_a", "res://mapa.tscn")
 	_ir_al_destino(pins[sel], "res://torneo_vs.tscn")
@@ -779,7 +786,7 @@ func _seleccionar(i: int) -> void:
 		et.outline_modulate = Color(UI.TINTA, 0.95)
 	var col: Color = p.col
 	var n_cap := String(l.cap).get_slice("·", 0).replace("Capítulo", "").strip_edges() if l.tipo == "historia" else ""
-	p_tag.text = {"historia": (Ic.LIBRO + " ") + n_cap, "caza": Ic.DIANA}.get(l.tipo, Ic.DUELO)
+	p_tag.text = {"historia": (Ic.LIBRO + " ") + n_cap, "caza": Ic.DIANA}.get(l.tipo, Ic.COPA if l.has("torneo") else Ic.DUELO)
 	panel.tooltip_text = "%s\n\n%s" % [l.cap, l.texto]
 	p_tag.add_theme_color_override("font_color", col if p.estado != "hecho" else VERDE)
 	p_nombre.text = l.nombre if p.estado != "pronto" else "???"
@@ -808,13 +815,13 @@ func _seleccionar(i: int) -> void:
 			p_boton.text = Ic.DUELO if l.tipo == "combate" else Ic.SIGUIENTE
 	if l.id == "patio" and p.estado == "libre":
 		p_estado.text = (Ic.ESTRELLA + "  " + Ic.SIGUIENTE)
-	if l.get("torneo", false) and p.estado in ["libre", "hecho"]:
+	if l.has("torneo") and p.estado in ["libre", "hecho"]:
 		if DatosCombate.max_disponibles(progreso).is_empty():
 			p_estado.text = (Ic.CANDADO + "  MAX " + Ic.NO)                     # hace falta al menos un Luminimal en forma Max
 			p_boton.text = Ic.CANDADO
 			p_boton.disabled = true
 		else:
-			p_estado.text = (Ic.COPA + "  " + Ic.DUELO + "×3   " + Ic.REGALO + " " + Ic.CHISPA + " %d") % int(DatosCombate.TORNEO.premio)
+			p_estado.text = (Ic.COPA + "  " + Ic.DUELO + "×%d   " + Ic.REGALO + " " + Ic.CHISPA + " %d") % [DatosCombate.TORNEOS[l.torneo].rivales.size(), int(DatosCombate.TORNEOS[l.torneo].premio)]
 			p_boton.text = (Ic.COPA + " " + Ic.DUELO)
 	panel.modulate.a = 0.0
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.3)
@@ -827,7 +834,7 @@ func _viajar() -> void:
 	if p.estado in ["pronto", "bloqueado"]:
 		return
 	var l: Dictionary = p.lugar
-	if l.get("torneo", false):
+	if l.has("torneo"):
 		_ir_al_torneo()                                          # antes de cada ronda: pantalla TU VS RIVAL
 		return
 	if l.tipo == "combate":
