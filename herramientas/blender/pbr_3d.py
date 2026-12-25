@@ -1,10 +1,10 @@
-"""TEXTURA LIMPIA Y PBR PARA LAS FORMAS OSCURAS (Isopod Oscuro y Lightdrog Oscuro).
+"""TEXTURA LIMPIA Y PBR PARA LAS FORMAS OSCURAS (Isopod, Lightdrog y Skylance).
 El problema: el modelo trae la piel troceada en miles de islas diminutas con el color sucio, y se ve como ruido y rayitas.
 Aqui la textura se limpia EN 3D, sobre el cuerpo (los vecinos de un punto son los que tiene al lado de verdad, no en la imagen):
   1. cada texel sabe en que punto del cuerpo cae;  2. la nube de puntos se suaviza sin emborronar los bordes (las rayas siguen
   nitidas);  3. se calcula lo hundido que esta cada punto (oclusion, con Cycles) y lo que sobresale (filos);  4. con eso se
   repinta el color y se hacen los mapas de metal, rugosidad, oclusion y emision.
-Uso: python3 pbr_3d.py <entrada.glb> <salida.glb> isopod|lightdrog
+Uso: python3 pbr_3d.py <entrada.glb> <salida.glb> isopod|lightdrog|skylance
 """
 import io, os, sys, tempfile
 import numpy as np
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb_lib import Glb
 
 ent, sal, quien = sys.argv[1:4]
-ISO = quien == 'isopod'
+ISO, SKY = quien == 'isopod', quien == 'skylance'
 g = Glb(ent)
 mat = g.j['materials'][0]
 pr = [p for m in g.j['meshes'] for p in m['primitives']][0]
@@ -60,6 +60,12 @@ TN /= np.maximum(np.linalg.norm(TN, axis=1, keepdims=True), 1e-6)
 dentro = hondo[con] > -.3
 print('[pbr_3d] textura %d, texeles con piel %.1f %%' % (A, 100 * con.mean()))
 
+def ojo_sky(q, n_):
+    """la rendija triangular de la mascara, encima de la boca"""
+    d = np.sqrt((((q - [.066, .582, .818]) / [.030, .016, .036]) ** 2).sum(1))
+    return ss(1.15, .75, d)
+
+
 # ---- oclusion con Cycles (en la pose de reposo)
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -71,7 +77,7 @@ sc = bpy.context.scene
 sc.render.engine = 'CYCLES'
 sc.cycles.samples = 48
 sc.world = bpy.data.worlds.new('w')
-sc.world.light_settings.distance = .28 if ISO else .45
+sc.world.light_settings.distance = .28 if ISO else .35 if SKY else .45
 im = bpy.data.images.new('ao', 1024, 1024)
 mt = ob.data.materials[0]
 n = mt.node_tree.nodes.new('ShaderNodeTexImage')
@@ -90,7 +96,7 @@ AO0 = np.asarray(Image.fromarray(np.ascontiguousarray(ao)).resize((A, A), Image.
 print('[pbr_3d] oclusion media %.2f' % AO0.mean())
 
 # ---- 2. nube de puntos: un punto por celdita de cuerpo (y lado al que mira)
-H = .0016 if ISO else .0030
+H = .0016 if ISO else .0028 if SKY else .0030
 llave = np.concatenate([np.floor(TP / H).astype(np.int64), (TN > 0).astype(np.int64)], 1)[dentro]
 llave = llave - llave.min(0)
 D = llave.max(0) + 1
@@ -154,6 +160,33 @@ if ISO:
     col = col * (1 - ojo[:, None]) + np.array([1., .80, .16]) * ojo[:, None]
     cian = ss(.52, .78, G) * ss(.75, .92, B) * (1 - ss(.35, .55, R)) * (1 - carne)      # el filo de las guadanas y del hacha brilla un poco
     emi = np.array([.05, .55, 1.]) * (cian * .45)[:, None] + np.array([1., .62, .08]) * ojo[:, None]
+elif SKY:                                                      # metal al rojo: coraza naranja, cuchillas moradas, juntas de acero
+    mx, mn = c1.max(1), c1.min(1)
+    sat = (mx - mn) / np.maximum(mx, .05)
+    mor = ss(.02, .16, B - G) * ss(-.12, .05, B - R) * ss(.25, .5, sat)
+    acero = ss(.42, .22, sat)
+    carne = ss(.30, .12, G / np.maximum(R, .05)) * ss(.35, .6, R) * (1 - mor) * (1 - acero) * ss(.60, .64, p[:, 2]) * ss(.16, .13, abs(p[:, 0])) * ss(.60, .56, p[:, 1])     # la lengua y el paladar
+    nar = np.clip(1 - mor - acero - carne, 0, 1)
+    f = suaviza(np.stack([mor, acero, carne, nar], 1), H * 1.3, None, 1)
+    mor, acero, carne, nar = (f / np.maximum(f.sum(1, keepdims=True), 1e-6)).T
+    borde = ss(.15, .34, filo)
+    lz = amplio(luz[:, None], 4)[:, 0]                         # el sombreado pintado, sin las manchas
+    kn = np.clip((lz - .25) / .45, 0, 1)[:, None]
+    c_n = np.array([.84, .29, .015]) * (1 - kn) + np.array([1., .66, .08]) * kn
+    c_n = c_n * (1 - .6 * borde[:, None]) + np.array([1., .78, .36]) * .6 * borde[:, None]
+    km = np.clip(lz / .30, 0, 1)[:, None]
+    c_m = np.array([.17, .03, .46]) * (1 - km) + np.array([.46, .11, 1.]) * km
+    c_m = c_m * (1 - .40 * borde[:, None]) + np.array([.74, .50, 1.]) * .40 * borde[:, None]
+    c_a = np.clip(luz[:, None] * 1.15 + .04, 0, .92) * np.array([.96, .98, 1.04])
+    col = c_n * nar[:, None] + c_m * mor[:, None] + c_a * acero[:, None] + c1 * np.array([1.0, .9, .9]) * carne[:, None]
+    col *= (.30 + .70 * aoc)[:, None]
+    met = .45 * nar + .38 * mor + .70 * acero * ss(.62, .40, luz) + 0 * carne
+    rug = .23 * nar + .23 * mor + .36 * acero + .45 * carne - .06 * borde + .25 * (1 - aoc)
+    brasa = nar * ss(.42, .10, AOs) * ss(.35, .60, p[:, 2])     # el calor asoma por las rendijas de la cabeza
+    oj = np.stack([abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+    ojo = ojo_sky(oj, nn)
+    col = col * (1 - ojo[:, None]) + np.array([.80, .55, 1.]) * ojo[:, None]
+    emi = np.array([1., .24, .02]) * (.55 * brasa)[:, None] + np.array([.62, .22, 1.]) * ojo[:, None]
 else:
     calido = R - B
     hueso = ss(.24, .40, luz) * ss(-.02, .06, calido)
@@ -217,7 +250,7 @@ for t in [pm['baseColorTexture'], pm['metallicRoughnessTexture'], mat['occlusion
     if t:
         t['index'] = usa.index(t['index'])
 
-if not ISO:                                                    # la punta de un cuerno iba pegada al lomo: los cuernos, enteros con la cabeza
+if not ISO and not SKY:                                                    # la punta de un cuerno iba pegada al lomo: los cuernos, enteros con la cabeza
     J, W = g.acc(pr['attributes']['JOINTS_0']), g.acc(pr['attributes']['WEIGHTS_0'])
     hue = [g.j['nodes'][i]['name'] for i in g.j['skins'][0]['joints']]
     cab = hue.index('head')

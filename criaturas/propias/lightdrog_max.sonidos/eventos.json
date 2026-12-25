@@ -697,5 +697,29 @@
    "jadeo_idle",
    -15.7
   ]
+ ],
+ "dodge": [
+  [
+   0.03,
+   "sacudida",
+   -4.9
+  ],
+  [
+   0.1,
+   "chispazo_suave",
+   -7.8
+  ]
+ ],
+ "shield": [
+  [
+   0.05,
+   "chispazo_suave",
+   -8.8
+  ],
+  [
+   0.1,
+   "grunido_corto",
+   -11.8
+  ]
  ]
 }

@@ -18,6 +18,7 @@ const Hud := preload("res://scripts/hud_luchador.gd")
 const ChispaUI := preload("res://scripts/chispa_ui.gd")
 const Chispa3D := preload("res://scripts/chispa3d.gd")
 const Proyectil := preload("res://scripts/proyectil.gd")
+const Agua := preload("res://scripts/agua.gd")
 ## ATAQUES QUE LLEGAN: los fisicos se lanzan contra el rival (embestida) y vuelven a su sitio; los de distancia
 ## disparan un proyectil que vuela los ultimos VUELO segundos y llega justo cuando conecta el golpe.
 const VUELO := 0.55
@@ -822,6 +823,8 @@ func _jugador_ataca(i: int) -> void:
 
 # --------------------------------------------------------------------- IA ----
 func _ia_reacciona(atk: Dictionary) -> void:
+	if OS.get_cmdline_user_args().has("--rival_quieto"):   # pruebas
+		return
 	# OJO: aunque ahora este atacando, decide ya; al llegar el golpe solo reacciona si para entonces esta libre
 	if rival.muerto:
 		return
@@ -849,6 +852,8 @@ func _ia_reacciona(atk: Dictionary) -> void:
 
 
 func _ia(delta: float) -> void:
+	if OS.get_cmdline_user_args().has("--rival_quieto"):   # pruebas
+		return
 	rival.poner_guardia(_reloj < _ia_guardia_hasta)
 	if rival.guardia:
 		return
@@ -1243,6 +1248,12 @@ func _colocar() -> void:
 	_casa = {jugador: jugador.position.z, rival: rival.position.z}
 	_frente = {jugador: ej.y, rival: er.y}
 	_alto = {jugador: _altura(jugador), rival: _altura(rival)}
+	for l in [jugador, rival]:                                 # los de agua van mojados: les caen gotas
+		if Proyectil.es_agua(String(_estilo_proy.get(l, ""))) and not l.has_node("Goteo"):
+			var g := Agua.goteo(Proyectil.tinte_agua(String(_estilo_proy[l])), Vector3(0.12 * _alto[l], 0.10 * _alto[l], 0.55 * _frente[l]))
+			g.name = "Goteo"
+			g.position.y = _alto[l] * 0.45
+			l.add_child(g)
 	if OS.get_cmdline_user_args().has("--cam_rival"):
 		return
 	_atras = {jugador: -ej.x, rival: -er.x}
@@ -1605,36 +1616,46 @@ func _poner_pose(l, z: float, pos: Vector3, rot: Vector3, esc: Vector3, c: float
 	l.baile.transform = Transform3D(giro * Basis.from_scale(esc), pos + piv - giro * piv)
 
 
-## REMOLINO de agua alrededor del Skylance mientras gira (Maremoto)
+## REMOLINO de agua alrededor del Skylance mientras gira (Maremoto): crece con el, lo envuelve y se abre al lanzarse
 func _remolino_fx(l, espera: float, dura: float) -> void:
-	var raiz := Node3D.new()
-	l.baile.add_child(raiz)
-	var r: float = maxf(float(_frente.get(l, 1.0)) * 0.8, 0.6)
-	var h: float = float(_alto.get(l, 1.0))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = Color(0.35, 0.8, 1.0, 0.0)
-	for i in 4:
-		var aro := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = r * (0.82 + 0.12 * i)
-		tm.outer_radius = tm.inner_radius + r * 0.07
-		aro.mesh = tm
-		aro.material_override = mat
-		aro.position.y = h * (0.1 + 0.28 * i)
-		aro.rotation = Vector3(0.18 * (i % 2 * 2 - 1), 0, 0.12 * (i - 1.5))
-		raiz.add_child(aro)
-	raiz.scale = Vector3(0.2, 0.2, 0.2)
+	var r: float = clampf(float(_frente.get(l, 1.0)) * 0.72, 0.6, 1.7)
+	var raiz := Agua.remolino(Proyectil.tinte_agua(String(_estilo_proy.get(l, "chorro"))), r, float(_alto.get(l, 1.0)) * 1.3)
+	l.add_child(raiz)                               # (no en "baile": la tromba no da las vueltas del pez, gira sola)
+	raiz.scale = Vector3(0.35, 0.05, 0.35)
+	var op := [0.0]
 	var tw := create_tween()
 	tw.tween_interval(espera)
-	tw.tween_property(raiz, "scale", Vector3.ONE, dura * 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(mat, "albedo_color:a", 0.55, dura * 0.4)
-	tw.tween_interval(dura * 0.5)
-	tw.tween_property(raiz, "scale", Vector3(1.8, 0.4, 1.8), 0.35)
-	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.tween_property(raiz, "scale", Vector3.ONE, dura * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(func(x: float): op[0] = x, 0.0, 1.0, dura * 0.35)
+	tw.tween_interval(dura * 0.4)
+	tw.tween_property(raiz, "scale", Vector3(1.7, 0.35, 1.7), 0.35)
+	tw.parallel().tween_method(func(x: float): op[0] = x, 1.0, 0.0, 0.35)
 	tw.tween_callback(raiz.queue_free)
+	Agua.charco(self, l.global_position, Proyectil.tinte_agua(String(_estilo_proy.get(l, "chorro"))), r * 1.5, espera + dura + 0.8)
+	while is_instance_valid(raiz) and not raiz.is_queued_for_deletion():
+		if l.ataque.is_empty() and tw.is_running():   # le han cortado el ataque: la tromba se desploma
+			tw.kill()
+			tw = create_tween()
+			tw.tween_property(raiz, "scale", Vector3(1.5, 0.05, 1.5), 0.3).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_method(func(x: float): op[0] = x, float(op[0]), 0.0, 0.3)
+			tw.tween_callback(raiz.queue_free)
+			tw = create_tween()                         # (ya no se vuelve a cortar)
+			tw.kill()
+		Agua.remolino_pon(raiz, op[0], get_process_delta_time())
+		await get_tree().process_frame
+
+
+## La boca, ahora mismo: a mitad de camino entre la bisagra de la mandibula y la punta del morro
+func _boca(l) -> Vector3:
+	var fijo: Vector3 = l.cuerpo.global_position + Vector3(0, _alto[l] * 0.6, _sentido(l) * _frente[l] * 0.9)
+	for sk in l.model.find_children("*", "Skeleton3D", true, false):
+		for h in ["jaw", "boca", "head"]:
+			var b: int = sk.find_bone(h)
+			if b >= 0:
+				var t: Transform3D = sk.global_transform * sk.get_bone_global_pose(b)
+				var morro: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b) * sk.get_bone_global_rest(b).affine_inverse()).basis * Vector3(0, 0, 1)
+				return t.origin + morro.normalized() * 0.16 * _tamano(l)
+	return fijo
 
 
 ## Donde conecta un ataque en el cuerpo de 'objetivo' (su morro, a media altura)
@@ -1705,9 +1726,30 @@ func _sonido_golpe(quien, atk: Dictionary, resultado: String) -> void:
 func _efecto_golpe(quien, objetivo, atk: Dictionary, resultado: String) -> void:
 	if atk.tipo == "distancia":
 		_quitar_proyectil(quien, true)
+	elif resultado != "esquiva" and Proyectil.es_agua(String(_estilo_proy.get(quien, ""))) and (String(atk.get("golpe", "")) in ["acuatico", "cuchilla"]):
+		_golpe_de_agua(quien, objetivo, atk)
 	elif resultado != "esquiva":
 		Proyectil.impacto(self, _punto_impacto(quien, objetivo, 0.45), String(_estilo_proy.get(quien, "fuego")) if String(atk.get("golpe", "")) == "fuego" else "golpe", _tamano(quien))
 	_volver(quien, 0.6 if atk.anim == "ataque_mazazo" else 0.12)     # el mazazo: deja la maza en el suelo un momento
+
+
+## Los golpes de agua del Skylance: Maremoto (la ola), Coletazo (abanico y salpicon) y Tajo de aletas (dos cuchilladas de agua)
+func _golpe_de_agua(quien, objetivo, atk: Dictionary) -> void:
+	var col := Proyectil.tinte_agua(String(_estilo_proy[quien]))
+	var esc := _tamano(quien)
+	var p := _punto_impacto(quien, objetivo, 0.45)
+	var s := _sentido(quien)
+	if atk.tipo == "fuerte":
+		Agua.ola(self, p - Vector3(0, 0, s * 1.5 * esc), objetivo.global_position, col, esc * 1.1)
+		Agua.salpicon(self, p, col, esc)
+	elif String(atk.golpe) == "cuchilla":
+		for k in 2:
+			Agua.tajo(self, p + Vector3(0, 0.1 * esc, 0), col, esc * (0.95 - 0.15 * k), Vector3(0.3 * (k * 2 - 1), PI / 2.0 * s, 0.6 + k * 1.3))
+		Proyectil.impacto(self, p, "golpe", esc * 0.8)
+		Agua.salpicon(self, p, col, esc * 0.55)
+	else:
+		Agua.tajo(self, p + Vector3(0, 0.25 * esc, 0), col, esc, Vector3(0, PI / 2.0 * s, 0.2))
+		Agua.salpicon(self, p, col, esc * 0.75)
 
 
 func _quitar_proyectil(l, con_impacto: bool) -> void:
@@ -1732,7 +1774,10 @@ func _tick_ataques(delta: float) -> void:
 				_quitar_proyectil(l, false)          # le cortaron el ataque antes de soltarlo del todo
 				continue
 			var k := clampf(1.0 - falta / VUELO, 0.0, 1.0)
-			var pos: Vector3 = d.desde.lerp(d.hasta, k) + Vector3.UP * sin(k * PI) * 0.25 * d.esc
+			if d.arco == 0.0 and d.boca:              # el chorro sigue saliendo de la boca aunque la cabeza se mueva
+				d.desde = _boca(l)
+				d.nodo.set_meta("boca", d.desde)
+			var pos: Vector3 = d.desde.lerp(d.hasta, k) + Vector3.UP * sin(k * PI) * d.arco * d.esc
 			d.nodo.look_at_from_position(pos, pos + (d.hasta - d.desde), Vector3.UP)
 			Proyectil.animar(d.nodo, delta)
 		elif estado == "lucha" and not l.muerto and not l.ataque.is_empty() and l.ataque.tipo == "distancia" 				and falta <= VUELO and _alto.has(l):
@@ -1740,9 +1785,11 @@ func _tick_ataques(delta: float) -> void:
 			var esc := _tamano(l)
 			var nodo := Proyectil.crear(_estilo_proy.get(l, "rayo"), esc)
 			add_child(nodo)
-			var desde: Vector3 = l.cuerpo.global_position + Vector3(0, _alto[l] * 0.6, _sentido(l) * _frente[l] * 0.9)
+			var desde: Vector3 = _boca(l) if Proyectil.es_agua(String(_estilo_proy.get(l, ""))) \
+				else l.cuerpo.global_position + Vector3(0, _alto[l] * 0.6, _sentido(l) * _frente[l] * 0.9)
 			nodo.global_position = desde
-			_proy[l] = {"nodo": nodo, "desde": desde, "hasta": _punto_impacto(l, otro, 0.45), "esc": esc}
+			_proy[l] = {"nodo": nodo, "desde": desde, "hasta": _punto_impacto(l, otro, 0.45), "esc": esc, "boca": true,
+				"arco": 0.0 if Proyectil.es_agua(String(_estilo_proy.get(l, ""))) else 0.25}     # el agua a presion va recta
 		# si le cortaron la embestida (o ya ha acabado su ataque), a su sitio
 		if (l.ataque.is_empty() or l.ganador) and _casa.has(l) and (absf(l.position.z - _casa[l]) > 0.01 or not _en_reposo(l)):
 			var e: Dictionary = _embestida.get(l, {})

@@ -62,6 +62,7 @@ var _aturdido_hasta := 0.0             # tiempo de juego (s) hasta el que dura e
 var _reloj := 0.0
 
 var _sfx_dir := ""
+var _sfx_dir2 := ""             # donde buscar lo que no este en la suya
 var _sfx_events: Dictionary = {}
 var _sfx_cache: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
@@ -99,7 +100,7 @@ func cargar(path: String) -> bool:
 	escala = float(rayos.data.get("_escala", 1.0))
 	cuerpo.scale = Vector3.ONE * escala
 	_cargar_sfx(path)
-	for i in 6:
+	for i in 14:                              # voz, alas, agua, cadena... a la vez
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
@@ -563,8 +564,10 @@ func _process(delta: float) -> void:
 func _cargar_sfx(model_path: String) -> void:
 	_sfx_dir = model_path.get_basename() + ".sonidos"
 	var otros := String(rayos.data.get("_sonidos", "")) if rayos else ""
-	if otros != "":                          # usa los sonidos de otra criatura (el Oscuro, los del Max)
-		_sfx_dir = model_path.get_base_dir().path_join(otros + ".sonidos")
+	if otros != "":                          # el Oscuro: los suyos y, los que no tenga, los del Max
+		_sfx_dir2 = model_path.get_base_dir().path_join(otros + ".sonidos")
+		if not DirAccess.dir_exists_absolute(_sfx_dir):
+			_sfx_dir = _sfx_dir2
 	if not DirAccess.dir_exists_absolute(_sfx_dir):
 		_sfx_dir = ""
 		return
@@ -578,18 +581,23 @@ func _cargar_sfx(model_path: String) -> void:
 func _sfx(nombre_s: String, g := 0.0) -> void:
 	if _sfx_dir == "":
 		return
-	var s: AudioStream = _sfx_cache.get(nombre_s)
-	if s == null and not _sfx_cache.has(nombre_s):
-		var p := _sfx_dir.path_join(nombre_s + ".wav")
-		if FileAccess.file_exists(p):
-			s = AudioStreamWAV.load_from_file(p)
-		_sfx_cache[nombre_s] = s
+	if not _sfx_cache.has(nombre_s):         # todas sus variantes: canto.wav, canto_b.wav, canto_c.wav...
+		var lista: Array[AudioStream] = []
+		for sufijo in ["", "_b", "_c", "_d"]:
+			for d in [_sfx_dir, _sfx_dir2]:
+				var p: String = d.path_join(nombre_s + sufijo + ".wav")
+				if d != "" and FileAccess.file_exists(p):
+					lista.append(AudioStreamWAV.load_from_file(p))
+					break
+		_sfx_cache[nombre_s] = lista
+	var s: AudioStream = null if _sfx_cache[nombre_s].is_empty() else _sfx_cache[nombre_s].pick_random()
 	if s == null:
 		return
 	var pl := _players[_pn]
 	_pn = (_pn + 1) % _players.size()
 	pl.stream = s
 	pl.volume_db = g + gain_db
+	pl.pitch_scale = randf_range(0.96, 1.04)      # nunca suena dos veces exactamente igual
 	pl.play()
 
 

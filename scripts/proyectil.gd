@@ -2,19 +2,30 @@ extends RefCounted
 ## EFECTOS DE ATAQUE DEL DUELO (combate.gd):
 ##   crear(estilo, escala)                -> Node3D que vuela del atacante al rival (ataques a distancia)
 ##   impacto(padre, pos, estilo, escala)  -> estallido donde conecta un ataque (golpes fisicos y proyectiles)
-## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "burbujas" (Isopod), "arena" (Pharadrax),
+## Estilos: "rayo" (orbe electrico, Lightdrog), "chorro" (chorro de agua, Skylance), "chorro_oscuro" (agua del abismo, morada: Skylance
+## Oscuro), "burbujas" (chorro espumoso con pompas, Isopod): los de agua los hace agua.gd; "arena" (Pharadrax),
 ## "fuego" (Phantire: bola de fuego), "fuego_oscuro" (Phantire Oscuro: morada),
 ## "golpe" (solo impacto: chispazo blanco de un ataque cuerpo a cuerpo).
 
+const Agua := preload("res://scripts/agua.gd")
 const COLORES := {
 	"rayo": Color(0.55, 0.95, 1.0),
 	"chorro": Color(0.45, 0.8, 1.0),
+	"chorro_oscuro": Color(0.55, 0.35, 1.0),
 	"burbujas": Color(0.6, 0.9, 1.0),
 	"arena": Color(0.95, 0.72, 0.36),
 	"fuego": Color(1.0, 0.42, 0.1),
 	"fuego_oscuro": Color(0.62, 0.22, 1.0),
 	"golpe": Color(1.0, 0.92, 0.6),
 }
+
+
+static func es_agua(estilo: String) -> bool:
+	return estilo in ["chorro", "chorro_oscuro", "burbujas"]
+
+
+static func tinte_agua(estilo: String) -> Color:
+	return Agua.ABISMO if estilo == "chorro_oscuro" else Agua.AZUL
 
 
 static func color(estilo: String) -> Color:
@@ -89,26 +100,19 @@ static func crear(estilo: String, escala: float) -> Node3D:
 			chispas.initial_velocity_max = 1.2 * escala
 			n.add_child(chispas)
 			n.set_meta("gira", halo)
-		"chorro":
-			var cabeza := MeshInstance3D.new()
-			var cap := CapsuleMesh.new()
-			cap.radius = 0.14 * escala
-			cap.height = 0.65 * escala
-			cap.material = _mat(Color(col, 0.85), false)
-			cabeza.mesh = cap
-			cabeza.rotation_degrees.x = 90.0        # tumbada en la direccion de vuelo (z local)
-			n.add_child(cabeza)
-			n.add_child(_estela(0.05 * escala, Color(0.75, 0.92, 1.0), 90, 0.45, -3.0 * escala, false))
-			n.add_child(_estela(0.03 * escala, Color.WHITE, 40, 0.3, -1.5 * escala))
-		"burbujas":
-			for i in 7:
-				var b := MeshInstance3D.new()
-				b.mesh = _esfera((0.09 + 0.04 * (i % 3)) * escala, Color(col, 0.6))
-				b.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.16 * escala
-				n.add_child(b)
-			var est := _estela(0.06 * escala, col, 40, 0.7, 0.6 * escala)
-			n.add_child(est)
-			n.set_meta("gira", n)
+		"chorro", "chorro_oscuro", "burbujas":
+			var iso := estilo == "burbujas"
+			var m := Agua.manguera(tinte_agua(estilo), (0.10 if iso else 0.13) * escala, 0.62 if iso else 0.36)
+			n.add_child(m)
+			n.set_meta("manguera", m)
+			luz.light_energy = 0.8
+			if iso:                                # las pompas van y vienen alrededor del chorro
+				var ps := []
+				for i in 11:
+					var b := Agua.burbuja(randf_range(0.035, 0.10) * escala)
+					n.add_child(b)
+					ps.append([b, randf() * TAU, randf_range(0.14, 0.30) * escala, randf_range(-0.1, 0.9) * escala])
+				n.set_meta("pompas", ps)
 		"arena":                                   # remolino de arena: nube opaca con granos dorados
 			var nube := _estela(0.1 * escala, Color(0.86, 0.66, 0.38), 90, 0.55, 0.3 * escala, false)
 			nube.emission_sphere_radius = 0.2 * escala
@@ -142,6 +146,14 @@ static func crear(estilo: String, escala: float) -> Node3D:
 
 ## Cada fotograma mientras vuela (girar el halo, hacer bailar las burbujas)
 static func animar(n: Node3D, delta: float) -> void:
+	if n.has_meta("manguera"):                     # el chorro llega desde la boca (donde nacio) hasta la punta
+		if not n.has_meta("boca"):
+			n.set_meta("boca", n.global_position)
+		var largo: float = n.global_position.distance_to(n.get_meta("boca"))
+		Agua.manguera_largo(n.get_meta("manguera"), largo)
+		var t := Time.get_ticks_msec() * 0.001
+		for q in n.get_meta("pompas", []):
+			q[0].position = Vector3(cos(t * 9.0 + q[1]), sin(t * 9.0 + q[1]), 0) * q[2] + Vector3(0, 0, minf(q[3], largo))
 	if n.has_meta("gira"):
 		var g: Node3D = n.get_meta("gira")
 		if g == n:
@@ -155,6 +167,23 @@ static func animar(n: Node3D, delta: float) -> void:
 
 ## Suelta el proyectil: las estelas dejan de salir y se borra cuando se apagan
 static func soltar(n: Node3D) -> void:
+	if n.has_meta("manguera"):                     # se corta en la boca y lo que queda de chorro termina de llegar
+		var m: Node3D = n.get_meta("manguera")
+		var largo: float = m.get_node("Tubo0").scale.z
+		var tw := n.create_tween()
+		tw.tween_interval(0.10)
+		tw.tween_method(func(x: float): Agua.manguera_largo(m, x), largo, 0.01, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			for c in m.get_children():
+				if c is CPUParticles3D:
+					c.emitting = false
+				else:
+					c.hide())
+		for q in n.get_meta("pompas", []):
+			q[0].hide()
+		tw.tween_interval(0.8)
+		tw.tween_callback(n.queue_free)
+		return
 	for c in n.get_children():
 		if c is CPUParticles3D:
 			c.emitting = false
@@ -165,7 +194,10 @@ static func soltar(n: Node3D) -> void:
 
 static func impacto(padre: Node, pos: Vector3, estilo: String, escala: float) -> void:
 	var col := color(estilo)
-	var agua := estilo in ["chorro", "burbujas", "arena"]        # salpica y cae (no son chispas de luz)
+	if es_agua(estilo):
+		Agua.salpicon(padre, pos, tinte_agua(estilo), escala, 12 if estilo == "burbujas" else 0)
+		return
+	var agua := estilo in ["arena"]        # salpica y cae (no son chispas de luz)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95

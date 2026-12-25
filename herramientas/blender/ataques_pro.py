@@ -1,11 +1,12 @@
-"""ATAQUES CON MAS FUERZA (familias Isopod y Lightdrog, todas sus formas).
+"""ATAQUES CON MAS FUERZA (familias Isopod, Lightdrog y Skylance, todas sus formas).
 Trabaja sobre el .glb, encima de las animaciones que ya habia (glb_lib.py), y SIN mover el instante en que conecta cada golpe:
   - anticipacion: antes de pegar se encoge, abre las pinzas, mira al rival;   - golpe seco: acelera hasta el instante exacto;
   - segunda parte: desgarra, cornea, remata con la cola;   - inercia: la cola y las antenas llegan tarde y rebotan;
   - las patas que estaban apoyadas SIGUEN clavadas en el suelo (se recolocan con IK).
 Cuanto mayor es la forma, mas exagerado (Pup 0,8 · Colt 1 · Max 1,15 · Oscuro 1,3), y cada una suma lo suyo: la guadana
 y el hacha del Isopod Oscuro, la maza del Lightdrog Max y del Oscuro.
-Uso: python3 ataques_pro.py <entrada.glb> <salida.glb> isopod|lightdrog pup|colt|max|dark
+El Skylance, ademas, nada mejor en reposo y al avanzar: la cola hace una onda que la recorre y las puntas de las alas llegan tarde.
+Uso: python3 ataques_pro.py <entrada.glb> <salida.glb> isopod|lightdrog|skylance pup|colt|max|dark [suelo = solo repasar que nada se hunda]
 """
 import os, sys
 import numpy as np
@@ -248,6 +249,10 @@ class Pose:
         k = y.argmin(1)
         return y.min(1), s.GP[i] + np.einsum('fij,fj->fi', s.GR[i], V[k])
 
+    def debajo0(s, i):
+        """lo mismo, en la animacion de antes"""
+        return (s.GP0[i][:, None, 1] + np.einsum('fj,vj->fv', s.GR0[i][:, 1], PIEL[i])).min(1)
+
     def suelo(s, menos=()):
         return np.min([s.debajo(i)[0] for i in HU if len(PIEL[i]) and ND[i]['name'] not in menos], axis=0)
 
@@ -465,12 +470,136 @@ def dog(p, an):
         p.lleva('cog', y=np.convolve(np.pad(falta, 3, 'edge'), np.ones(7) / 7, 'valid') * .9)
 
 
+# =================================================================== SKYLANCE
+def sky(p, an):
+    """vuela: no pisa nada. Todo se mide desde su propio cuerpo (gira sobre si mismo y hace toneles)"""
+    t, a, L = p.t, AMP, largo(p)
+    sk = g.j['skins'][0]
+    k = sk['joints'].index(NOM['hips'])
+    rep = np.linalg.inv(g.acc(sk['inverseBindMatrices']).reshape(-1, 4, 4)[k].T)[:3, :3]
+    rep = rep / np.linalg.norm(rep, axis=0)
+    B = p.GR0[NOM['hips']] @ rep.T                             # hacia donde mira el cuerpo en cada fotograma
+
+    def gira(h, sube=0, lado=0, ladea=0):
+        i = NOM.get(h)
+        if i is None:
+            return
+        u = np.ones(p.n)
+        m = B @ (eje('y', lado * u) @ eje('x', -sube * u) @ eje('z', ladea * u)) @ B.transpose(0, 2, 1)
+        p.giros[i] = m @ p.giros[i] if i in p.giros else m
+
+    def alas(sube=0, atras=0, tarde=.05):
+        """las dos a la vez; cada tramo llega un poco mas tarde (la punta latiguea)"""
+        u = np.ones(p.n)
+        for q in 1, 2, 3:
+            f = {1: .55, 2: .35, 3: .45}[q]
+            su, at = lento(sube * u, tarde * (q - 1)) * f, lento(atras * u, tarde * (q - 1)) * f
+            for l, sg in ('.L', 1), ('.R', -1):
+                gira(f'ala{q}{l}', ladea=sg * su, lado=sg * at)
+
+    def rabo(sube=0, lado=0, tarde=.05):
+        u = np.ones(p.n)
+        for q, h in enumerate(COLA):
+            gira(h, sube=-lento(sube * u, tarde * q) * (.7 + .12 * q), lado=lento(lado * u, tarde * q) * (.6 + .16 * q))
+        gira('cola_inf', sube=-lento(sube * u, tarde * 3) * .8, lado=lento(lado * u, tarde * 3) * .9)
+
+    def pelvicas(sube=0, atras=0):
+        for l, sg in ('.L', 1), ('.R', -1):
+            gira('aleta_pel' + l, ladea=sg * sube, lado=sg * atras)
+
+    def lleva(x=0, y=0, z=0):
+        u = np.ones(p.n)
+        p.lleva('hips', x * u, y * u, z * u)
+
+    if an in ('idle', 'walk'):                                 # nadar: una onda que recorre el cuerpo (ciclos enteros: el bucle cierra)
+        fa = 2 * np.pi * (t - t[0]) / (t[-1] - t[0])
+        cic, am = (2, 1.) if an == 'idle' else (1, 1.7)
+        for q, h in enumerate(COLA):
+            gira(h, lado=am * (2.2 + 1.1 * q) * np.sin(cic * fa - .75 * q))
+        gira('cola_inf', lado=am * 4.5 * np.sin(cic * fa - 2.6))
+        gira('spine', lado=am * 1.3 * np.sin(cic * fa + 1.2))
+        gira('head', lado=-am * 1.6 * np.sin(cic * fa + .8))
+        al = 4 if an == 'idle' else 2
+        for l, sg in ('.L', 1), ('.R', -1):
+            gira('ala3' + l, ladea=sg * 7 * am * np.sin(al * fa - 1.4), lado=sg * 3 * np.sin(al * fa - .6))
+            gira('aleta_pel' + l, ladea=sg * 5 * am * np.sin(cic * fa - 1.1), lado=3 * am * np.sin(cic * fa - 2.))
+    elif an == 'attack0':                                      # embestida: recoge las alas, pica y muerde sacudiendo la presa
+        H = 1.05
+        lleva(y=K(t, (0, 0), (.6, .07), (.85, .09), (H, -.05, 'in'), (1.5, .03, 'reb'), (2.3, 0)) * L * a,
+              z=K(t, (0, 0), (.6, -.16), (.85, -.22), (H, .22, 'in'), (1.5, .10), (2.3, 0)) * L * a)
+        gira('hips', sube=K(t, (0, 0), (.7, 9), (.85, 10), (H, -9, 'in'), (1.5, 3, 'reb'), (2.3, 0)) * a)
+        gira('neck', sube=K(t, (0, 0), (.7, 9), (.85, 11), (H, -9, 'in'), (1.4, 0, 'reb')) * a)
+        gira('head', sube=K(t, (0, 0), (.7, 9), (.85, 12), (H, -10, 'in'), (1.4, 0, 'reb')) * a, lado=onda(t, H + .04, 1.9, 3.6, 13 * a), ladea=onda(t, H + .08, 1.9, 3.6, 10 * a))
+        alas(K(t, (0, 0), (.7, 16), (.85, 18), (H, -20, 'in'), (1.5, 6, 'reb'), (2.2, 0)) * a, K(t, (0, 0), (.85, 6), (H, -26, 'in'), (1.7, 0)) * a)
+        rabo(K(t, (0, 0), (.8, -10), (H + .05, 16, 'in'), (1.5, -5, 'reb'), (2.3, 0)) * a, onda(t, H, 2.2, 2.4, 9 * a))
+        pelvicas(K(t, (0, 0), (.8, -14), (H, 16, 'in'), (1.7, 0, 'reb')) * a)
+    elif an == 'ataque_pisoton':                               # COLETAZO: se arquea con la cola recogida, la descarga como un latigo y remata del reves
+        H = 1.30
+        lleva(y=K(t, (0, 0), (.95, .08), (H, -.06, 'in'), (1.7, .04, 'reb'), (2.6, 0)) * L * a)
+        gira('hips', sube=K(t, (0, 0), (.95, -8), (H, 9, 'in'), (1.55, -4, 'reb'), (2.5, 0)) * a)
+        gira('spine', sube=K(t, (0, 0), (.95, 9), (H, -7, 'in'), (1.7, 0, 'reb')) * a)
+        gira('head', sube=K(t, (0, 0), (.95, 12), (H, -8, 'in'), (1.7, 0, 'reb')) * a)
+        rabo(K(t, (0, 0), (.95, 8), (H - .12, 9), (H + .03, -15, 'in'), (1.62, 11), (1.80, -11, 'in'), (2.2, 4, 'reb'), (2.8, 0)) * a,
+             K(t, (0, 0), (.95, 9), (H + .03, -8, 'in'), (1.62, -10), (1.80, 9, 'in'), (2.5, 0)) * a, .045)
+        alas(K(t, (0, 0), (.95, 18), (H, -22, 'in'), (1.7, 9, 'reb'), (2.5, 0)) * a, K(t, (0, 0), (.95, -9), (H, 16, 'in'), (2.0, 0)) * a)
+        pelvicas(K(t, (0, 0), (.95, 14), (H, -16, 'in'), (1.8, 0, 'reb')) * a)
+    elif an == 'ataque_latido':                                # CHORRO: traga agua hinchandose, tiembla, y el disparo lo echa hacia atras
+        H = 1.65
+        soplo = K(t, (H - .06, 0), (H, 1, 'in'), (2.12, .8), (2.4, 0))
+        lleva(y=K(t, (0, 0), (1.5, .06), (H + .05, -.02, 'in'), (2.6, 0)) * L * a,
+              z=K(t, (0, 0), (1.45, -.10), (H, .09, 'in'), (H + .20, -.24, 'out'), (2.8, 0)) * L * a)
+        gira('hips', sube=K(t, (0, 0), (1.45, 8), (H, -6, 'in'), (H + .22, 5, 'out'), (2.7, 0)) * a)
+        gira('spine', sube=K(t, (0, 0), (1.45, 8), (H, -6, 'in'), (2.4, 0)) * a + temblor(t, .8, H, 1.6))
+        gira('neck', sube=K(t, (0, 0), (1.45, 13), (H, -9, 'in'), (2.2, -3), (2.6, 0)) * a)
+        gira('head', sube=K(t, (0, 0), (1.45, 14), (H, -10, 'in'), (2.2, -4), (2.6, 0)) * a + temblor(t, .8, H, 2.6) + soplo * 1.6 * np.sin(t * 57))
+        gira('jaw', sube=-soplo * 9 + K(t, (0, 0), (1.2, 5), (H - .12, 6), (H - .03, 0, 'in')))
+        alas(K(t, (0, 0), (1.45, 14), (H + .03, -14, 'in'), (2.1, 6, 'reb'), (2.7, 0)) * a + temblor(t, .8, H, 2.5), K(t, (0, 0), (1.45, -12), (H + .03, 26, 'in'), (2.2, 4), (2.7, 0)) * a)
+        rabo(K(t, (0, 0), (1.45, 12), (H + .08, -15, 'in'), (2.1, 5, 'reb'), (2.8, 0)) * a, soplo * 3 * np.sin(t * 24))
+        pelvicas(K(t, (0, 0), (1.4, -10), (H + .04, 18, 'in'), (2.4, 0, 'reb')) * a)
+    elif an == 'ataque_sobrecarga':                            # MAREMOTO: hecho un ovillo temblando, revienta abriendose del todo y ondea con la ola
+        H = 1.05
+        lleva(y=K(t, (0, 0), (.85, -.05), (H, .16, 'in'), (1.7, .05), (3.0, 0)) * L * a)
+        gira('spine', sube=K(t, (0, 0), (.85, -7), (H, 11, 'in'), (1.8, 0, 'reb')) * a + temblor(t, .3, H, 2))
+        gira('neck', sube=K(t, (0, 0), (.85, -9), (H, 13, 'in'), (2.0, 0, 'reb')) * a)
+        gira('head', sube=K(t, (0, 0), (.85, -10), (H, 16, 'in'), (2.0, 0, 'reb')) * a + temblor(t, .3, H, 3) + onda(t, H, 2.2, 7, 4 * a))
+        gira('jaw', sube=-K(t, (H - .1, 0), (H, 9, 'in'), (1.9, 6), (2.3, 0)))
+        alas(K(t, (0, 0), (.85, -8), (H, 22, 'in'), (1.35, -20, 'io'), (1.75, 14), (2.2, -7), (2.8, 0)) * a, K(t, (0, 0), (.85, 10), (H, -14, 'in'), (1.8, 0, 'reb')) * a)
+        rabo(K(t, (0, 0), (.85, -15), (H + .04, 16, 'in'), (1.7, -5, 'reb'), (2.8, 0)) * a, onda(t, H, 3.2, 1.7, 14 * a))
+        pelvicas(K(t, (0, 0), (.85, 14), (H, -18, 'in'), (1.9, 0, 'reb')) * a)
+    elif an == 'ataque_cuchillas':                             # TAJO: el cuerpo entero hace de latigo al pasar (las alas siguen siendo hojas rigidas)
+        H = .88
+        gira('head', sube=K(t, (0, 0), (.5, 8), (H, -8, 'in'), (1.4, 0, 'reb')) * a)
+        rabo(K(t, (0, 0), (.55, -8), (H + .04, 10, 'in'), (1.5, 0, 'reb')) * a, K(t, (0, 0), (.55, 12), (H, -14, 'in'), (1.3, 8, 'reb'), (2.0, 0)) * a)
+        pelvicas(K(t, (0, 0), (.5, 10), (H, -14, 'in'), (1.6, 0, 'reb')) * a)
+    p.cierra()
+    p0 = np.minimum(np.min([p.debajo0(i) for i in HU if len(PIEL[i])], axis=0), 0)
+    falta = np.maximum(0, p0 - p.suelo())                      # si toca suelo donde antes no, un poco mas alto
+    if falta.max() > 0:
+        falta = np.maximum.reduce([np.roll(np.pad(falta, 5), q)[5:-5] for q in range(-4, 5)])
+        falta = np.convolve(np.pad(falta, 4, 'edge'), np.ones(9) / 9, 'valid')
+        for i in HU:
+            p.GP[i] = p.GP[i] + np.stack([0 * falta, falta, 0 * falta], 1)
+
+
+if len(sys.argv) > 5 and sys.argv[5] == 'suelo':               # solo repasar: que ni la cola ni la barbilla se metan en el suelo (se puede repetir)
+    for an in g.j['animations']:
+        p = Pose(an)
+        antes = min(p.debajo(NOM[h])[0].min() for h in COLA + ['jaw'] if h in NOM)
+        if antes < -.03:
+            for _ in range(3):
+                p.no_hunde(COLA)
+                p.no_hunde([h for h in ('neck', 'head', 'jaw') if h in NOM])
+            p.escribe()
+            print('[ataques_pro] %-18s %.3f -> %.3f' % (an['name'], antes, min(p.debajo(NOM[h])[0].min() for h in COLA + ['jaw'] if h in NOM)))
+    g.guardar(sal)
+    sys.exit()
+
 GOLPES = {'attack0': 1.05, 'ataque_pisoton': 1.31, 'ataque_mazazo': 1.20, 'ataque_latido': 1.65, 'ataque_sobrecarga': 1.05}      # Lightdrog: cuando conecta cada uno (Luchador.tiempo_golpe)
 for an in g.j['animations']:
-    if an['name'] in ('attack0', 'ataque_pisoton', 'ataque_mazazo', 'ataque_latido', 'ataque_sobrecarga'):
+    if an['name'] in ('attack0', 'ataque_pisoton', 'ataque_mazazo', 'ataque_latido', 'ataque_sobrecarga') + (('idle', 'walk', 'ataque_cuchillas') if familia == 'skylance' else ()):
         p = Pose(an)
-        p.H = GOLPES[an['name']]
-        (iso if ISO else dog)(p, an['name'])
+        p.H = GOLPES.get(an['name'])
+        {'isopod': iso, 'lightdrog': dog, 'skylance': sky}[familia](p, an['name'])
         antes = Pose(an)
         p.escribe()
         print('[ataques_pro] %-18s suelo %.3f (antes %.3f)' % (an['name'], p.suelo().min(), antes.suelo().min()), min((p.debajo(i)[0].min(), ND[i]['name'], round(float(p.t[p.debajo(i)[0].argmin()]), 2)) for i in HU if len(PIEL[i])))

@@ -105,7 +105,7 @@ const ATAQUES_PHAN := [
 ## Criaturas con las que se puede combatir (Engine meta "luchador", lo elige el bestiario).
 ##   clave_fase: donde guarda user://progreso.json su forma actual (1 Pup, 2 Colt, 3 Max); evoluciona al ganar
 ##   clave_captura: la clave del progreso que dice si ya la tienes (se consigue en su caza del mapa)
-##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, burbujas, arena, fuego)
+##   proyectil: lo que dispara su ataque a distancia (proyectil.gd: rayo, chorro, chorro_oscuro, burbujas, arena, fuego)
 ##   glb: sus formas que ya existen (evoluciona hasta la ultima de la lista)
 const LUCHADORES := {
 	"lightdrog": {"ataques": ATAQUES, "clave_fase": "fase", "clave_captura": "capturado", "electrico": true, "proyectil": "rayo",
@@ -154,7 +154,7 @@ const OSCUROS := {
 		"texto": "Un Lightdrog Max que abrazó la oscuridad. Su piel se volvió negra como el carbón, los huesos le asoman por fuera como una armadura y una energía azul le brilla en los ojos y le recorre el lomo.",
 		"efecto": "se llenará de energía azul"},
 	"skylance": {"glb": "criaturas/propias/skylance_dark.glb", "nombre": "Skylance Oscuro", "clave": "skylance_oscuro",
-		"retrato": "retratos/skylance_oscuro.png", "tipo": "Agua · Sombra",
+		"retrato": "retratos/skylance_oscuro.png", "tipo": "Agua · Sombra", "proyectil": "chorro_oscuro",
 		"texto": "Un Skylance Max que se hundió en el abismo. Su cuerpo se volvió una armadura de metal al rojo, sus alas son cuchillas violetas y aún arrastra al cuello la cadena que no logró romper.",
 		"efecto": "se cubrirá de metal y cuchillas"},
 	"isopod": {"glb": "criaturas/propias/isopod_dark.glb", "nombre": "Isopod Oscuro", "clave": "isopod_oscuro",
