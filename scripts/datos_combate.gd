@@ -244,7 +244,7 @@ static func max_disponibles(progreso: Dictionary) -> Array:
 ## si pierdes una ronda quedas eliminado, vuelves al mapa y el torneo se empieza otra vez desde la ronda 1. Ganar las tres marca "hecho" en el progreso
 ## (avanza la historia) y da el premio de chispas la primera vez. Cada rival pega con sus propios ataques.
 ## COMBATE ESTANDAR: los rivales son Max normales (FORMAS[2]: misma vida, fuerza y energia que el tuyo), sin retoques.
-## Cada ronda tiene su musica (musica/): el tema principal (Jungle Battle, el del menu), Tactical Pulse y, en la final, la de combate.
+## Cada ronda tiene su musica (musica/): el tema principal (Jungle Battle), Tactical Pulse y, en la final, la de combate.
 const TORNEO := {"id": "torneo1", "nombre": "Coliseo de Roma", "premio": 150, "rivales": [
 	{"luchador": "isopod", "musica": "jungla.mp3"},
 	{"luchador": "skylance", "musica": "tactical_pulse.mp3"},

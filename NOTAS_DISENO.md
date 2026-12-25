@@ -104,6 +104,7 @@ Cada ataque lleva un **tipo de golpe** (`"golpe"` en `datos_combate.gd`, lista e
 
 ## Música y voz
 
+- **Menú de inicio**: `musica/calma.ogg` («Luz de tarde»), lo-fi tranquilo compuesto y sintetizado por `herramientas/sonido/musica_calma.py` (sin muestras de nadie; el bucle no tiene corte). Antes sonaba Jungle Battle, que cansaba.
 - **De momento todas las batallas suenan con el tema principal** (`musica/jungla.mp3`, Jungle Battle): `TEMA_UNICO` en `scripts/combate.gd` manda sobre lo de abajo (ponlo a "" para volver a la música por lugar/ronda).
 - Combate: `musica/combate.mp3` («Ancient vs», en bucle, -1 dB). Efectos -7 dB (rival -10 dB).
 - **Al ganar**: se corta la música de combate, el locutor dice **"You won!"** (`musica/you_won.mp3`, voz IA

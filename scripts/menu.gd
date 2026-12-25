@@ -18,7 +18,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = _tema()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	add_child(load("res://scripts/musica_menu.gd").crear("jungla.mp3", -9.0))     # al entrar: Jungle Battle, con energia de combate
+	add_child(load("res://scripts/musica_menu.gd").crear("calma.ogg", -9.0))      # al entrar: Luz de tarde, lo-fi tranquilo (Jungle Battle se queda para los combates)
 	# fondo blanco con hexagonos grises finos a los lados (shader: derivan despacio y les pasan ondas de luz)
 	var fondo := ColorRect.new()
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)

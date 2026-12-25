@@ -15,7 +15,8 @@ const BARRAS := 28
 
 ## [archivo de musica/, nombre, donde suena]
 const PISTAS := [
-	["jungla.mp3", "Jungle Battle", "Tema principal · menú y todas las batallas"],
+	["calma.ogg", "Luz de tarde", "Menú de inicio"],
+	["jungla.mp3", "Jungle Battle", "Todas las batallas"],
 	["combate.mp3", "Combate", "Sin usar de momento"],
 	["tactical_pulse.mp3", "Tactical Pulse", "Sin usar de momento"],
 	["beat_loop.mp3", "Beat Loop", "Caza del Lightdrog y persecución del Skylance"],
@@ -176,6 +177,8 @@ func _cargar(archivo: String) -> AudioStream:
 		return null
 	if archivo.ends_with(".wav"):
 		return AudioStreamWAV.load_from_file(path)
+	if archivo.ends_with(".ogg"):
+		return AudioStreamOggVorbis.load_from_file(path)
 	var st := AudioStreamMP3.new()
 	st.data = FileAccess.get_file_as_bytes(path)
 	return st
